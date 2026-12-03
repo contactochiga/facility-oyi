@@ -53,6 +53,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
   patchUser: (patch) => {
     const current = get().user;
     if (!current) return;
+    if (Object.entries(patch).every(([key, value]) => Object.is((current as unknown as Record<string, unknown>)[key], value))) return;
     set({ user: { ...current, ...patch } as DecodedToken });
   },
 
