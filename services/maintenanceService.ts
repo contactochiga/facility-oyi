@@ -39,6 +39,8 @@ export type MaintenanceItem = {
   assigned_to?: string | null;
   assigned_operator?: string | null;
   scheduled_at?: string | null;
+  scheduled_end_at?: string | null;
+  appointment_status?: string | null;
   schedule_date?: string | null;
   schedule_time?: string | null;
   note?: string | null;
@@ -56,6 +58,8 @@ export type MaintenanceUpdatePayload = {
   assigned_to?: string | null;
   note?: string | null;
   scheduled_at?: string | null;
+  scheduled_end_at?: string | null;
+  expected_updated_at?: string | null;
   schedule_date?: string | null;
   schedule_time?: string | null;
   visit_notes?: string | null;
