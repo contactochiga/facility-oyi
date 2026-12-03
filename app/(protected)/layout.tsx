@@ -28,6 +28,9 @@ export default function ProtectedLayout({
 }) {
   const { hydrate, hydrated, token, user, patchUser } = useSessionStore();
   const { context, refresh: refreshContext, clear: clearContext } = useContextStore();
+  const sessionUserId = user?.id || null;
+  const sessionEstateId = user?.estate_id || null;
+  const sessionValid = Boolean(hydrated && token && sessionUserId && !isExpired(user));
   const pathname = usePathname();
   const router = useRouter();
   useViewportDockLayout({ active: true });
@@ -45,36 +48,35 @@ export default function ProtectedLayout({
   }, [hydrated, pathname, router, token, user]);
 
   useEffect(() => {
-    if (!hydrated || !token || !user || isExpired(user)) {
+    if (!sessionValid || !token || !sessionUserId) {
       clearContext();
       void cleanupFacilityPushRegistration();
       return;
     }
+    let cancelled = false;
     void refreshContext();
     void ensureFacilityPushRegistration();
-    // PHASE 3 UX closure -- the JWT never carries avatar_url; fetch it
-    // once per session from the canonical GET /me/context and layer it
-    // onto the session user.
     void authService.myContext().then((res) => {
-      if (res?.ok && (res.user || res.profile)) {
+      if (!cancelled && useSessionStore.getState().token === token && res?.ok && (res.user || res.profile)) {
         const profile = { ...(res.profile || {}), ...(res.user || {}) };
         patchUser({ avatar_url: profile.avatar_url ?? null, profile_image_url: profile.profile_image_url ?? null, phone: profile.phone ?? null });
       }
     });
-  }, [clearContext, hydrated, patchUser, refreshContext, token, user]);
+    return () => { cancelled = true; };
+  }, [clearContext, sessionValid, patchUser, refreshContext, token, sessionUserId]);
 
   useEffect(() => {
-    if (!hydrated || !token || !user || isExpired(user)) {
+    if (!sessionValid || !token || !sessionUserId) {
       disconnectFacilityRealtime();
       return;
     }
     connectFacilityRealtime({
       token,
-      estateId: context?.estate_id || (user as any)?.estate_id || null,
-      userId: user.id,
+      estateId: context?.estate_id || sessionEstateId,
+      userId: sessionUserId,
     });
     return () => disconnectFacilityRealtime();
-  }, [context?.estate_id, hydrated, token, user]);
+  }, [context?.estate_id, sessionValid, token, sessionUserId, sessionEstateId]);
 
   if (!hydrated || !token || !user || isExpired(user)) {
     return (
