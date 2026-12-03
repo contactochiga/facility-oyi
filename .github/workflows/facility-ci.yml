@@ -41,5 +41,8 @@ jobs:
       - name: Facility activation wizard smoke
         run: npm run smoke:facility-activation-wizard
 
+      - name: Facility login stability and overview regression
+        run: node scripts/facility-login-stability-smoke.mjs && npm run smoke:facility-overview
+
       - name: Validate release gate
         run: npm run validate:release
