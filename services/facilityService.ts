@@ -329,12 +329,16 @@ export type EstateMembershipRow = {
   id: string;
   role: string;
   status: string;
+  maintenance_specialization?: string | null;
   users: {
     id: string;
     email?: string;
     full_name?: string;
     username?: string;
     role?: string;
+    avatar_url?: string | null;
+    profile_image_url?: string | null;
+    account_status?: string | null;
   };
 };
 
@@ -346,6 +350,7 @@ export type ListEstateUsersResponse = {
 export type UpdateEstateUserPayload = {
   role?: string;
   status?: string;
+  maintenance_specialization?: string | null;
 };
 
 // ---------------------------
