@@ -35,7 +35,11 @@ const schedule=(x:MaintenanceItem)=>x.scheduled_at||x.schedule_date||x.metadata?
 const finished=(x:MaintenanceItem)=>(x as any).completed_at||(x as any).closed_at||x.verified_at||(closed(x)?x.updated_at:null)||null;
 const due=(x:MaintenanceItem)=>{const raw=schedule(x);if(!raw)return null;const d=new Date(raw);return Number.isNaN(d.getTime())?null:d};
 const date=(v?:string|null,withTime=false)=>{if(!v)return "Not recorded";const d=new Date(v);return Number.isNaN(d.getTime())?"Not recorded":d.toLocaleDateString([],{month:"short",day:"numeric",year:withTime?undefined:"numeric",...(withTime?{hour:"2-digit",minute:"2-digit"}:{})})};
-const location=(x:MaintenanceItem)=>[x.home_name,x.room_name].filter(Boolean).join(" / ")||(x.home_id?`Home ${x.home_id.slice(0,8)}`:"Location not recorded");
+const location=(x:MaintenanceItem)=>{
+ const reported=String(x.description||x.title||"").match(/\b(kitchen|bathroom|living room|master bedroom|bedroom\s*\d*|laundry room|garage)\b/i)?.[0];
+ const room=x.room_name||(reported?title(reported)+" (reported, not registered)":null);
+ return [x.home_name||(x.home_id?`Home ${x.home_id.slice(0,8)}`:null),room].filter(Boolean).join(" / ")||"Location not recorded";
+};
 const asset=(x:MaintenanceItem)=>x.metadata?.asset_name||x.metadata?.device_name||"Not linked";
 const pct=(n:number,t:number)=>t?Math.round(n/t*100):0;
 function owner(x:MaintenanceItem,users:EstateMembershipRow[]){const u=users.find(row=>row.users?.id===x.assigned_to);return u?.users?.full_name||u?.users?.username||u?.users?.email||x.assigned_operator||x.metadata?.assigned_operator||(x.assigned_to?`Operator ${x.assigned_to.slice(0,8)}`:"Unassigned")}
