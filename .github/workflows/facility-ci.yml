@@ -43,3 +43,6 @@ jobs:
 
       - name: Validate release gate
         run: npm run validate:release
+
+      - name: Canonical runtime progress regression
+        run: node scripts/canonical-progress-smoke.mjs
