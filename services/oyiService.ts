@@ -1,4 +1,5 @@
 import API from "./api";
+import { readConversationStream, type ConversationProgressEvent, type ConversationEnvelope } from "./conversationProgress";
 import type { OisContext } from "@/store/useContextStore";
 
 export type OyiSeverity = "normal" | "info" | "attention" | "warning" | "critical";
@@ -112,8 +113,8 @@ export const oyiService = {
     return res.data as OyiAwareness & { ok?: boolean };
   },
 
-  async chat(input: { message: string; estate_id?: string | null; home_id?: string | null; module?: string | null; role?: string | null; thread_id?: string | null; context?: OisContext | null; page?: string | null; route?: string | null; filters?: Record<string, string>; runtime_context?: Record<string, any> | null; operational_object?: Partial<OperationalObject> | null }) {
-    const res = await API.post("/oyi/runtime/conversation", {
+  async chat(input: { message: string; estate_id?: string | null; home_id?: string | null; module?: string | null; role?: string | null; thread_id?: string | null; context?: OisContext | null; page?: string | null; route?: string | null; filters?: Record<string, string>; runtime_context?: Record<string, any> | null; operational_object?: Partial<OperationalObject> | null }, onProgress?: (event: ConversationProgressEvent) => void) {
+    const payload = {
       message: input.message,
       surface: "facility",
       estate_id: input.context?.estate_id || input.estate_id || null,
@@ -130,10 +131,25 @@ export const oyiService = {
         route: input.route || null,
         filters: input.filters || {},
       },
-    });
-    const runtime = res.data?.response || {};
+    };
+    let envelope: ConversationEnvelope;
+    if (onProgress && typeof ReadableStream !== "undefined" && typeof TextDecoder !== "undefined" && typeof fetch === "function") {
+      const res = await API.post("/oyi/runtime/conversation", payload, {
+        adapter: "fetch", responseType: "stream", headers: { Accept: "application/x-ndjson" },
+      });
+      if (!res.data || typeof res.data.getReader !== "function") throw new Error("Conversation response unavailable");
+      envelope = String(res.headers["content-type"] || "").includes("application/x-ndjson")
+        ? await readConversationStream(res.data, onProgress)
+        : await new Response(res.data).json();
+    } else {
+      const res = await API.post("/oyi/runtime/conversation", payload);
+      envelope = res.data;
+    }
+    // No POST retries: a lost reply does not mean the operation did not run.
+    if (!envelope?.ok || !envelope.response) throw new Error("Conversation response unavailable");
+    const runtime = envelope.response;
     return {
-      ok: Boolean(res.data?.ok),
+      ok: Boolean(envelope.ok),
       message: runtime.message || runtime.reply || "",
       reply: runtime.reply || runtime.message || "",
       intent: runtime.intent,
