@@ -53,6 +53,11 @@ export type UploadedCommunityMedia = {
 };
 
 export const communityService = {
+  async getMediaAccess(postId:string,index:number):Promise<string>{
+    const {data}=await API.get(`/community/post/${encodeURIComponent(postId)}/media/${index}`);
+    if(data?.post_id!==postId||data?.index!==index||typeof data?.url!=="string"||!data.url.startsWith("https://"))throw Error("Attachment unavailable");
+    return data.url;
+  },
   async listByEstate(estateId: string): Promise<CommunityPost[]> {
     const res = await API.get(`/community/posts/estate/${estateId}`);
     const rows = Array.isArray(res.data) ? res.data : Array.isArray(res.data?.posts) ? res.data.posts : Array.isArray(res.data?.items) ? res.data.items : [];
@@ -131,6 +136,7 @@ export const communityService = {
     mime: string;
     filename?: string;
     mediaType?: "image" | "video";
+    estateId: string;
   }): Promise<UploadedCommunityMedia> {
     const res = await API.post("/community/media/upload", input);
     return res.data as UploadedCommunityMedia;
