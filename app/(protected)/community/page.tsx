@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, BarChart3, CalendarDays, ChevronRight, FileImage, Flag, Heart, Image as ImageIcon, Megaphone, MessageSquare, Paperclip, Plus, Search, Settings, ShieldAlert, Users, Video } from "lucide-react";
 import FacilityMetricCard from "@/components/ois/FacilityMetricCard";
 import OisCard from "@/components/ois/OisCard";
@@ -27,7 +27,7 @@ const date=(v?:string|null)=>{if(!v)return "Time unavailable";const d=new Date(v
 const relative=(v?:string|null)=>{if(!v)return "Unknown";const ms=Date.now()-Date.parse(v);if(!Number.isFinite(ms))return "Unknown";if(ms<60000)return "Just now";if(ms<3600000)return `${Math.max(1,Math.floor(ms/60000))}m ago`;if(ms<86400000)return `${Math.floor(ms/3600000)}h ago`;return `${Math.floor(ms/86400000)}d ago`};
 const statusTone=(v?:string|null)=>/active|published|resolved/.test(lower(v))?"stable":/flagged|reported|review|open/.test(lower(v))?"attention":/denied|archived|hidden|deleted/.test(lower(v))?"blocked":/scheduled|draft|pending/.test(lower(v))?"pending":"unavailable";
 const mediaOf=(p:CommunityPost)=>Array.isArray(p.media)?p.media.filter((x:any)=>x?.url):[];
-const announcement=(p:CommunityPost)=>Boolean(p.is_pinned)||/announcement|notice|maintenance|security|service/.test(lower(p.category));
+const announcement=(p:CommunityPost)=>p.is_official===true;
 
 function Section({title,caption,action,children,className=""}:{title:string;caption?:string;action?:React.ReactNode;children:React.ReactNode;className?:string}){return <OisCard className={`overflow-hidden ${className}`}><header className="flex items-start justify-between gap-3 px-4 pb-3 pt-4"><div><h2 className="text-[13px] font-semibold text-white">{title}</h2>{caption?<p className="mt-0.5 text-[10px] text-zinc-500">{caption}</p>:null}</div>{action}</header>{children}</OisCard>}
 function EmptyState({title,body,icon:Icon=MessageSquare}:{title:string;body:string;icon?:typeof MessageSquare}){return <div className="grid min-h-36 place-items-center px-5 py-8 text-center"><div><Icon className="mx-auto h-7 w-7 stroke-[1.4] text-zinc-600"/><p className="mt-3 text-sm font-medium text-zinc-300">{title}</p><p className="mt-1 max-w-md text-xs leading-5 text-zinc-600">{body}</p></div></div>}
@@ -35,15 +35,46 @@ function EmptyState({title,body,icon:Icon=MessageSquare}:{title:string;body:stri
 export default function CommunityPage(){
  const {user}=useSessionStore();const canRead=hasPermission(user,"community.read"),canWrite=hasPermission(user,"community.write"),canBroadcast=hasPermission(user,"community.broadcast")||hasPermission(user,"community.manage_announcements"),canModerate=hasPermission(user,"community.moderate")||hasPermission(user,"support.assign");
  const [view,setView]=useState<View>("overview"),[estateId,setEstateId]=useState(""),[posts,setPosts]=useState<CommunityPost[]>([]),[members,setMembers]=useState<EstateMembershipRow[]>([]),[reports,setReports]=useState<ModerationReport[]>([]),[loading,setLoading]=useState(true),[error,setError]=useState<string|null>(null),[selected,setSelected]=useState<CommunityPost|null>(null),[comments,setComments]=useState<CommunityComment[]>([]),[composeOpen,setComposeOpen]=useState(false),[compose,setCompose]=useState<Compose>(EMPTY),[editing,setEditing]=useState<CommunityPost|null>(null),[saving,setSaving]=useState(false),[query,setQuery]=useState(""),[filter,setFilter]=useState("all"),[moderation,setModeration]=useState<CommunityPost|ModerationReport|null>(null),[note,setNote]=useState("");
- const load=useCallback(async()=>{setLoading(true);setError(null);try{const overview=await facilityService.overview();const id=text((overview as any)?.estate?.id||(overview as any)?.estate_id||user?.estate_id);if(!id)throw new Error("No estate context linked to this operator.");setEstateId(id);const [p,m,r]=await Promise.all([communityService.listByEstate(id),facilityService.listEstateUsers().catch(()=>({users:[]})),canModerate?messagesService.listReports("open",80).catch(()=>[]):Promise.resolve([])]);setPosts(Array.isArray(p)?p:[]);setMembers(Array.isArray((m as any)?.users)?(m as any).users:[]);setReports(Array.isArray(r)?r:[])}catch(e:any){setError(e?.response?.data?.error||e?.message||"Unable to load Community.")}finally{setLoading(false)}},[canModerate,user?.estate_id]);
- useEffect(()=>{if(canRead)void load()},[canRead,load]);useEffect(()=>{const listener=(event:Event)=>{const name=text((event as CustomEvent)?.detail?.event);if(/community|comment|reaction|moderation|membership|notification/.test(name))void load()};window.addEventListener("facility:realtime-event",listener);return()=>window.removeEventListener("facility:realtime-event",listener)},[load]);
+ const canManage=hasPermission(user,"community.manage_announcements");
+ const requestRef=useRef(0);
+ const load=useCallback(async(silent=false)=>{
+  const request=++requestRef.current;
+  if(!silent)setLoading(true);
+  setError(null);
+  try{
+   const overview=await facilityService.overview();
+   const id=text((overview as any)?.estate?.id||(overview as any)?.estate_id||user?.estate_id);
+   if(!id)throw new Error("No estate context linked to this operator.");
+   const [p,m,r]=await Promise.all([communityService.listByEstate(id,canManage),facilityService.listEstateUsers().catch(()=>({users:[]})),canModerate?messagesService.listReports("open",80).catch(()=>[]):Promise.resolve([])]);
+   if(request!==requestRef.current)return;
+   setEstateId(id);setPosts(Array.isArray(p)?p.filter(row=>String(row.estate_id)===id):[]);setMembers(Array.isArray((m as any)?.users)?(m as any).users:[]);setReports(Array.isArray(r)?r:[]);
+  }catch(e:any){if(request===requestRef.current){setError(e?.response?.data?.error||e?.message||"Unable to load Community.");setPosts([]);}}
+  finally{if(request===requestRef.current)setLoading(false)}
+ },[canModerate,canManage,user?.estate_id,user?.id]);
+ useEffect(()=>{setPosts([]);setSelected(null);setComments([]);if(canRead)void load();return()=>{requestRef.current++}},[canRead,load]);
+ useEffect(()=>{
+  if(!canRead)return;
+  const refresh=()=>{if(document.visibilityState==="visible")void load(true)};
+  const listener=(event:Event)=>{const name=text((event as CustomEvent)?.detail?.event);if(/community|comment|reaction|moderation|membership|notification/.test(name))refresh()};
+  const timer=window.setInterval(refresh,30000);
+  window.addEventListener("facility:realtime-event",listener);window.addEventListener("focus",refresh);document.addEventListener("visibilitychange",refresh);
+  return()=>{window.clearInterval(timer);window.removeEventListener("facility:realtime-event",listener);window.removeEventListener("focus",refresh);document.removeEventListener("visibilitychange",refresh)};
+ },[load,canRead]);
+ const selectedId=selected?.id;
+ const currentSelected=selectedId?posts.find(p=>p.id===selectedId&&p.estate_id===estateId)||null:null;
+ useEffect(()=>{
+  if(!currentSelected||!canRead)return;
+  let cancelled=false;const id=String(currentSelected.id);
+  communityService.listComments(id).then(rows=>{if(!cancelled)setComments(rows)}).catch(()=>{if(!cancelled){setComments([]);setError("Community discussion could not be verified.")}});
+  return()=>{cancelled=true};
+ },[currentSelected,canRead]);
  const announcements=posts.filter(announcement),events=posts.filter(p=>lower(p.category)==="event"),flagged=posts.filter(p=>/flagged|reported|review/.test(lower(p.status))),pending=flagged.length+reports.length,monthStart=new Date(new Date().getFullYear(),new Date().getMonth(),1).getTime(),monthPosts=posts.filter(p=>Date.parse(p.created_at||"")>=monthStart),activeMembers=members.filter(m=>lower(m.status)==="active"),engagement=posts.reduce((s,p)=>s+count(p.like_count)+count(p.comment_count),0);
  const top=useMemo(()=>posts.slice().sort((a,b)=>(count(b.like_count)+count(b.comment_count))-(count(a.like_count)+count(a.comment_count))).slice(0,5),[posts]);
  const filtered=useMemo(()=>posts.filter(p=>(filter==="all"||lower(p.status)===filter||lower(p.category)===filter)&&(!query||`${titleOf(p)} ${bodyOf(p)} ${authorOf(p)} ${p.category} ${p.audience_type}`.toLowerCase().includes(query.toLowerCase()))),[posts,filter,query]);
  function startCompose(category="resident",post?:CommunityPost){setEditing(post||null);setCompose(post?{title:text(post.title),content:bodyOf(post),category:text(post.category,"resident"),status:text(post.status,"active"),audience:text(post.audience_type,"all_estate"),pinned:Boolean(post.is_pinned),scheduled:text(post.scheduled_at),media:mediaOf(post)}:{...EMPTY,category});setComposeOpen(true)}
  async function upload(file:File){if(!/^image\/(jpeg|jpg|png|webp|gif)$|^video\/(mp4|webm|ogg|quicktime)$/.test(file.type)){setError("Only canonical image and video attachments are supported.");return}setSaving(true);try{const base64=await new Promise<string>((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result||"").split(",")[1]||"");reader.onerror=()=>reject(reader.error);reader.readAsDataURL(file)});const row=await communityService.uploadMedia({base64,mime:file.type,filename:file.name,mediaType:file.type.startsWith("video")?"video":"image"});setCompose(c=>({...c,media:[...c.media,{url:row.url,type:row.mediaType||"image",name:file.name}]}))}catch(e:any){setError(e?.message||"Media upload failed.")}finally{setSaving(false)}}
  async function save(){if(!compose.content.trim()&&!compose.media.length){setError("Post text or media is required.");return}setSaving(true);setError(null);try{const payload={title:compose.title.trim()||compose.content.trim().slice(0,80)||"Community update",content:compose.content.trim()||null,category:compose.category,status:compose.status,is_pinned:compose.pinned,scheduled_at:compose.scheduled||null,audience:{type:compose.audience},media:compose.media};if(editing)await communityService.updatePost(String(editing.id),payload);else await communityService.createPost({estateId,...payload});setComposeOpen(false);setEditing(null);setCompose(EMPTY);await load()}catch(e:any){setError(e?.response?.data?.error||e?.message||"Unable to publish Community post.")}finally{setSaving(false)}}
- async function openPost(post:CommunityPost){setSelected(post);setComments([]);void communityService.trackView(String(post.id)).catch(()=>null);void communityService.listComments(String(post.id)).then(setComments).catch(()=>setComments([]))}
+ async function openPost(post:CommunityPost){setSelected(post);setComments([]);if(lower(post.status)==="active"||lower(post.status)==="pinned")void communityService.trackView(String(post.id)).then(()=>load(true)).catch(()=>null)}
  async function moderatePost(post:CommunityPost,status:string){setSaving(true);try{await communityService.updatePost(String(post.id),{status});setModeration(null);setNote("");await load()}catch(e:any){setError(e?.message||"Moderation action failed.")}finally{setSaving(false)}}
  async function resolveReport(report:ModerationReport,action:"dismiss"|"hide_message"|"mute_sender"){setSaving(true);const result:any=await messagesService.resolveReport(String(report.id),{action,note:note||undefined,mute_hours:action==="mute_sender"?24:undefined});setSaving(false);if(result?.error){setError(result.error);return}setModeration(null);setNote("");await load()}
  if(!canRead)return <div className="rounded-lg border border-amber-500/20 bg-amber-500/10 p-5 text-sm text-amber-100">Permission required: community.read.</div>;
@@ -59,7 +90,7 @@ export default function CommunityPage(){
   {view==="reports"?<ModerationQueue posts={flagged} reports={reports} canModerate={canModerate} open={setModeration}/>:null}
   {view==="groups"?<Unavailable title="Groups" body="The canonical Community backend exposes audience targeting, but no persisted group-management contract. No group records or controls are fabricated." icon={Users}/>:null}
   {view==="settings"?<Unavailable title="Community Settings" body="Community permissions and notification policy remain owned by canonical RBAC and account settings. No duplicate settings store is introduced." icon={Settings}/>:null}
-  <PostDrawer post={selected} comments={comments} onClose={()=>setSelected(null)} edit={startCompose} moderate={setModeration} canWrite={canWrite||canBroadcast} canModerate={canModerate}/><Composer open={composeOpen} value={compose} setValue={setCompose} onClose={()=>setComposeOpen(false)} onSave={save} onUpload={upload} saving={saving} editing={Boolean(editing)}/><ModerationDrawer target={moderation} note={note} setNote={setNote} onClose={()=>setModeration(null)} postAction={moderatePost} reportAction={resolveReport} saving={saving}/>
+  <PostDrawer post={currentSelected} comments={comments} onClose={()=>setSelected(null)} edit={startCompose} moderate={setModeration} canWrite={canWrite||canBroadcast} canModerate={canModerate}/><Composer open={composeOpen} value={compose} setValue={setCompose} onClose={()=>setComposeOpen(false)} onSave={save} onUpload={upload} saving={saving} editing={Boolean(editing)}/><ModerationDrawer target={moderation} note={note} setNote={setNote} onClose={()=>setModeration(null)} postAction={moderatePost} reportAction={resolveReport} saving={saving}/>
  </div>
 }
 

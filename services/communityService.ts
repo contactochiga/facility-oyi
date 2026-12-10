@@ -53,8 +53,8 @@ export type UploadedCommunityMedia = {
 };
 
 export const communityService = {
-  async listByEstate(estateId: string): Promise<CommunityPost[]> {
-    const res = await API.get(`/community/posts/estate/${estateId}`);
+  async listByEstate(estateId: string, managed = false): Promise<CommunityPost[]> {
+    const res = await API.get(managed ? `/community/management/estate/${encodeURIComponent(estateId)}` : `/community/posts/estate/${encodeURIComponent(estateId)}`);
     const rows = Array.isArray(res.data) ? res.data : Array.isArray(res.data?.posts) ? res.data.posts : Array.isArray(res.data?.items) ? res.data.items : [];
     return rows.map((row: any) => ({
       ...row,
