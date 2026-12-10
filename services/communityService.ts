@@ -16,11 +16,11 @@ export type CommunityPost = {
   author_name?: string | null;
   created_by_name?: string | null;
   created_by_email?: string | null;
-  like_count?: number;
-  comment_count?: number;
+  like_count?: number | null;
+  comment_count?: number | null;
   liked_by_me?: boolean;
-  views?: number;
-  view_count?: number;
+  views?: number | null;
+  view_count?: number | null;
   category?: string | null;
   is_pinned?: boolean | null;
   pinned_until?: string | null;
@@ -33,6 +33,7 @@ export type CommunityPost = {
   source_type?: string | null;
   source_label?: string | null;
   is_official?: boolean;
+  reporting_status?: "verified" | "partial";
 };
 
 export type CommunityComment = {
@@ -56,6 +57,7 @@ export const communityService = {
   async listByEstate(estateId: string, managed = false): Promise<CommunityPost[]> {
     const res = await API.get(managed ? `/community/management/estate/${encodeURIComponent(estateId)}` : `/community/posts/estate/${encodeURIComponent(estateId)}`);
     const rows = Array.isArray(res.data) ? res.data : Array.isArray(res.data?.posts) ? res.data.posts : Array.isArray(res.data?.items) ? res.data.items : [];
+    if (!Array.isArray(res.data) && !Array.isArray(res.data?.posts) && !Array.isArray(res.data?.items)) throw new Error("Community registry response unavailable");
     return rows.map((row: any) => ({
       ...row,
       content: row?.content ?? row?.body ?? null,
