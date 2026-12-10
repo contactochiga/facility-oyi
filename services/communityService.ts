@@ -53,6 +53,11 @@ export type UploadedCommunityMedia = {
 };
 
 export const communityService = {
+  async listManagedByEstate(estateId:string):Promise<CommunityPost[]>{
+    const {data}=await API.get(`/community/management/estate/${encodeURIComponent(estateId)}`);
+    if(!Array.isArray(data))throw Error("Community management unavailable");
+    return data;
+  },
   async getMediaAccess(postId:string,index:number):Promise<string>{
     const {data}=await API.get(`/community/post/${encodeURIComponent(postId)}/media/${index}`);
     if(data?.post_id!==postId||data?.index!==index||typeof data?.url!=="string"||!data.url.startsWith("https://"))throw Error("Attachment unavailable");
