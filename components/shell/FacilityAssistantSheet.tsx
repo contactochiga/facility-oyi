@@ -85,7 +85,7 @@ export default function FacilityAssistantSheet() {
   return <OyiInteractionShell
     open={open} title="Oyi" subtitle="Facility Intelligence"
     contextLabel={source === "voice" ? "Voice" : undefined}
-    messages={messages} processingLabel={pending?.content || (busy ? "Checking facility records…" : null)}
+    messages={messages} processingLabel={pending?.content || (busy ? "Working on your request…" : null)}
     input={input} onInputChange={setInput} onSubmit={(value) => void send(value)}
     onClose={() => { voice.cancel(); setHistoryOpen(false); closeAssistant(); }} busy={busy}
     capabilities={capabilities} onStartVoice={voice.supported ? () => { voice.clearError(); voice.start(); } : undefined}

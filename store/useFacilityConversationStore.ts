@@ -1,3 +1,4 @@
+import { canonicalProgressLabel, createInteractionModel, interactionReducer, OYI_WORKING_TEXT } from "oyi-interaction/core";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { oyiService, type OperationalObject, type OyiChatResponse, type OyiThreadMessage } from "@/services/oyiService";
@@ -67,25 +68,6 @@ function id() {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-function facilityProcessingLabel(module?: string | null) {
-  const labels: Record<string, string> = {
-    overview: "Scanning facility…",
-    "live-infrastructure": "Checking infrastructure…",
-    "estate-structure": "Reviewing buildings…",
-    "hardware-devices": "Reviewing assets…",
-    "security-access": "Checking security…",
-    utilities: "Checking utilities…",
-    services: "Checking utilities…",
-    "environment-sensors": "Checking environmental data…",
-    environment: "Checking environmental data…",
-    "traffic-mobility": "Reviewing access activity…",
-    traffic: "Reviewing access activity…",
-    maintenance: "Reviewing maintenance…",
-    community: "Reviewing community activity…",
-    wallets: "Checking finance…",
-  };
-  return labels[String(module || "")] || "Checking facility records…";
-}
 
 function initialAssistantMessage() {
   return {
@@ -187,6 +169,7 @@ export const useFacilityConversationStore = create<ConversationState>()(persist(
     const message = String(args.message || "").trim();
     if (!message || get().busy) return null;
     const pendingId = id();
+    let progressModel = interactionReducer(createInteractionModel(), { type: "turn.submitted", turnId: pendingId });
     const key = `active:${args.context?.estate_id || args.estateId || "none"}:${args.context?.home_id || args.homeId || "none"}`;
     set((state) => ({
       busy: true,
@@ -195,7 +178,7 @@ export const useFacilityConversationStore = create<ConversationState>()(persist(
       messages: [
         ...state.messages,
         { id: id(), role: "user", content: message },
-        { id: pendingId, role: "assistant", content: facilityProcessingLabel(args.module), pending: true },
+        { id: pendingId, role: "assistant", content: OYI_WORKING_TEXT, pending: true },
       ],
     }));
     try {
@@ -220,7 +203,14 @@ export const useFacilityConversationStore = create<ConversationState>()(persist(
           filters: args.filters || {},
           active_context: args.activeIntelligenceContext || null,
         },
+      }, (event) => {
+        const next = interactionReducer(progressModel, { type: "turn.stage", turnId: pendingId, stage: event.stage, sequence: event.sequence });
+        if (next === progressModel) return;
+        progressModel = next;
+        set(state => ({ messages: state.messages.map(item => item.id === pendingId && item.pending ? { ...item, content: canonicalProgressLabel(event.stage) } : item) }));
       });
+      // A reset or scope/thread replacement must not revive the old turn.
+      if (!get().messages.some(item => item.id === pendingId && item.pending)) return null;
       const threadId = response.thread_id || get().threadId;
       set((state) => ({
         busy: false,
@@ -233,7 +223,7 @@ export const useFacilityConversationStore = create<ConversationState>()(persist(
             ? {
                 ...item,
                 pending: false,
-                content: response.reply || response.message || "Operational review completed.",
+                content: response.reply || response.message || "Oyi returned no readable response.",
                 cards: Array.isArray(response.cards) ? response.cards : [],
                 sources: Array.isArray(response.sources) ? response.sources : [],
                 suggested_actions: Array.isArray(response.suggested_actions) ? response.suggested_actions : [],
@@ -250,12 +240,13 @@ export const useFacilityConversationStore = create<ConversationState>()(persist(
       }));
       return response;
     } catch (error: any) {
+      if (!get().messages.some(item => item.id === pendingId && item.pending)) return null;
       set((state) => ({
         busy: false,
-        error: error?.response?.data?.error || "Oyi could not reach the operational runtime right now.",
+        error: "I couldn’t confirm the outcome of this request. Check the relevant operational record before retrying.",
         messages: state.messages.map((item) =>
           item.id === pendingId
-            ? { ...item, pending: false, content: error?.response?.data?.error || "Oyi could not reach the operational runtime right now." }
+            ? { ...item, pending: false, content: "I couldn’t confirm the outcome of this request. Check the relevant operational record before retrying." }
             : item
         ),
       }));
