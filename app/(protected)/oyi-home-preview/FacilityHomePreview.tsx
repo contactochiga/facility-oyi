@@ -2,8 +2,10 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
-import { Activity, Building2, ChevronLeft, CircleEllipsis, DoorOpen, FlaskConical, House, LayoutGrid, Menu, Plus, Settings, ShieldCheck, Users, Wallet, Wrench, X, Zap } from "lucide-react";
+import ConsumerIdentityOrb from "@/components/oyi-shell/ConsumerIdentityOrb";
+import FacilityAssistantSheet from "@/components/shell/FacilityAssistantSheet";
+import { useFacilityAssistantStore } from "@/store/useFacilityAssistantStore";
+import { Activity, Building2, ChevronLeft, CircleEllipsis, DoorOpen, FlaskConical, House, LayoutGrid, Menu, Settings, ShieldCheck, Users, Wallet, Wrench, X, Zap } from "lucide-react";
 import { FACILITY_MODULES, visibleModules } from "@/lib/moduleRegistry";
 import { useContextStore } from "@/store/useContextStore";
 import { useSessionStore } from "@/store/useSessionStore";
@@ -70,22 +72,23 @@ function Preview({ context, modules }: { context: ReturnType<typeof useContextSt
     })}
     <details><summary title="More workspaces"><CircleEllipsis size={19}/>{!compact && "More"}</summary><div>{modules.filter(item => !prime.includes(item.key)).map(item => <Link key={item.key} href={item.href}>{item.label}</Link>)}</div></details>
   </nav>;
-  const historyPanel = <><button className="fcp-new" type="button" onClick={() => open(null)}><Plus size={16}/> New conversation</button>
+  const historyPanel = <><button className="fcp-new" type="button" onClick={() => open(null)}><House size={16}/> Chat home</button>
     <h2>Conversations</h2>
     <input aria-label="Search conversations" placeholder="Search conversations" value={search} onChange={event => setSearch(event.target.value)}/>
     {history.length ? history.filter(item => (item.title ?? "").toLowerCase().includes(search.toLowerCase())).map(item => <button type="button" key={item.id} className="fcp-thread" aria-current={item.id === thread?.id ? "true" : undefined} onClick={() => open(item)}>{item.title || "Conversation"}</button>) : <p>{context ? status : "Verified facility context is unavailable."}</p>}
   </>;
   return <section data-theme={theme} className="fcp" onKeyDown={event => { if (event.key === "Escape") setNavOpen(false); }}>
-    <aside className="fcp-rail"><Image src="/oyi-orb.png" width={32} height={32} alt="Oyi"/><button type="button" aria-label="Toggle conversations" aria-expanded={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}><ChevronLeft size={18}/></button><WorkspaceLinks compact/></aside>
+    <aside className="fcp-rail"><ConsumerIdentityOrb /><button type="button" aria-label="Toggle conversations" aria-expanded={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}><ChevronLeft size={18}/></button><WorkspaceLinks compact/></aside>
     {historyOpen && <aside className="fcp-history" aria-label="Conversation history">{historyPanel}</aside>}
     <div className="fcp-main">
       <header><button className="fcp-menu" type="button" aria-label="Open menu" aria-expanded={navOpen} onClick={() => setNavOpen(true)}><Menu size={21}/></button><span><strong>Oyi</strong><small>Facility Operations</small></span><span>{context?.estate?.name ?? "Facility unavailable"}</span>
       <select aria-label="Appearance" value={theme} onChange={event => setTheme(event.target.value)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></header>
       <div className="fcp-content" aria-live="polite">
-        {!thread ? <div className="fcp-intro"><Image src="/oyi-orb.png" width={58} height={58} alt=""/><h1>Oyi</h1><p>Facility Operations</p><p>Read-only preview. Open a conversation or a workspace from the menu.</p></div> : reading ? <p>Loading conversation…</p> : threadError ? <p>Conversation unavailable.</p> : messages.length ? messages.map(item => <article key={item.id} data-role={item.role}>{item.content}</article>) : <p>No messages.</p>}
+        {!thread ? <div className="fcp-intro"><ConsumerIdentityOrb /><h1>Oyi</h1><p>Facility Operations</p><p>Open a past conversation, a workspace, or the existing Facility assistant.</p></div> : reading ? <p>Loading conversation…</p> : threadError ? <p>Conversation unavailable.</p> : messages.length ? messages.map(item => <article key={item.id} data-role={item.role}>{item.content}</article>) : <p>No messages.</p>}
       </div>
-      <div className="fcp-composer"><button type="button" aria-label="Add attachment, unavailable in preview" disabled><Plus size={18}/></button><input aria-label="Message, unavailable in this read-only preview" placeholder="Read-only preview" disabled /></div>
+      <div className="fcp-composer">{context ? <button type="button" onClick={() => useFacilityAssistantStore.setState({ open: true, focusHint: null, activeContext: null, source: "assistant" })}>Open Facility chat</button> : <span>Facility chat requires verified facility context.</span>}</div>
     </div>
+    {context && <FacilityAssistantSheet />}
     {navOpen && <div className="fcp-drawer-wrap"><button className="fcp-backdrop" aria-label="Close menu" onClick={() => setNavOpen(false)}/><aside className="fcp-drawer" aria-label="Facility navigation"><button aria-label="Close menu" type="button" onClick={() => setNavOpen(false)}><X size={20}/></button><WorkspaceLinks/>{historyPanel}</aside></div>}
   </section>;
 }

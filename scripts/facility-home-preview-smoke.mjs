@@ -10,5 +10,7 @@ assert.match(layout,/if \(pathname === "\/oyi-home-preview"\) return children;/)
 assert.match(shell,/context.estate_id === user.estate_id/);
 assert.match(shell,/result.thread.estate_id !== context.estate_id/);
 assert.doesNotMatch(shell,/oyiService.chat|selectEstate/);
-assert.match(shell,/Read-only preview/);
+assert.match(shell,/Open Facility chat/);
+assert.match(shell,/<FacilityAssistantSheet \/>/);
+assert.match(shell,/<ConsumerIdentityOrb \/>/);
 console.log("Facility Home preview route, scope and read-only guards passed.");

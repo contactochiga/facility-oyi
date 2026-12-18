@@ -1,4 +1,5 @@
 import "./globals.css";
+import "./styles/consumer-orb.css";
 import { Analytics } from "@vercel/analytics/react";
 import type { Metadata, Viewport } from "next";
 
