@@ -33,7 +33,7 @@
   min-width: 0;
 }
 
-:global(.fcp[data-theme="dark"]) .workspace {
+:global(.fcp-workspace[data-theme="dark"]) .workspace {
   --asset-accent: #9acaff;
   --asset-stable: #75e6bd;
   --asset-attention: #ffd195;
@@ -42,7 +42,7 @@
 }
 
 @media (prefers-color-scheme: dark) {
-  :global(.fcp[data-theme="system"]) .workspace {
+  :global(.fcp-workspace[data-theme="system"]) .workspace {
     --asset-accent: #9acaff;
     --asset-stable: #75e6bd;
     --asset-attention: #ffd195;
