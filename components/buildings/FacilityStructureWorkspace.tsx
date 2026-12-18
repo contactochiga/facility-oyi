@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle, Building2, ChevronDown, ChevronRight, CircleGauge, DoorOpen, EllipsisVertical,
   Droplets, Home, HousePlug, KeyRound, Layers3, Pencil, Plus, RefreshCw,
-  Flame, MessageSquare, Phone, Search, ShieldCheck, UserPlus, Users, Wifi, X, Zap,
+  Flame, MessageSquare, Search, ShieldCheck, UserPlus, Users, Wifi, X, Zap,
 } from "lucide-react";
 import { useSessionStore } from "@/store/useSessionStore";
 import { hasPermission } from "@/lib/oyiFoundation";
@@ -14,6 +14,7 @@ import Button from "@/components/ui/Button";
 import OisDrawer from "@/components/ois/OisDrawer";
 import { facilityService, type EstateBuildingRow, type EstateStructureResponse, type HomeInviteRow, type HomeMembershipRow } from "@/services/facilityService";
 import styles from "./FacilityStructureWorkspace.module.css";
+import PilotResidentCall from "./PilotResidentCall";
 
 type HomeRecord = {
   id: string; estate_id?: string; building_id?: string | null; name?: string; unit?: string | null;
@@ -118,7 +119,7 @@ function HomeSummary({ home, rooms, members, roomRead, memberRead, sources, canV
       <div className="min-w-0 flex-1"><p className="text-sm font-medium">{resident || (memberRead === "available" && !memberCount ? "No active resident" : "Resident details unavailable")}</p><p className="text-xs text-[var(--muted)]">{memberCount == null ? "Membership count unavailable" : `${memberCount} active member${memberCount === 1 ? "" : "s"}`}{primary?.role ? ` · ${primary.role}` : ""}</p></div>
       {contact ? <div className="flex items-center gap-1" aria-label="Resident communication">
         <Link prefetch={false} href={`/messages?resident=${encodeURIComponent(contact)}`} title="Find messages with this resident" aria-label="Find messages with this resident" className={styles.iconButton}><MessageSquare className="size-4"/></Link>
-        <button type="button" disabled title="Calling is not available yet" aria-label="Call resident (unavailable)" className={`${styles.iconButton} cursor-not-allowed opacity-50`}><Phone className="size-4"/></button>
+        <PilotResidentCall key={`${home.id}/${contact}/${actorId}`} homeId={home.id} residentId={contact}/>
       </div> : null}
       <button type="button" onClick={onManageAccess} className={styles.quiet}>Manage Access</button>
     </div>

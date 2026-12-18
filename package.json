@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "smoke:facility-overview": "node scripts/facility-overview-dashboard-smoke.mjs && node scripts/facility-overview-render-states.mjs && node scripts/facility-overview-feed-failure-smoke.mjs",
-    "smoke:facility-buildings": "node scripts/facility-buildings-workspace-smoke.mjs",
+    "smoke:facility-buildings": "node scripts/facility-buildings-workspace-smoke.mjs && node scripts/facility-internal-call-smoke.cjs",
     "smoke:facility-security": "node scripts/facility-security-workspace-smoke.mjs",
     "smoke:facility-access": "node scripts/facility-access-workspace-smoke.mjs",
     "smoke:facility-utilities": "node scripts/facility-utilities-workspace-smoke.mjs",

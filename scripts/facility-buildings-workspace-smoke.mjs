@@ -87,7 +87,10 @@ const messages = await readFile(new URL("../app/(protected)/messages/page.tsx", 
 assert.match(workspace, /memberRead === "available" \? primaryMember/);
 assert.match(workspace, /primary\.users\.id !== actorId/);
 assert.match(workspace, /messages\?resident=/);
-assert.match(workspace, /disabled title="Calling is not available yet"/);
+const residentCall = await readFile(new URL("../components/buildings/PilotResidentCall.tsx", import.meta.url), "utf8");
+assert.match(workspace, /<PilotResidentCall/);
+assert.match(residentCall, /NEXT_PUBLIC_OYI_INTERNAL_CALL_PILOT === "true"/);
+assert.match(residentCall, /disabled title="Calling is not available yet"/);
 assert.doesNotMatch(workspace, /tel:|sms:|openDirect\(|sendMessage\(/);
 assert.match(messages, /residentFocus \? threads\.filter\(thread => thread\.kind === "direct" && thread\.peer\?\.id\?\.toLowerCase\(\) === residentFocus\)/);
 assert.match(messages, /Showing existing conversations with the selected resident/);
