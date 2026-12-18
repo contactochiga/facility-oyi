@@ -2,14 +2,13 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronRight, Download, KeyRound, Search, X } from "lucide-react";
-import FacilityMetricCard from "@/components/ois/FacilityMetricCard";
 import OisCard from "@/components/ois/OisCard";
 import OisDrawer from "@/components/ois/OisDrawer";
 import OisListItem from "@/components/ois/OisListItem";
 import OisStatusBadge from "@/components/ois/OisStatusBadge";
 import Button from "@/components/ui/Button";
 import { visitorService, type VisitorItem, type VisitorTimelineEvent } from "@/services/visitorService";
-import { AlertTriangle, CheckCircle2, Clock3, DoorOpen, LogOut, Users } from "lucide-react";
+import { Users } from "lucide-react";
 
 type Filter = "all" | "pending" | "approved" | "entered" | "exited" | "denied";
 
@@ -123,7 +122,10 @@ export default function AccessVisitorsView({ estateId, homeLabels, verifyOpen, o
 
   return <div className="space-y-3.5">
     <header><h2 className="text-[15px] font-semibold text-[var(--ink)]">Visitors</h2><p className="mt-0.5 text-[10.5px] text-[var(--muted)]">Visitor approvals, access lifecycle and visit history</p></header>
-    <section className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6"><FacilityMetricCard icon={<Users/>} label="Visitors today" value={loading || error ? "—" : visitorsToday} detail="Today’s records" accent="text-sky-400"/><FacilityMetricCard icon={<Clock3/>} label="Pending" value={loading || error ? "—" : counts.pending} detail="Awaiting review" accent="text-amber-400"/><FacilityMetricCard icon={<CheckCircle2/>} label="Approved" value={loading || error ? "—" : counts.approved} detail="Access approved" accent="text-emerald-400"/><FacilityMetricCard icon={<DoorOpen/>} label="Entered" value={loading || error ? "—" : counts.entered} detail="Recorded inside" accent="text-emerald-400"/><FacilityMetricCard icon={<LogOut/>} label="Exited" value={loading || error ? "—" : counts.exited} detail="Completed visits" accent="text-[var(--muted)]"/><FacilityMetricCard icon={<AlertTriangle/>} label="Attention" value={loading || error ? "—" : counts.attention} detail="Denied or expired" accent={counts.attention ? "text-rose-400" : "text-[var(--muted)]"}/></section>
+    <dl className="grid grid-cols-2 gap-3 rounded-xl border border-[var(--line)] bg-[var(--card)] p-3 sm:grid-cols-3 xl:grid-cols-6">
+      {([["Visitors today", visitorsToday], ["Pending", counts.pending], ["Approved", counts.approved], ["Entered", counts.entered], ["Exited", counts.exited], ["Attention", counts.attention]] as const).map(([label, count]) =>
+        <div key={label} className="px-1"><dt className="text-xs text-[var(--muted)]">{label}</dt><dd className="mt-1 font-semibold text-[var(--ink)]">{loading ? "Checking…" : error ? "Unavailable" : count}</dd></div>)}
+    </dl>
     {error ? <div role="alert" className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">{error}</div> : null}
     {notice ? <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">{notice}</div> : null}
     <OisCard className="p-4 bg-[var(--card)]">
