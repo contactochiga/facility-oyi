@@ -325,7 +325,7 @@ export default function FacilityMessagesPage() {
     setSending(true);
     const result: any = await messagesService.sendMessage(activeThreadId, body);
     setSending(false);
-    if (result?.error) { setError(result.error); setCompose(body); return; }
+    if (result?.error) { if (activeThreadRef.current === activeThreadId) { setError(result.error); setCompose(body); } return; }
     await loadMessages(activeThreadId);
     await load();
   }
@@ -385,7 +385,7 @@ export default function FacilityMessagesPage() {
     return (
       <div className="fm-inbox">
         <Topbar title="Messages" subtitle="Communication across your facility." />
-        <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-5 text-sm text-amber-100">Permission required: community.read.</div>
+        <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-5 text-sm text-[var(--ois-status-warning)]">Permission required: community.read.</div>
       </div>
     );
   }
