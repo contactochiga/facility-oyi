@@ -157,3 +157,18 @@
 .fcp-history-groups section+section{margin-top:18px}
 .fcp-history-groups h3{margin:8px 8px 5px;color:var(--muted);font-size:11px;font-weight:500}
 .fcp-history-groups .fcp-thread{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Consumer-style side-opening More. Fixed geometry stays clear of the rail and account. */
+.fcp-more-trigger{display:grid;place-items:center;width:40px;height:40px;border-radius:10px;color:inherit}
+.fcp-more-trigger:hover,.fcp-more-trigger[aria-expanded=true]{background:var(--sel);color:var(--ink)}
+.fcp-more-panel{position:fixed;z-index:20;width:216px;max-height:min(396px,calc(100dvh - 16px));overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:6px;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:0 16px 42px #06162655}
+.fcp .fcp-more-panel a{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 10px;border-radius:8px;color:var(--ink);font-size:13px}
+.fcp-more-panel a svg{flex:none}
+.fcp-rail .fcp-account-menu{bottom:4px;max-height:min(65dvh,410px);overflow-y:auto;overscroll-behavior:contain}
+.fcp-welcome>span{color:var(--muted);font-size:12px;font-weight:600;letter-spacing:.025em}
+.fcp-welcome h1{overflow-wrap:anywhere;max-width:100%}
+@media(min-width:1024px){
+  .fcp-main>header>.fcp-brand{display:none}
+  .fcp-main>header>.fcp-estate-picker{grid-column:2}
+  .fcp-main>header>.fcp-header-actions{grid-column:3}
+}
