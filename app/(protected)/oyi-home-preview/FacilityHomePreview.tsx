@@ -83,7 +83,7 @@ function Preview({ context, modules, workspace, children }: {
       openAssistant();
     }
   }
-  const WorkspaceLinks = ({ compact = false }: { compact?: boolean }) => <nav aria-label="Facility workspaces" className={compact ? "fcp-icons" : "fcp-domains"}>
+  const workspaceLinks = (compact = false) => <nav aria-label="Facility workspaces" className={compact ? "fcp-icons" : "fcp-domains"}>
     <Link href={path} onClick={() => setNavOpen(false)} aria-current={pathname === path ? "page" : undefined} title="Home" aria-label="Home"><House size={19}/>{!compact && "Home"}</Link>
     {modules.filter(item => prime.includes(item.key)).map(item => {
       const Icon = icons[item.key as keyof typeof icons] ?? Activity;
@@ -99,7 +99,7 @@ function Preview({ context, modules, workspace, children }: {
     {ready && threads.length ? threads.filter(item => (item.title ?? "").toLowerCase().includes(search.toLowerCase())).map(item => <button type="button" key={item.id} disabled={busy} className="fcp-thread" aria-current={item.id === threadId ? "true" : undefined} onClick={() => open(item.id)}>{item.title || "Conversation"}</button>) : <p>{ready ? "No conversations for this facility." : "Verifying facility context…"}</p>}
   </>;
   return <section data-theme={theme} data-workspace={workspace} className={workspace ? "fcp fcp-workspace" : "fcp"} onKeyDown={event => { if (event.key === "Escape") setNavOpen(false); }}>
-    <aside className="fcp-rail"><ConsumerIdentityOrb /><button type="button" aria-label="Toggle conversations" aria-expanded={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}><ChevronLeft size={18}/></button><WorkspaceLinks compact/></aside>
+    <aside className="fcp-rail"><ConsumerIdentityOrb /><button type="button" aria-label="Toggle conversations" aria-expanded={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}><ChevronLeft size={18}/></button>{workspaceLinks(true)}</aside>
     {historyOpen && <aside className="fcp-history" aria-label="Conversation history">{historyPanel}</aside>}
     <div className="fcp-main" inert={navOpen}>
       <header><button ref={menuRef} className="fcp-menu" type="button" aria-label="Open menu" aria-expanded={navOpen} onClick={() => setNavOpen(true)}><Menu size={21}/></button><span><strong>Oyi</strong><small>Facility Operations</small></span><span>{context?.estate?.name ?? "Facility unavailable"}</span>
@@ -116,6 +116,6 @@ function Preview({ context, modules, workspace, children }: {
       if (!items.length) return;
       if (event.shiftKey && document.activeElement === items[0]) { event.preventDefault(); items[items.length - 1]?.focus(); }
       else if (!event.shiftKey && document.activeElement === items[items.length - 1]) { event.preventDefault(); items[0].focus(); }
-    }}><button aria-label="Close menu" type="button" onClick={() => setNavOpen(false)}><X size={20}/></button><WorkspaceLinks/>{historyPanel}</aside></div>}
+    }}><button aria-label="Close menu" type="button" onClick={() => setNavOpen(false)}><X size={20}/></button>{workspaceLinks()}{historyPanel}</aside></div>}
   </section>;
 }
