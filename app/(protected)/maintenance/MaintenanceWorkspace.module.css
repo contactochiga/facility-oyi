@@ -1,0 +1,79 @@
+/* Match Facility Home's semantic palette. Fallbacks preserve standalone dark routes. */
+.workspace {
+  --maintenance-ink: var(--ink, #f3f7fd);
+  --maintenance-muted: var(--muted, #a4b5cb);
+  --maintenance-card: var(--card, #101723);
+  --maintenance-canvas: var(--bg, #06080e);
+  --maintenance-panel: var(--panel, #0c121b);
+  --maintenance-line: var(--line, #263449);
+  --maintenance-selected: var(--sel, #172b45);
+  --maintenance-accent: var(--fcp-accent, #2c76d9);
+  --ois-font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --ois-surface: var(--maintenance-card);
+  --ois-surface-raised: var(--maintenance-card);
+  --ois-canvas-overlay: var(--maintenance-card);
+  --ois-border-default: var(--maintenance-line);
+  --ois-border-subtle: var(--maintenance-line);
+  --ois-radius-card: 16px;
+  color: var(--maintenance-ink);
+  min-width: 0;
+  font-family: var(--ois-font-sans);
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%, 138px), 1fr));
+  gap: 8px;
+}
+.metrics article { border-radius: 14px; min-width: 0; }
+.metrics article b { font-size: 19px; }
+.metrics article small { font-size: 10px; white-space: normal; line-height: 1.25; }
+.tabs { overflow-x: auto; border-bottom: 1px solid var(--maintenance-line); }
+.tabs > div { display: flex; width: max-content; min-width: 100%; gap: 3px; }
+.tabs button {
+  padding: 10px 13px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  min-height: 44px;
+  white-space: nowrap;
+  color: var(--maintenance-muted);
+  font-size: 13px;
+  font-weight: 500;
+}
+.tabs button[aria-pressed="true"] { border-color: var(--maintenance-accent); font-weight: 650; color: var(--maintenance-ink); }
+.section { min-width: 0; }
+.sectionHeader { padding: 16px 16px 12px; display:flex; align-items:flex-start; justify-content: space-between; gap:12px; flex-wrap:wrap; }
+.sectionHeader h2 { font-size: 14px; font-weight: 650; }
+.sectionHeader p { font-size: 12px; line-height: 1.4; }
+.search { position: relative; min-width: min(100%, 12rem); }
+.workOrderTable { overflow-x: auto; }
+.workOrderCards { display:none; }
+.workspace :global(.text-white),.workspace :global(.text-zinc-100),.workspace :global(.text-zinc-200),.workspace :global(.text-zinc-300) { color: var(--maintenance-ink); }
+.workspace :global(.text-zinc-400),.workspace :global(.text-zinc-500),.workspace :global(.text-zinc-600) { color: var(--maintenance-muted); }
+.workspace :global(.text-sky-200),.workspace :global(.text-sky-300),.workspace :global(.text-sky-400) { color: var(--fcp-link, #65aefc); }
+.workspace [class*="border-white/"] { border-color: var(--maintenance-line); }
+.workspace [class*="bg-black/"],.workspace [class*="bg-zinc-950"],.workspace [class*="bg-white/[.05"] { background-color: var(--maintenance-panel); }
+.workspace :is(input,select,textarea):not([type="checkbox"]):not([type="radio"]) { color: var(--maintenance-ink); border-color: var(--maintenance-line); background: var(--maintenance-card); }
+.workspace :is(input,select,textarea,button,a):focus-visible { outline: 2px solid var(--maintenance-accent); outline-offset: 2px; }
+.workspace button[class*="bg-blue-600"] { background: #1f61b9; color: white; box-shadow: none; }
+.workspace button[aria-pressed="true"]:not(.tabs button) { background: var(--maintenance-selected); color: var(--maintenance-ink); border-color: var(--maintenance-line); }
+.workspace [class*="backdrop-blur-sm"][class*="fixed"] { background-color: rgb(5 12 24 / 65%); }
+.workspace tr:hover { background: var(--maintenance-panel); }
+:global([data-theme="light"]) .workspace,
+:global([data-theme="system"]) .workspace {
+  --ois-canvas-raised: var(--maintenance-panel);
+}
+:global([data-theme="light"]) .workspace { --fcp-link: #215daa; color-scheme:light; }
+:global([data-theme="light"]) .workspace [role="alert"] { color:#9b1733; }
+@media (prefers-color-scheme: light) {
+  :global([data-theme="system"]) .workspace { --fcp-link:#215daa; color-scheme:light; }
+  :global([data-theme="system"]) .workspace [role="alert"] { color:#9b1733; }
+}
+@media (max-width: 860px) {
+  .workOrderCards { display:grid; gap:8px; padding: 12px; }
+  .workOrderCards button { min-height: 54px; }
+  .workOrderTable { display:none; }
+}
+@media (max-width: 520px) {
+  .search { width:100%; }
+  .metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}

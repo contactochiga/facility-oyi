@@ -1,23 +1,136 @@
 .workspace {
-  font-family: var(--ois-font-sans);
+  --asset-ink: var(--ink, #172b42);
+  --asset-muted: var(--muted, #52677d);
+  --asset-card: var(--card, #fff);
+  --asset-panel: var(--panel, #eef2f7);
+  --asset-line: var(--line, #dce3eb);
+  --asset-hover: var(--sel, #deebfc);
+  --asset-accent: #1d59a5;
+  --asset-stable: #07664d;
+  --asset-attention: #8d410e;
+  --asset-critical: #a52042;
+  --ois-canvas-overlay: var(--asset-card);
+  --ois-surface: var(--asset-panel);
+  --ois-border-default: var(--asset-line);
+  --ois-border-subtle: var(--asset-line);
+  --ois-text-primary: var(--asset-ink);
+  --ois-text-secondary: var(--asset-muted);
+  --ois-text-muted: var(--asset-muted);
+  --ois-status-stable: var(--asset-stable);
+  --ois-status-verified: var(--asset-stable);
+  --ois-status-completed: var(--asset-stable);
+  --ois-status-warning: var(--asset-attention);
+  --ois-status-attention: var(--asset-attention);
+  --ois-status-overdue: var(--asset-attention);
+  --ois-status-critical: var(--asset-critical);
+  --ois-status-failed: var(--asset-critical);
+  --ois-status-escalated: var(--asset-critical);
+  --ois-status-blocked: var(--asset-critical);
+  --ois-status-unavailable: var(--asset-muted);
+  color: var(--asset-ink);
+  color-scheme: light;
+  font-family: inherit;
+  min-width: 0;
 }
 
-.workspace :global([role="dialog"]) {
-  --ois-drawer-width: min(430px, 100vw);
+:global(.fcp-workspace[data-theme="dark"]) .workspace {
+  --asset-accent: #9acaff;
+  --asset-stable: #75e6bd;
+  --asset-attention: #ffd195;
+  --asset-critical: #ffaac0;
+  color-scheme: dark;
 }
 
-.workspace table th,
-.workspace table td {
+@media (prefers-color-scheme: dark) {
+  :global(.fcp-workspace[data-theme="system"]) .workspace {
+    --asset-accent: #9acaff;
+    --asset-stable: #75e6bd;
+    --asset-attention: #ffd195;
+    --asset-critical: #ffaac0;
+    color-scheme: dark;
+  }
+}
+
+.metrics {
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--asset-line);
+  border-radius: 12px;
+  background: var(--asset-line);
+}
+
+.metrics > article {
+  background: var(--asset-card);
+}
+
+.tabs {
+  display: flex;
+  gap: 18px;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--asset-line);
+  padding: 1px 2px 0;
+}
+
+.workspace .tab {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 4px 2px;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  color: var(--asset-muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.workspace .tab:hover,
+.workspace .tab[aria-pressed="true"] {
+  color: var(--asset-accent);
+}
+
+.workspace .tab[aria-pressed="true"] {
+  border-color: var(--asset-accent);
+  font-weight: 600;
+}
+
+.workspace .secondary {
+  border-color: var(--asset-line);
+  background: var(--asset-card);
+  color: var(--asset-ink);
+}
+
+.workspace .secondary:hover:not(:disabled) {
+  background: var(--asset-hover);
+}
+
+.workspace label:focus-within {
+  outline: 2px solid var(--asset-accent);
+  outline-offset: 1px;
+}
+
+.workspace label input {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--asset-ink);
+  outline: 0;
+}
+
+.workspace label input:focus-visible {
+  outline: 0;
+}
+
+.workspace label input::placeholder {
+  color: var(--asset-muted);
+}
+
+.workspace table :is(th, td) {
   vertical-align: middle;
 }
 
-.workspace table tbody tr {
-  min-height: 54px;
-}
-
-@media (max-width: 767px) {
-  .workspace :global([role="dialog"]) {
-    width: 100vw;
-    max-width: 100vw;
-  }
+.drawers aside {
+  color: var(--asset-ink);
+  background: var(--asset-card);
 }

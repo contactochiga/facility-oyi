@@ -27,7 +27,7 @@ const DOMAIN_SUBTITLES: Record<string, string> = {
   automation: "Automate operations across your facility with safety, approvals and full audit.",
 };
 
-export default function ShellTopbar() {
+export default function ShellTopbar({ actionsOnly = false }: { actionsOnly?: boolean } = {}) {
   const router = useRouter();
   const pathname = usePathname() || "/overview";
   const [openNotif, setOpenNotif] = useState(false);
@@ -68,17 +68,19 @@ export default function ShellTopbar() {
 
   return (
     <>
-      <header
-        className="sticky top-0 z-50 border-b border-[var(--ois-border-subtle)] bg-[#070a0f]"
-        style={{ paddingTop: "env(safe-area-inset-top)" }}
+      <div
+        role={actionsOnly ? "group" : "banner"}
+        aria-label={actionsOnly ? "Facility communications" : undefined}
+        className={actionsOnly ? "fcp-global-actions" : "sticky top-0 z-50 border-b border-[var(--ois-border-subtle)] bg-[#070a0f]"}
+        style={actionsOnly ? undefined : { paddingTop: "env(safe-area-inset-top)" }}
       >
-        <div className="mx-auto flex h-14 max-w-[1680px] items-center gap-3 px-4 sm:px-5">
-          <div className="min-w-0">
+        <div className={actionsOnly ? "flex items-center" : "mx-auto flex h-14 max-w-[1680px] items-center gap-3 px-4 sm:px-5"}>
+          {!actionsOnly && <div className="min-w-0">
             <h1 className="truncate text-[15px] font-semibold text-[var(--ois-text-primary)]">{activeDomain?.label || "Oyi Facility"}</h1>
             <p className="hidden truncate text-[11.5px] text-[var(--ois-text-secondary)] sm:block">{activeDomain ? DOMAIN_SUBTITLES[activeDomain.key] : "Building Operations"}</p>
-          </div>
+          </div>}
 
-          <div className="ml-auto flex items-center gap-2">
+          <div className={actionsOnly ? "flex items-center gap-1" : "ml-auto flex items-center gap-2"}>
             <button
               type="button"
               onClick={() => router.push("/messages")}
@@ -108,7 +110,7 @@ export default function ShellTopbar() {
             </button>
           </div>
         </div>
-      </header>
+      </div>
 
       <NotificationsModal
         open={openNotif}
