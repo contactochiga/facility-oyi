@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useId, useState } from "react";
 import { Bell, MessageSquare } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
-import NotificationsModal from "@/components/notifications/NotificationsModal";
+import NotificationsModal, { verifiedNotificationScope } from "@/components/notifications/NotificationsModal";
 import { notificationService } from "@/services/notificationService";
 import { loadUnreadMessageCount } from "@/services/facilityCommunicationPostureService";
 import { hasPermission } from "@/lib/oyiFoundation";
+import { useContextStore } from "@/store/useContextStore";
 import { useSessionStore } from "@/store/useSessionStore";
 import { FACILITY_MODULES } from "@/lib/moduleRegistry";
 
@@ -33,7 +34,10 @@ export default function ShellTopbar({ actionsOnly = false, scoped = false }: { a
   const router = useRouter();
   const user = useSessionStore(state => state.user);
   const canMessages = !scoped || hasPermission(user, "community.read");
-  const canNotifications = !scoped || hasPermission(user, "notifications.read");
+  const canNotifications = hasPermission(user, "notifications.read");
+  useContextStore(); // Recompute the verified notification scope after context changes.
+  const scopeKey = verifiedNotificationScope()?.key ?? null;
+  const notificationId = useId();
   const pathname = usePathname() || "/overview";
   const [openNotif, setOpenNotif] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -43,14 +47,13 @@ export default function ShellTopbar({ actionsOnly = false, scoped = false }: { a
     pathname === item.href || item.startsWith?.some((prefix) => pathname.startsWith(prefix))
   );
 
-  async function refreshUnread() {
+  const refreshUnread = useCallback(async () => {
+    if (!scopeKey || verifiedNotificationScope()?.key !== scopeKey) return;
     try {
-      const items = await notificationService.unread();
-      setUnreadCount(items?.length || 0);
-    } catch {
-      setUnreadCount(0);
-    }
-  }
+      const items = await notificationService.unread(true);
+      if (verifiedNotificationScope()?.key === scopeKey) setUnreadCount(items.filter(item => !item.estate_id || item.estate_id === verifiedNotificationScope()?.estateId).length);
+    } catch { /* Keep the last successfully retrieved badge during a transient failure. */ }
+  }, [scopeKey]);
 
   async function refreshMessages() {
     try {
@@ -61,6 +64,7 @@ export default function ShellTopbar({ actionsOnly = false, scoped = false }: { a
   }
 
   useEffect(() => {
+    setUnreadCount(0);
     if (canNotifications) void refreshUnread();
     if (canMessages) void refreshMessages();
     const t1 = canNotifications ? window.setInterval(() => void refreshUnread(), 25000) : undefined;
@@ -69,7 +73,7 @@ export default function ShellTopbar({ actionsOnly = false, scoped = false }: { a
       window.clearInterval(t1);
       window.clearInterval(t2);
     };
-  }, [canMessages, canNotifications]);
+  }, [canMessages, canNotifications, refreshUnread]);
 
   return (
     <>
@@ -100,8 +104,11 @@ export default function ShellTopbar({ actionsOnly = false, scoped = false }: { a
               ) : null}
             </button>}
 
-            <button
+            {canNotifications && <button
               type="button"
+              aria-haspopup="dialog"
+              aria-expanded={openNotif}
+              aria-controls={openNotif ? notificationId : undefined}
               onClick={() => setOpenNotif(true)}
               className="relative grid h-8 w-8 place-items-center rounded-[4px] text-[var(--ois-text-secondary)] transition-colors hover:bg-white/[0.04] hover:text-[var(--ois-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/70"
               aria-label="Notifications"
@@ -112,12 +119,15 @@ export default function ShellTopbar({ actionsOnly = false, scoped = false }: { a
                   {unreadCount > 99 ? "99+" : unreadCount}
                 </span>
               ) : null}
-            </button>
+            </button>}
           </div>
         </div>
       </div>
 
-      {canNotifications && <NotificationsModal
+      {canNotifications && openNotif && <NotificationsModal
+        key={scopeKey ?? "unverified"}
+        id={notificationId}
+        scopeKey={scopeKey}
         open={openNotif}
         onClose={() => setOpenNotif(false)}
         onChanged={refreshUnread}
