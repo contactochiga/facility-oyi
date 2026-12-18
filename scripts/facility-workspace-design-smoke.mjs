@@ -45,3 +45,12 @@ assert.match(css, /760px/);
 const topbar = read("components/shell/ShellTopbar.tsx");
 assert.match(topbar, /canMessages \? window\.setInterval/);
 assert.match(topbar, /canNotifications \? window\.setInterval/);
+
+assert.match(chrome, /<Ellipsis size=\{20\}\/>/);
+assert.doesNotMatch(chrome, /CircleEllipsis/);
+assert.match(chrome, /rect\.right \+ 9/);
+assert.match(chrome, /window\.innerHeight - height - 8/);
+assert.match(chrome, /querySelectorAll<HTMLDetailsElement>\("details\.fcp-account\[open\]"\)/);
+assert.match(css, /\.fcp-more-panel\{position:fixed[^}]*overflow-y:auto/);
+assert.match(css, /\.fcp-rail \.fcp-account-menu\{bottom:4px/);
+assert.match(read("components/shell/FacilityAssistantSheet.tsx"), /Oyi Facility Operations[\s\S]*?inlineReady \? .*facilityGreeting/);
