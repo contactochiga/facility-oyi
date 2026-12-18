@@ -16,7 +16,7 @@ assert.match(chrome, /<ShellTopbar actionsOnly scoped=\{!workspace\} \/>/);
 assert.match(chrome, /visibleModules\(user, FACILITY_MODULES\)/);
 assert.match(chrome, /<FacilityAssistantSheet \/>[\s\S]*?<\/FacilityShellProvider> : context \? <FacilityAssistantSheet inline/);
 assert.match(chrome, /localStorage\.setItem\(appearanceKey/);
-assert.match(chrome, /workspace \? sections : historyPanel/);
+assert.match(chrome, /workspace \? sections : <div className="fcp-history-stack">\{historyPanel\}/);
 assert.match(chrome, /workspace \? mobile && sections : historyPanel/);
 assert.match(chrome, /role="dialog" aria-modal="true" aria-label="Facility navigation"/);
 const slot = read("components/shell/FacilitySectionSlot.tsx");
