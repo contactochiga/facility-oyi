@@ -1,5 +1,7 @@
 "use client";
 
+
+import FacilitySectionSlot from "@/components/shell/FacilitySectionSlot";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
@@ -357,9 +359,9 @@ export default function FacilityAdministrationModule() {
         {kpis.map((kpi) => <FacilityMetricCard key={kpi.label} icon={kpi.icon} label={kpi.label} value={kpi.value} detail={kpi.detail} accent={kpi.accent} />)}
       </div>
 
-      <div className="flex flex-wrap gap-2">
-        {TABS.map((item) => <button key={item.key} type="button" onClick={() => setTab(item.key)} className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs transition ${tab === item.key ? "border-sky-400/35 bg-sky-500/10 text-sky-100" : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"}`}><item.icon className="h-3.5 w-3.5" />{item.label}</button>)}
-      </div>
+      <FacilitySectionSlot><div role="group" aria-label="Facility sections" className="flex flex-wrap gap-2">
+        {TABS.map((item) => <button key={item.key} type="button" aria-pressed={tab === item.key} onClick={() => setTab(item.key)} className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs transition ${tab === item.key ? "border-sky-400/35 bg-sky-500/10 text-sky-100" : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"}`}><item.icon className="h-3.5 w-3.5" />{item.label}</button>)}
+      </div></FacilitySectionSlot>
 
       {["operators", "audit"].includes(tab) ? (
         <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
