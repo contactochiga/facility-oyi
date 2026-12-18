@@ -12,7 +12,7 @@ import ConsumerIdentityOrb from "@/components/oyi-shell/ConsumerIdentityOrb";
 import FacilityAssistantSheet from "@/components/shell/FacilityAssistantSheet";
 import { getFacilityConversationScopeKey, useFacilityConversationStore } from "@/store/useFacilityConversationStore";
 import { Activity, Building2, ChevronLeft, CircleEllipsis, DoorOpen, FlaskConical, House, LayoutGrid, Menu, Settings, ShieldCheck, Users, Wallet, Wrench, X, Zap } from "lucide-react";
-import { FACILITY_MODULES, visibleModules } from "@/lib/moduleRegistry";
+import { FACILITY_MODULES, facilityModuleForPath, visibleModules } from "@/lib/moduleRegistry";
 import { useContextStore } from "@/store/useContextStore";
 import { useSessionStore } from "@/store/useSessionStore";
 
@@ -20,7 +20,7 @@ const icons = { overview: Activity, "estate-structure": Building2, "hardware-dev
 const prime = ["hardware-devices", "security-access", "maintenance", "utilities"];
 const path = "/home";
 
-type Workspace = "assets" | "maintenance";
+type Workspace = string;
 type Appearance = "system" | "light" | "dark";
 const appearanceKey = "oyi-facility-appearance";
 
@@ -41,6 +41,7 @@ function Preview({ context, modules, workspace, children }: {
   children?: ReactNode;
 }) {
   const pathname = usePathname();
+  const currentModule = facilityModuleForPath(pathname);
   const [theme, setTheme] = useState<Appearance>("system");
   useEffect(() => {
     try {
@@ -82,12 +83,13 @@ function Preview({ context, modules, workspace, children }: {
     }
   }
   const WorkspaceLinks = ({ compact = false }: { compact?: boolean }) => <nav aria-label="Facility workspaces" className={compact ? "fcp-icons" : "fcp-domains"}>
-    <Link href={path} aria-current={pathname === path ? "page" : undefined} title="Home" aria-label="Home"><House size={19}/>{!compact && "Home"}</Link>
+    <Link href={path} onClick={() => setNavOpen(false)} aria-current={pathname === path ? "page" : undefined} title="Home" aria-label="Home"><House size={19}/>{!compact && "Home"}</Link>
     {modules.filter(item => prime.includes(item.key)).map(item => {
       const Icon = icons[item.key as keyof typeof icons] ?? Activity;
-      return <Link key={item.key} href={item.href} title={item.label} aria-label={item.label} aria-current={pathname === item.href ? "page" : undefined}><Icon size={19}/>{!compact && item.label}</Link>;
+      return <Link key={item.key} href={item.href} onClick={() => setNavOpen(false)} title={item.label} aria-label={item.label} aria-current={currentModule?.key === item.key ? "page" : undefined}><Icon size={19}/>{!compact && item.label}</Link>;
     })}
-    <details><summary title="More workspaces"><CircleEllipsis size={19}/>{!compact && "More"}</summary><div>{modules.filter(item => !prime.includes(item.key)).map(item => <Link key={item.key} href={item.href} aria-current={pathname === item.href ? "page" : undefined}>{item.label}</Link>)}</div></details>
+    <details><summary title="More workspaces"><CircleEllipsis size={19}/>{!compact && "More"}</summary><div>{modules.filter(item => !prime.includes(item.key)).map(item => <Link key={item.key} href={item.href} onClick={() => setNavOpen(false)} aria-current={currentModule?.key === item.key ? "page" : undefined}>{item.label}</Link>)}</div></details>
+  <Link href="/account" aria-label="Account and settings" title="Account and settings" onClick={() => setNavOpen(false)}><Settings size={19}/>{!compact && "Account and settings"}</Link>
   </nav>;
   const historyPanel = <><button className="fcp-new" type="button" disabled={!ready || busy} onClick={() => open(null)}><House size={16}/> New conversation</button>
     <h2>Conversations</h2>
