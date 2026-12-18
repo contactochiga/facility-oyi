@@ -12,7 +12,7 @@ assert.match(read("lib/moduleRegistry.ts"), /pathname === route \|\| pathname\.s
 assert.match(chrome, /href="\/account"/);
 assert.match(chrome, /aria-label="Sign out"/);
 assert.doesNotMatch(chrome, /MobileModuleFooter|selectEstate|oyiService/);
-assert.match(chrome, /<ShellTopbar actionsOnly \/>/);
+assert.match(chrome, /<ShellTopbar actionsOnly scoped=\{!workspace\} \/>/);
 assert.match(chrome, /visibleModules\(user, FACILITY_MODULES\)/);
 assert.match(chrome, /<FacilityAssistantSheet \/>[\s\S]*?<\/FacilityShellProvider> : context \? <FacilityAssistantSheet inline/);
 assert.match(chrome, /localStorage\.setItem\(appearanceKey/);
@@ -35,3 +35,13 @@ assert.match(css, /--legacy-reading-ink:var\(--ink\)/);
 assert.match(css, /@media\(prefers-color-scheme:light\)/);
 assert.match(css, /\[role=dialog\] \*/);
 assert.match(css, /\[data-workspace=facility-workspace\]/);
+
+assert.match(chrome, /"hardware-devices", "security-access", "community", "wallets", "maintenance"/);
+assert.match(chrome, /M9 4v16/);
+assert.match(chrome, /Switching is not enabled/);
+assert.match(chrome, /aria-label="New conversation"/);
+assert.match(css, /flex:0 0 272px/);
+assert.match(css, /760px/);
+const topbar = read("components/shell/ShellTopbar.tsx");
+assert.match(topbar, /canMessages \? window\.setInterval/);
+assert.match(topbar, /canNotifications \? window\.setInterval/);
