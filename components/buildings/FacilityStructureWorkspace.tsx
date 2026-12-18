@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle, Building2, ChevronDown, ChevronRight, CircleGauge, DoorOpen, EllipsisVertical,
   Droplets, Home, HousePlug, KeyRound, Layers3, Pencil, Plus, RefreshCw,
-  Flame, Search, ShieldCheck, UserPlus, Users, Wifi, X, Zap,
+  Flame, MessageSquare, Phone, Search, ShieldCheck, UserPlus, Users, Wifi, X, Zap,
 } from "lucide-react";
 import { useSessionStore } from "@/store/useSessionStore";
 import { hasPermission } from "@/lib/oyiFoundation";
@@ -95,15 +95,16 @@ function Metric({ icon, label, value, detail }: { icon: React.ReactNode; label: 
   return <div className={styles.metric}><p>{icon}{label}</p><b>{value}</b><small>{detail}</small></div>;
 }
 
-function HomeSummary({ home, rooms, members, roomRead, memberRead, sources, canViewUtilities, onManageAccess, onManageRooms }: {
+function HomeSummary({ home, rooms, members, roomRead, memberRead, sources, canViewUtilities, canReadMessages, actorId, onManageAccess, onManageRooms }: {
   home: HomeRecord; rooms: RoomRecord[]; members: HomeMembershipRow[]; roomRead?: ContextRead; memberRead?: ContextRead;
-  sources: Record<string, string>; canViewUtilities: boolean; onManageAccess: () => void; onManageRooms: () => void;
+  sources: Record<string, string>; canViewUtilities: boolean; canReadMessages: boolean; actorId?: string; onManageAccess: () => void; onManageRooms: () => void;
 }) {
   const primary = memberRead === "available" ? primaryMember(members, home.resident_id) : undefined;
   const resident = primary?.users?.full_name || primary?.users?.username || home.primary_resident_name || home.resident_name;
   const memberCount = memberRead === "available" ? members.filter(member => member.status === "active").length : sources.memberships === "available" ? home.active_member_count : undefined;
   const roomCount = roomRead === "available" ? rooms.length : sources.rooms === "available" ? home.room_count : undefined;
   const photo = primary?.users?.profile_image_url || primary?.users?.avatar_url;
+  const contact = canReadMessages && primary?.users?.id && primary.users.id !== actorId ? primary.users.id : null;
   const services = [
     [Zap, "Power / electricity", "utility_token", home.electricity_meter],
     [Droplets, "Water", "water_service", home.water_meter],
@@ -115,6 +116,10 @@ function HomeSummary({ home, rooms, members, roomRead, memberRead, sources, canV
     <div className="flex flex-wrap items-center gap-2">
       <Identity key={photo || resident || home.id} photo={photo} name={resident}/>
       <div className="min-w-0 flex-1"><p className="text-sm font-medium">{resident || (memberRead === "available" && !memberCount ? "No active resident" : "Resident details unavailable")}</p><p className="text-xs text-[var(--muted)]">{memberCount == null ? "Membership count unavailable" : `${memberCount} active member${memberCount === 1 ? "" : "s"}`}{primary?.role ? ` · ${primary.role}` : ""}</p></div>
+      {contact ? <div className="flex items-center gap-1" aria-label="Resident communication">
+        <Link prefetch={false} href={`/messages?resident=${encodeURIComponent(contact)}`} title="Find messages with this resident" aria-label="Find messages with this resident" className={styles.iconButton}><MessageSquare className="size-4"/></Link>
+        <button type="button" disabled title="Calling is not available yet" aria-label="Call resident (unavailable)" className={`${styles.iconButton} cursor-not-allowed opacity-50`}><Phone className="size-4"/></button>
+      </div> : null}
       <button type="button" onClick={onManageAccess} className={styles.quiet}>Manage Access</button>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-semibold">Utilities & meters</h4>{canViewUtilities ? <Link href="/services" className={styles.textLink}>Open Utilities</Link> : null}</div>
@@ -346,7 +351,7 @@ export default function FacilityStructureWorkspace() {
           </div> : null}
         </div>
       </div>
-      {expanded ? <HomeSummary home={home} rooms={rooms[home.id] || []} members={membersByHome[home.id] || []} roomRead={contextRead[home.id]?.rooms} memberRead={contextRead[home.id]?.members} sources={sources} canViewUtilities={canViewUtilities} onManageAccess={() => openPanel({ kind: "access", home })} onManageRooms={() => openPanel({ kind: "rooms", home })}/> : null}
+      {expanded ? <HomeSummary home={home} rooms={rooms[home.id] || []} members={membersByHome[home.id] || []} roomRead={contextRead[home.id]?.rooms} memberRead={contextRead[home.id]?.members} sources={sources} canViewUtilities={canViewUtilities} canReadMessages={hasPermission(user, "community.read")} actorId={user?.id} onManageAccess={() => openPanel({ kind: "access", home })} onManageRooms={() => openPanel({ kind: "rooms", home })}/> : null}
     </div>;
   };
 

@@ -172,6 +172,19 @@ export default function FacilityMessagesPage() {
   const [messages, setMessages] = useState<MessageLite[]>([]);
   const [category, setCategory] = useState<Category>("all");
   const [search, setSearch] = useState("");
+  const [residentFocus, setResidentFocus] = useState<string | null>(null);
+  useEffect(() => {
+    // A local filter of the authorized inbox. Do not open a new thread,
+    // send a message, or treat the URL as authority to read a home.
+    const id = new URLSearchParams(window.location.search).get("resident");
+    if (id && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) setResidentFocus(id.toLowerCase());
+  }, []);
+  function clearResidentFocus() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("resident");
+    window.history.replaceState(null, "", url);
+    setResidentFocus(null);
+  }
   const [compose, setCompose] = useState("");
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -284,14 +297,14 @@ export default function FacilityMessagesPage() {
 
   const filteredThreads = useMemo(() => {
     const query = search.trim().toLowerCase();
-    let rows = threads;
+    let rows = residentFocus ? threads.filter(thread => thread.kind === "direct" && thread.peer?.id?.toLowerCase() === residentFocus) : threads;
     if (category === "residents") rows = rows.filter((t) => !isFacilityRole(t.peer?.role));
     else if (category === "facility_team") rows = rows.filter((t) => isFacilityRole(t.peer?.role));
     else if (category === "maintenance") rows = rows.filter((t) => isMaintenanceRole(t.peer?.role));
     else if (category === "security") rows = rows.filter((t) => isSecurityRole(t.peer?.role));
     if (query) rows = rows.filter((t) => nameOf(t.peer).toLowerCase().includes(query) || (t.last_message?.body || "").toLowerCase().includes(query));
     return rows;
-  }, [threads, category, search]);
+  }, [threads, category, search, residentFocus]);
 
   const totalUnread = useMemo(() => threads.reduce((sum, t) => sum + Number(t.unread_count || 0), 0), [threads]);
   const homeMaintenance = useMemo(() => {
@@ -417,6 +430,10 @@ export default function FacilityMessagesPage() {
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--fm-muted)]" />
               <input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search conversations" placeholder="Search conversations…" className="w-full rounded-lg border border-[var(--fm-line)] bg-[var(--fm-panel)] py-2 pl-8 pr-3 text-xs text-[var(--fm-ink)] outline-none placeholder:text-[var(--fm-muted)] focus:border-sky-400/40" />
             </div>
+            {residentFocus ? <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--fm-line)] bg-[var(--fm-panel)] px-3 py-2 text-xs text-[var(--fm-ink)]">
+              <span>Showing existing conversations with the selected resident</span>
+              <button type="button" className="font-medium text-[var(--fm-link)]" onClick={clearResidentFocus}>Show all</button>
+            </div> : null}
             <FacilitySectionSlot><nav className="fm-lanes" aria-label="Message filters">
               {CATEGORIES.map((item) => {
                 const count = item.key === "all" ? threads.length
@@ -466,7 +483,7 @@ export default function FacilityMessagesPage() {
                 </button>
               );
             })}
-            {!filteredThreads.length ? <p className="p-6 text-center text-xs text-[var(--fm-muted)]">{loading ? "Loading conversations…" : "No conversations in this lane."}</p> : null}
+            {!filteredThreads.length ? <p className="p-6 text-center text-xs text-[var(--fm-muted)]">{loading ? "Loading conversations…" : residentFocus ? "No matching conversation is shown for this resident." : "No conversations in this lane."}</p> : null}
           </div>
         </OisCard>
 

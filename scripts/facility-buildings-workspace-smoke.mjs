@@ -82,3 +82,12 @@ assert.match(workspace, /data-occupancy-list/);
 assert.doesNotMatch(workspace, /min-w-\[620px\]/);
 assert.equal((workspace.match(/<details className=\{styles.editorSection\}>/g) || []).length, 3);
 for (const key of ["gate_code", "electricity_kct", "electricity_kctn"]) assert.match(workspace, new RegExp('field\\("' + key + '", "[^"]+", true\\)'));
+
+const messages = await readFile(new URL("../app/(protected)/messages/page.tsx", import.meta.url), "utf8");
+assert.match(workspace, /memberRead === "available" \? primaryMember/);
+assert.match(workspace, /primary\.users\.id !== actorId/);
+assert.match(workspace, /messages\?resident=/);
+assert.match(workspace, /disabled title="Calling is not available yet"/);
+assert.doesNotMatch(workspace, /tel:|sms:|openDirect\(|sendMessage\(/);
+assert.match(messages, /residentFocus \? threads\.filter\(thread => thread\.kind === "direct" && thread\.peer\?\.id\?\.toLowerCase\(\) === residentFocus\)/);
+assert.match(messages, /Showing existing conversations with the selected resident/);
