@@ -22,3 +22,8 @@ assert.match(css, /prefers-color-scheme:dark/);
 assert.match(assets, /aria-label="Assets sections"/);
 assert.match(assets, /aria-pressed=\{tab === key\}/);
 console.log("Assets and Maintenance share scoped navigation and theme with no duplicate assistant or footer.");
+
+assert.match(css, /--legacy-reading-ink:var\(--ink\)/);
+assert.match(css, /@media\(prefers-color-scheme:light\)/);
+assert.match(css, /\[role=dialog\] \*/);
+assert.match(css, /\[data-workspace=facility-workspace\]/);
