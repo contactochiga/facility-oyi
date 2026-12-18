@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { FacilityShellProvider } from "@/components/shell/FacilityShellContext";
 import FacilityOyiHubLauncher from "@/components/shell/FacilityOyiHubLauncher";
 import ShellTopbar from "@/components/shell/ShellTopbar";
@@ -11,7 +11,7 @@ import Link from "next/link";
 import ConsumerIdentityOrb from "@/components/oyi-shell/ConsumerIdentityOrb";
 import FacilityAssistantSheet from "@/components/shell/FacilityAssistantSheet";
 import { getFacilityConversationScopeKey, useFacilityConversationStore } from "@/store/useFacilityConversationStore";
-import { Activity, Building2, ChevronLeft, CircleEllipsis, DoorOpen, FlaskConical, House, LayoutGrid, Menu, Settings, ShieldCheck, Users, Wallet, Wrench, X, Zap } from "lucide-react";
+import { Activity, Building2, ChevronLeft, CircleEllipsis, LogOut, DoorOpen, FlaskConical, House, LayoutGrid, Menu, Settings, ShieldCheck, Users, Wallet, Wrench, X, Zap } from "lucide-react";
 import { FACILITY_MODULES, facilityModuleForPath, visibleModules } from "@/lib/moduleRegistry";
 import { useContextStore } from "@/store/useContextStore";
 import { useSessionStore } from "@/store/useSessionStore";
@@ -41,6 +41,7 @@ function Preview({ context, modules, workspace, children }: {
   children?: ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const currentModule = facilityModuleForPath(pathname);
   const [theme, setTheme] = useState<Appearance>("system");
   useEffect(() => {
@@ -90,6 +91,7 @@ function Preview({ context, modules, workspace, children }: {
     })}
     <details><summary title="More workspaces"><CircleEllipsis size={19}/>{!compact && "More"}</summary><div>{modules.filter(item => !prime.includes(item.key)).map(item => <Link key={item.key} href={item.href} onClick={() => setNavOpen(false)} aria-current={currentModule?.key === item.key ? "page" : undefined}>{item.label}</Link>)}</div></details>
   <Link href="/account" aria-label="Account and settings" title="Account and settings" onClick={() => setNavOpen(false)}><Settings size={19}/>{!compact && "Account and settings"}</Link>
+    <button type="button" className="fcp-new" title="Sign out" aria-label="Sign out" onClick={() => { useSessionStore.getState().clear(); router.replace("/login"); }}><LogOut size={19}/>{!compact && "Sign out"}</button>
   </nav>;
   const historyPanel = <><button className="fcp-new" type="button" disabled={!ready || busy} onClick={() => open(null)}><House size={16}/> New conversation</button>
     <h2>Conversations</h2>
