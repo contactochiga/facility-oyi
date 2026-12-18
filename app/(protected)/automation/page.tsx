@@ -1,5 +1,7 @@
 "use client";
 
+
+import FacilitySectionSlot from "@/components/shell/FacilitySectionSlot";
 // Automation Workspace UI/UX -- final visual/interaction consistency pass.
 // This pass does not change automation architecture, capabilities, or the
 // safety/governance model. It reuses the same real data sources the prior
@@ -667,18 +669,19 @@ export default function AutomationWorkspace() {
       {notice ? <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">{notice}</div> : null}
 
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-1.5">
+        <FacilitySectionSlot><div role="group" aria-label="Automation sections" className="flex flex-wrap gap-1.5">
           {TABS.map((item) => (
             <button
               key={item.key}
               type="button"
+              aria-pressed={tab === item.key}
               onClick={() => setTab(item.key)}
               className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs transition ${tab === item.key ? "border-sky-400/35 bg-sky-500/10 text-sky-100" : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"}`}
             >
               {item.label}
             </button>
           ))}
-        </div>
+        </div></FacilitySectionSlot>
         <Button onClick={openCreate} className="shrink-0 gap-2"><Plus className="h-4 w-4" />Create Automation</Button>
       </div>
 
