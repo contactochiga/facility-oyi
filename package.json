@@ -37,7 +37,7 @@
     "cap:open:android": "npx cap open android",
     "cap:add:android": "npx cap add android",
     "smoke:device-projection": "node scripts/device-projection-smoke.mjs",
-    "validate:release": "node scripts/validate-release.mjs && npm run smoke:device-projection && npm run smoke:facility-overview && node scripts/facility-session-bootstrap-smoke.mjs && npm run smoke:commercial-shell && node scripts/facility-chat-scope-smoke.mjs && node scripts/facility-home-preview-smoke.mjs && node scripts/facility-workspace-design-smoke.mjs && node scripts/facility-maintenance-design-smoke.mjs && npm run smoke:facility-messages && node scripts/facility-notifications-tray-smoke.mjs && npm run smoke:facility-security && npm run smoke:facility-access && npm run smoke:facility-environment",
+    "validate:release": "node scripts/validate-release.mjs && npm run smoke:device-projection && npm run smoke:facility-overview && node scripts/facility-session-bootstrap-smoke.mjs && npm run smoke:commercial-shell && node scripts/facility-chat-scope-smoke.mjs && node scripts/facility-home-preview-smoke.mjs && node scripts/facility-workspace-design-smoke.mjs && node scripts/facility-maintenance-design-smoke.mjs && npm run smoke:facility-messages && node scripts/facility-notifications-tray-smoke.mjs && npm run smoke:facility-security && npm run smoke:facility-access && npm run smoke:facility-environment && npm run smoke:camera-center",
     "smoke:intelligence-context": "node scripts/facility-intelligence-context-smoke.mjs",
     "smoke:commercial-shell": "node scripts/facility-commercial-shell-smoke.mjs",
     "smoke:intelligence-privacy": "node scripts/facility-intelligence-context-smoke.mjs",
