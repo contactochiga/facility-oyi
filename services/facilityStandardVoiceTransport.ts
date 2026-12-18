@@ -187,14 +187,18 @@ export class FacilityStandardVoiceTransport {
         if (this.matching(state.callId)) this.remoteAudio(event.streams[0] ?? new MediaStream([event.track]));
       };
       peer.onconnectionstatechange = () => {
-        if (!this.matching(state.callId)) return;
+        if (this.peer !== peer || !this.matching(state.callId)) return;
         if (peer.connectionState === "connected") {
           this.wasConnected = true;
           clearTimeout(this.timer);
           this.update("connected");
+          void this.request("media", { callId: state.callId, state: "connected" }).catch(() => {});
         } else if (peer.connectionState === "failed" || peer.connectionState === "closed") this.fail(new Error("Call setup failed"));
         else if (peer.connectionState === "disconnected") {
-          if (this.wasConnected) this.update("reconnecting");
+          if (this.wasConnected) {
+            this.update("reconnecting");
+            void this.request("media", { callId: state.callId, state: "reconnecting" }).catch(() => {});
+          }
           this.deadline(CONNECT_MS);
         }
       };
