@@ -17,7 +17,7 @@ function SidebarBrand({ onClick }: { onClick?: () => void }) {
           style={{ width: 28, height: 28 }}
         >
           <Image
-            src="/oyi-logo-transparent.png"
+            src="/oyi-orb.png"
             alt="Oyi Facility"
             width={28}
             height={28}
@@ -31,7 +31,7 @@ function SidebarBrand({ onClick }: { onClick?: () => void }) {
             Oyi Facility
           </div>
           <div className="truncate text-[10.5px] leading-[15px] text-zinc-400">
-            Building Operations
+            Facility Operations
           </div>
         </div>
       </Link>

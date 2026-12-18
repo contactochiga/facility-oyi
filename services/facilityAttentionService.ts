@@ -449,24 +449,32 @@ function dedupeAndTrim(items: FacilityAttentionItem[]) {
   return [...unique.values()];
 }
 
-export async function loadFacilityAttention(): Promise<FacilityAttentionItem[]> {
+export async function loadFacilityAttentionSnapshot(): Promise<{ items: FacilityAttentionItem[]; partial: boolean }> {
+  let partial = false;
+  async function read<T>(request: () => Promise<T>, fallback: T): Promise<T> {
+    try { return await request(); } catch { partial = true; return fallback; }
+  }
   const [incidents, workflows, predictions, infrastructure, utilities, cameras, weather] = await Promise.all([
-    facilityService.platformIncidents().catch(() => ({ items: [] })),
-    facilityService.intelligenceWorkflows().catch(() => ({ workflows: [] })),
-    facilityService.intelligencePredictions().catch(() => ({ predictions: [] })),
-    facilityService.infrastructureOperations().catch(() => null),
-    facilityService.platformUtilityTelemetry().catch(() => ({ items: [] })),
-    facilityService.platformCameraInfrastructure().catch(() => ({ items: [] })),
-    facilityService.weather().catch(() => null),
+    read(() => facilityService.platformIncidents(), { items: [] } as Awaited<ReturnType<typeof facilityService.platformIncidents>>),
+    read(() => facilityService.intelligenceWorkflows(), { workflows: [] } as Awaited<ReturnType<typeof facilityService.intelligenceWorkflows>>),
+    read(() => facilityService.intelligencePredictions(), { predictions: [] } as Awaited<ReturnType<typeof facilityService.intelligencePredictions>>),
+    read(() => facilityService.infrastructureOperations(), null),
+    read(() => facilityService.platformUtilityTelemetry(), { items: [] } as Awaited<ReturnType<typeof facilityService.platformUtilityTelemetry>>),
+    read(() => facilityService.platformCameraInfrastructure(), { items: [] } as Awaited<ReturnType<typeof facilityService.platformCameraInfrastructure>>),
+    read(() => facilityService.weather(), null),
   ]);
 
-  return dedupeAndTrim([
+  return { partial, items: dedupeAndTrim([
     ...incidentItems(incidents.items || []),
     ...workflowItems(workflows.workflows || []),
     ...infrastructureItems(infrastructure, utilities.items || [], cameras.items || []),
     ...predictionItems(predictions.predictions || []),
     ...weatherAttentionItems(weather),
-  ]);
+  ]) };
+}
+
+export async function loadFacilityAttention(): Promise<FacilityAttentionItem[]> {
+  return (await loadFacilityAttentionSnapshot()).items;
 }
 
 export async function loadFacilityAwareness() {

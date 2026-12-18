@@ -57,11 +57,15 @@ export type NotificationPreference = {
 };
 
 export const notificationService = {
-  async unread(): Promise<AlertItem[]> {
+  async unread(strict = false): Promise<AlertItem[]> {
     try {
       const res = await API.get("/notifications?unread=true");
+      if (strict && (res.data?.error || ![res.data, res.data?.items, res.data?.data].some(Array.isArray))) {
+        throw new Error("Notification data unavailable");
+      }
       return unwrapList(res.data);
-    } catch {
+    } catch (error) {
+      if (strict) throw error;
       return [];
     }
   },

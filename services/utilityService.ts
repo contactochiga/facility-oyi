@@ -81,12 +81,14 @@ const domains: Array<{ key: UtilityDomain; title: string; words: string[] }> = [
 ];
 
 export const utilityService = {
-  async summary(): Promise<UtilitySummary> {
+  async summary(strict = false): Promise<UtilitySummary> {
+    const read = <T,>(request: Promise<T>, fallback: T): Promise<T> =>
+      strict ? request : request.catch(() => fallback);
     const [overview, devices, maintenance, alerts] = await Promise.all([
-      facilityService.overview().catch(() => null),
-      deviceService.list().catch(() => []),
-      maintenanceService.list().catch(() => []),
-      notificationService.unread().catch(() => []),
+      read(facilityService.overview(), null),
+      read(deviceService.list(), []),
+      read(maintenanceService.list(), []),
+      read(notificationService.unread(strict), []),
     ]);
 
     return {

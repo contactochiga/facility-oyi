@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "smoke:facility-overview": "node scripts/facility-overview-dashboard-smoke.mjs",
+    "smoke:facility-overview": "node scripts/facility-overview-dashboard-smoke.mjs && node scripts/facility-overview-render-states.mjs && node scripts/facility-overview-feed-failure-smoke.mjs",
     "smoke:facility-buildings": "node scripts/facility-buildings-workspace-smoke.mjs",
     "smoke:facility-security": "node scripts/facility-security-workspace-smoke.mjs",
     "smoke:facility-access": "node scripts/facility-access-workspace-smoke.mjs",
@@ -37,7 +37,7 @@
     "cap:open:android": "npx cap open android",
     "cap:add:android": "npx cap add android",
     "smoke:device-projection": "node scripts/device-projection-smoke.mjs",
-    "validate:release": "node scripts/validate-release.mjs && npm run smoke:device-projection",
+    "validate:release": "node scripts/validate-release.mjs && npm run smoke:device-projection && npm run smoke:facility-overview && node scripts/facility-session-bootstrap-smoke.mjs",
     "smoke:intelligence-context": "node scripts/facility-intelligence-context-smoke.mjs",
     "smoke:commercial-shell": "node scripts/facility-commercial-shell-smoke.mjs",
     "smoke:intelligence-privacy": "node scripts/facility-intelligence-context-smoke.mjs",

@@ -82,7 +82,6 @@ textarea { field-sizing: content; }
     @apply fixed right-5 z-[80] grid h-14 w-14 place-items-center rounded-full border border-sky-300/30 bg-[#06101d] text-white shadow-[0_10px_40px_rgba(56,189,248,0.35)] transition hover:border-sky-300/60;
     bottom: calc(6.25rem + env(safe-area-inset-bottom));
   }
-  .oyi-shell-orb > span { @apply text-lg font-semibold; }
   .oyi-shell-orb:focus-visible,
   .oyi-shell-panel button:focus-visible,
   .oyi-shell-panel textarea:focus-visible { @apply outline-none ring-2 ring-sky-300/75 ring-offset-2 ring-offset-[#07101a]; }

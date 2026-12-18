@@ -30,6 +30,9 @@ export default function ProtectedLayout({
   const { context, refresh: refreshContext, clear: clearContext } = useContextStore();
   const pathname = usePathname();
   const router = useRouter();
+  const activeToken = hydrated && token && user && !isExpired(user) ? token : null;
+  const actorId = activeToken ? user?.id ?? null : null;
+  const estateId = context?.estate_id ?? user?.estate_id ?? null;
   useViewportDockLayout({ active: true });
 
   useEffect(() => {
@@ -38,45 +41,44 @@ export default function ProtectedLayout({
 
   useEffect(() => {
     if (!hydrated) return;
-    if (token && user && !isExpired(user)) return;
+    if (activeToken) return;
     const query = typeof window === "undefined" ? "" : window.location.search.replace(/^\?/, "");
     const destination = `${pathname || "/overview"}${query ? `?${query}` : ""}`;
     router.replace(`/login?next=${encodeURIComponent(destination)}`);
-  }, [hydrated, pathname, router, token, user]);
+  }, [activeToken, hydrated, pathname, router]);
 
   useEffect(() => {
-    if (!hydrated || !token || !user || isExpired(user)) {
+    if (!hydrated) return;
+    if (!activeToken) {
       clearContext();
       void cleanupFacilityPushRegistration();
       return;
     }
+
+    let active = true;
     void refreshContext();
     void ensureFacilityPushRegistration();
-    // PHASE 3 UX closure -- the JWT never carries avatar_url; fetch it
-    // once per session from the canonical GET /me/context and layer it
-    // onto the session user.
+    // Profile enrichment must not restart session bootstrap or reconnect the socket.
     void authService.myContext().then((res) => {
+      if (!active || useSessionStore.getState().token !== activeToken) return;
       if (res?.ok && (res.user || res.profile)) {
         const profile = { ...(res.profile || {}), ...(res.user || {}) };
         patchUser({ avatar_url: profile.avatar_url ?? null, profile_image_url: profile.profile_image_url ?? null, phone: profile.phone ?? null });
       }
-    });
-  }, [clearContext, hydrated, patchUser, refreshContext, token, user]);
+    }).catch(() => { /* Optional profile enrichment must not break session bootstrap. */ });
+    return () => { active = false; };
+  }, [activeToken, clearContext, hydrated, patchUser, refreshContext]);
 
   useEffect(() => {
-    if (!hydrated || !token || !user || isExpired(user)) {
+    if (!activeToken || !actorId) {
       disconnectFacilityRealtime();
       return;
     }
-    connectFacilityRealtime({
-      token,
-      estateId: context?.estate_id || (user as any)?.estate_id || null,
-      userId: user.id,
-    });
+    connectFacilityRealtime({ token: activeToken, estateId, userId: actorId });
     return () => disconnectFacilityRealtime();
-  }, [context?.estate_id, hydrated, token, user]);
+  }, [activeToken, actorId, estateId]);
 
-  if (!hydrated || !token || !user || isExpired(user)) {
+  if (!activeToken) {
     return (
       <div className="grid place-items-center overflow-hidden bg-zinc-950" style={{ height: "var(--oyi-viewport-height)" }}>
         <div className="absolute inset-0 bg-grid opacity-[0.10]" />
