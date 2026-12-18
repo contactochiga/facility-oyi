@@ -6,8 +6,7 @@ export const FacilitySectionTarget = createContext<{ host: HTMLDivElement | null
 
 export default function FacilitySectionSlot({ children }: { children: ReactNode }) {
   const target = useContext(FacilitySectionTarget);
-  if (!target || (!target.host && !target.mobile)) return children;
-  if (!target.host) return null;
+  if (!target?.host) return children;
   return createPortal(<div className="fcp-section-controls" onClick={event => {
     const element = event.target;
     if (target.mobile && element instanceof Element && element.closest("button:not(:disabled)")) target.closeMenu();
