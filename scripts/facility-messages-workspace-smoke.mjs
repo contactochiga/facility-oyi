@@ -18,10 +18,20 @@ assert.match(page, />Announcements</);
 // KPI strip -- every value must trace to a real source, not a literal.
 assert.match(page, /totalUnread/);
 assert.match(page, /threads\.reduce\(\(sum, t\) => sum \+ Number\(t\.unread_count \|\| 0\)/);
-assert.match(page, /value={loading \? "—" : threads\.length}/);
-assert.match(page, /value={loading \? "—" : residentPeople\.length}/);
-assert.match(page, /value={loading \? "—" : facilityPeople\.filter\(\(p\) => p\.is_online\)\.length}/);
-assert.match(page, /value={loading \? "—" : reports\.length}/);
+assert.match(page, /\{threads.length\} conversations/);
+assert.match(page, /\{totalUnread\} unread/);
+assert.match(page, /canModerate && reportsAvailable && reports.length > 0/);
+assert.doesNotMatch(page, /FacilityMetricCard/);
+assert.match(page, /<FacilitySectionSlot><nav[^>]*aria-label="Message filters"/);
+assert.match(page, /aria-label="Search conversations"/);
+assert.match(page, /aria-label="Back to conversations"/);
+assert.match(page, /activeThreadRef\.current === threadId && threadVersion\.current === version/);
+assert.match(page, /if \(!stillActive\(\)\) return;/);
+assert.match(page, /canWrite \? messagesService\.listResidents\(\)\.catch/);
+const styles = await readFile(new URL("../app/(protected)/messages/inbox.css", import.meta.url), "utf8");
+assert.match(styles, /--fm-ink:var\(--ink/);
+assert.match(styles, /var\(--oyi-viewport-height/);
+assert.match(styles, /\[data-detail=true\]>.fm-inbox-pane/);
 assert.doesNotMatch(page, /value=\{?["']?\d+["']?\}?\s*label=/i);
 
 // Real data sources only -- inbox, residents, moderation reports,
