@@ -30,6 +30,14 @@ function readTime(iso: string) {
   return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso));
 }
 
+
+// Format explicit timestamps for display only; other alert text and payloads stay intact.
+function readableAlertMessage(message: string) {
+  return message.replace(/\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,9})?)?(?:Z|[+-]\d{2}:\d{2})\b/gi, (stamp) =>
+    Number.isFinite(timeValue(stamp)) ? readTime(stamp) : stamp
+  );
+}
+
 export default function NotificationsModal({ open, onClose, onChanged, scopeKey, id }: {
   open: boolean; onClose: () => void; onChanged?: () => void; scopeKey: string | null; id: string;
 }) {
@@ -136,7 +144,7 @@ export default function NotificationsModal({ open, onClose, onChanged, scopeKey,
           const mismatched = !scopeFor(item);
           return <li key={item.id}><span className="fnt-dot" aria-hidden="true"/><div className="fnt-row-body">
             <h3>{item.title || "Notification"}</h3>
-            {item.message && <p>{item.message}</p>}
+            {item.message && <p>{readableAlertMessage(item.message)}</p>}
             {validTime && <time dateTime={item.created_at}>{readTime(item.created_at!)}</time>}
             {item.status && <span className="fnt-status">{item.status}</span>}
             {mismatched && <p>Unavailable in the current facility.</p>}
