@@ -1,6 +1,6 @@
 .fcp{--bg:#f5f7fa;--panel:#eef2f7;--card:#fff;--line:#dce3eb;--ink:#172b42;--muted:#52677d;--sel:#deebfc;display:flex;width:100%;height:var(--oyi-viewport-height,100dvh);background:var(--bg);color:var(--ink);font:14px system-ui,sans-serif}.fcp[data-theme=dark]{--bg:#06080e;--panel:#0c121b;--card:#101723;--line:#263449;--ink:#f3f7fd;--muted:#a4b5cb;--sel:#172b45}@media(prefers-color-scheme:dark){.fcp[data-theme=system]{--bg:#06080e;--panel:#0c121b;--card:#101723;--line:#263449;--ink:#f3f7fd;--muted:#a4b5cb;--sel:#172b45}}
 .fcp :where(.fcp-rail,.fcp-history,.fcp-drawer,.fcp-main>header) :is(button,a,summary,select){color:inherit}.fcp :is(button,a,summary,select,input):focus-visible{outline:2px solid #428cf1;outline-offset:2px}.fcp button,.fcp summary{cursor:pointer}.fcp :is(button:disabled,input:disabled){cursor:default;opacity:.75}.fcp-rail,.fcp-history,.fcp-drawer{background:var(--panel);border-right:1px solid var(--line);padding:12px}.fcp-rail{width:60px;display:flex;flex-direction:column;align-items:center;gap:10px}.fcp-icons,.fcp-domains{display:grid;gap:7px}.fcp :where(.fcp-rail,.fcp-history,.fcp-drawer) :is(nav a,summary,.fcp-new,.fcp-thread){display:flex;align-items:center;gap:10px;padding:9px;border-radius:8px;text-align:left}.fcp :where(.fcp-rail,.fcp-history,.fcp-drawer) :is([aria-current],nav a:hover,.fcp-thread:hover){background:var(--sel)}.fcp-icons details{position:relative}.fcp-icons details div{position:absolute;z-index:3;width:170px;background:var(--card);border:1px solid var(--line);padding:5px}.fcp-history{width:240px;overflow:auto}.fcp :where(.fcp-history,.fcp-drawer,.fcp-intro,.fcp-main>header) :is(h2,small,p){color:var(--muted)}.fcp :where(.fcp-history,.fcp-drawer) h2{margin:14px 0 8px;font-size:12px}.fcp :where(.fcp-history,.fcp-drawer) input,.fcp-main>header select{padding:8px;background:var(--card);border:1px solid var(--line);border-radius:8px;min-width:0;color:var(--ink)}.fcp-thread,.fcp-new,.fcp-history input,.fcp-drawer input{width:100%}.fcp-new{border:1px solid var(--line);background:var(--card)}.fcp-main{flex:1;display:flex;min-width:0;flex-direction:column}.fcp-main > header{display:flex;align-items:center;gap:14px;justify-content:space-between;padding:12px 18px;border-bottom:1px solid var(--line)}.fcp-main > header small{display:block}.fcp-content{padding:20px;overflow:auto;flex:1;min-height:0}.fcp-content article{max-width:min(760px,100%);margin:8px auto;border:1px solid var(--line);border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px}.fcp-content article[data-role=user]{background:var(--sel)}.fcp-intro{display:grid;place-items:center;text-align:center;padding-top:12vh;gap:10px}.fcp-intro h1{font-size:28px;font-weight:650}.fcp-composer{display:flex;align-items:center;gap:8px;width:min(760px,calc(100% - 32px));margin:0 auto max(12px,env(safe-area-inset-bottom));border:1px solid var(--line);border-radius:24px;padding:6px 12px;background:var(--card)}.fcp-composer input{border:none;flex:1}.fcp-menu,.fcp-drawer-wrap{display:none}
-@media(max-width:800px){.fcp-rail,.fcp-history{display:none}.fcp-menu{display:block}.fcp-drawer-wrap{display:block;position:fixed;inset:0;z-index:100}.fcp-drawer{position:relative;width:min(320px,88vw);height:100%;overflow:auto;padding:16px}.fcp-backdrop{position:absolute;inset:0;background:#0b142780;width:100%;height:100%}.fcp-domains{margin:12px 0}.fcp-main > header{gap:8px;padding:10px}.fcp-main > header>span:nth-of-type(2){font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+@media(max-width:1023px){.fcp-rail,.fcp-history{display:none}.fcp-menu{display:block}.fcp-drawer-wrap{display:block;position:fixed;inset:0;z-index:100}.fcp-drawer{position:relative;width:min(320px,88vw);height:100%;overflow:auto;padding:16px}.fcp-backdrop{position:absolute;inset:0;background:#0b142780;width:100%;height:100%}.fcp-domains{margin:12px 0}.fcp-main > header{gap:8px;padding:10px}.fcp-main > header>span:nth-of-type(2){font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 .fcp-composer button{width:100%;padding:6px 8px;text-align:left;font-weight:600}.fcp-composer span{padding:6px 8px;color:var(--muted)}
 
 .fcp .oyi-shell-inline{display:flex;flex:1;min-height:0;min-width:0}
@@ -36,7 +36,7 @@
   }
 }
 @media(prefers-color-scheme:dark){.fcp-workspace[data-theme=system]{--fcp-link:#80baff;--fcp-accent:#68b2ff;color-scheme:dark}}
-@media(max-width:800px){.fcp-workspace-content{padding:12px 12px calc(70px + env(safe-area-inset-bottom))}.fcp-header-actions{gap:4px}.fcp-header-actions select{max-width:100px}}
+@media(max-width:1023px){.fcp-workspace-content{padding:12px 12px calc(70px + env(safe-area-inset-bottom))}.fcp-header-actions{gap:4px}.fcp-header-actions select{max-width:100px}}
 @media(max-width:480px){.fcp-main > header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px}.fcp-main > header > span:nth-of-type(2){grid-column:2;grid-row:2}.fcp-header-actions{grid-column:3;grid-row:1 / span 2}}
 
 /* Apply shared operational tokens in adopted workspaces without rewriting workflow controls. */
@@ -87,3 +87,62 @@
 }
 .fcp-contextual .fcp-section-controls button>span.absolute{display:none}
 .fcp-drawer .fcp-contextual{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
+
+/* Consumer desktop rail, widths and header geometry; Facility retains its own state. */
+.fcp{font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.fcp-rail{flex:0 0 60px;padding:16px 8px 12px;gap:9px;z-index:6}
+.fcp-rail>button,.fcp-icons>a,.fcp-icons>details>summary,.fcp-rail>.fcp-account>summary{
+  display:grid;place-items:center;width:40px;height:40px;padding:0;border-radius:10px;list-style:none;flex-shrink:0;
+}
+.fcp-icons{gap:5px}
+.fcp-rail>button:hover,.fcp-icons>details>summary:hover,.fcp-account>summary:hover,.fcp-account[open]>summary{background:var(--sel)}
+.fcp-rail>button path{transition:transform .15s ease}
+.fcp-rail .fcp-account{margin-top:auto}
+.fcp-account{position:relative}
+.fcp-account>summary{list-style:none;cursor:pointer}
+.fcp-account>summary::-webkit-details-marker,.fcp-estate-picker>summary::-webkit-details-marker{display:none}
+.fcp-avatar{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:50%;overflow:hidden;background:var(--sel);color:var(--ink);font-size:12px;font-weight:650}
+.fcp-avatar img{width:100%;height:100%;object-fit:cover}
+.fcp-account-mobile{display:none}
+.fcp-account-menu,.fcp-estate-picker>div{padding:8px;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:0 16px 42px #06162633;color:var(--ink)}
+.fcp-rail .fcp-account-menu{position:absolute;bottom:-8px;left:calc(100% + 9px);z-index:12;width:224px}
+.fcp-account-menu>strong,.fcp-account-menu>small{display:block;padding:3px 8px;overflow-wrap:anywhere}
+.fcp-account-menu :is(a,button,label){display:flex;align-items:center;gap:8px;min-height:36px;padding:5px 8px;border-radius:7px}
+.fcp-account-menu :is(a,button):hover{background:var(--sel)}
+.fcp-account-appearance{justify-content:space-between}
+.fcp-account-appearance select{background:var(--panel);border:1px solid var(--line);border-radius:6px;color:var(--ink)}
+.fcp-account-confirm{padding:4px 8px}
+.fcp-account-confirm button{display:inline-flex}
+.fcp-main>header{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,1fr);height:54px;min-height:54px;padding:0 24px}
+.fcp-brand{justify-self:start;white-space:nowrap}
+.fcp-main .fcp-header-actions{justify-self:end;display:flex;align-items:center;gap:5px}
+.fcp-header-actions :is(.fcp-global-actions button,.fcp-header-new){display:grid;place-items:center;width:38px;height:38px;border:1px solid var(--line);border-radius:50%;color:var(--muted)}
+.fcp-header-actions :is(.fcp-global-actions button,.fcp-header-new):hover{background:var(--sel);color:var(--ink)}
+.fcp-estate-picker{position:relative;justify-self:center;min-width:0}
+.fcp .fcp-estate-picker>summary{display:flex;gap:7px;align-items:center;max-width:180px;border-radius:8px;font-size:12px;padding:6px 10px;list-style:none;cursor:pointer}
+.fcp-estate-picker>summary span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fcp-estate-picker>summary svg{flex:none}
+.fcp-estate-picker>summary:hover{background:var(--sel)}
+.fcp-estate-picker>div{position:absolute;z-index:9;top:calc(100% + 6px);left:50%;width:min(270px,80vw);transform:translateX(-50%)}
+.fcp-estate-picker>div>small{padding:5px 2px}
+.fcp-estate-selected{display:flex;align-items:center;gap:8px;padding:9px 6px;margin:5px 0;background:var(--sel);border-radius:8px}
+.fcp-estate-selected svg:last-child{margin-left:auto}
+.fcp-history-stack{display:flex;min-height:100%;flex-direction:column;gap:9px}
+.fcp[data-home=true] .fcp-history{flex:0 0 272px;width:272px;padding:16px 12px}
+.fcp-history-location{margin-top:auto;border-top:1px solid var(--line);padding:10px 6px 0;font-size:12px}
+.fcp[data-home=true] .oyi-shell-inline .oyi-shell-viewport{width:min(100%,760px)}
+.fcp[data-home=true] .oyi-shell-inline .oyi-shell-composer{width:min(calc(100% - 24px),760px);min-height:58px;border-radius:24px;margin-bottom:max(12px,env(safe-area-inset-bottom))}
+.fcp[data-home=true] .oyi-shell-inline textarea{font-size:16px;line-height:24px;min-height:40px}
+@media(max-width:1023px){
+  .fcp-main>header{grid-template-columns:auto minmax(0,1fr) auto;column-gap:10px;height:56px;min-height:56px;padding:0 10px}
+  .fcp-main>header>.fcp-estate-picker,.fcp-main>header .fcp-brand>small{display:none}
+  .fcp-main>header>.fcp-menu{display:grid;place-items:center;width:44px;height:44px}
+  .fcp-main>header .fcp-brand>strong{font-size:19px;font-weight:600}
+  .fcp-drawer{width:min(86vw,340px);display:flex;flex-direction:column}
+  .fcp-drawer .fcp-account{margin-top:auto;border-top:1px solid var(--line)}
+  .fcp-drawer .fcp-account-mobile{display:block;min-width:0;overflow-wrap:anywhere}
+  .fcp-drawer .fcp-account-mobile small{display:block}
+  .fcp-drawer-location .fcp-estate-picker>div{position:static;transform:none;width:100%;margin-bottom:8px}
+  .fcp-drawer-location{margin-top:8px}
+}
+@media (min-width:1024px) and (max-height:680px){.fcp-rail{gap:4px;padding-block:8px}.fcp-icons{gap:2px}}
