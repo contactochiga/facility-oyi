@@ -14,7 +14,7 @@ export default function manifest(): MetadataRoute.Manifest {
     orientation: "portrait",
     icons: [
       {
-        src: "/oyi-logo-transparent.png",
+        src: "/oyi-orb.png",
         sizes: "512x512",
         type: "image/png",
       },

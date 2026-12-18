@@ -5,7 +5,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { useViewportDockLayout } from "@/hooks/useViewportDockLayout";
 
-const LOGO_SRC = "/oyi-logo-transparent.png";
+const LOGO_SRC = "/oyi-orb.png";
 
 export function AuthShell({
   eyebrow = "Oyi Facility",

@@ -13,8 +13,8 @@ export const metadata: Metadata = {
     title: "Oyi Facility",
   },
   icons: {
-    icon: "/oyi-logo-transparent.png",
-    apple: "/oyi-logo-transparent.png",
+    icon: "/oyi-orb.png",
+    apple: "/oyi-orb.png",
   },
 };
 

@@ -28,7 +28,7 @@ for (const [label, href] of expected) {
 assert.doesNotMatch(modules, /label: "Live"/);
 assert.doesNotMatch(mobileConfig, /label: "Live"/);
 assert.doesNotMatch(modules, /label: "Operational Intelligence"/);
-assert.match(sidebar, /Building Operations/);
+assert.match(sidebar, /Facility Operations/);
 assert.doesNotMatch(sidebar, /Infrastructure operating system/);
 for (const removed of ["Search anything", "FacilityContextualOyiButton", "ChevronDown", "estateLabel"]) {
   assert.doesNotMatch(topbar, new RegExp(removed));
@@ -45,7 +45,7 @@ assert.match(assistantStyles, /bg-\[#07101a\]/);
 assert.match(launcher, /OyiOrb/);
 assert.doesNotMatch(launcher, /Sparkles/);
 assert.match(orb, /oyi-shell-orb/);
-assert.match(orb, />Oyi</);
+assert.ok(orb.includes("/oyi-orb.png"));
 assert.match(assistantStyles, /h-14 w-14/);
 assert.match(assistantStyles, /bg-\[#06101d\]/);
 assert.match(assistantStyles, /shadow-\[0_10px_40px_rgba\(56,189,248,0.35\)\]/);
