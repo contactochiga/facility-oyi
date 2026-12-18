@@ -77,7 +77,7 @@ function Preview({ context, modules, workspace, children }: {
   const [sectionHost, setSectionHost] = useState<HTMLDivElement | null>(null);
   const [mobile, setMobile] = useState(false);
   useEffect(() => {
-    const viewport = window.matchMedia("(max-width:800px)");
+    const viewport = window.matchMedia("(max-width:1023px)");
     const sync = () => { setMobile(viewport.matches); if (!viewport.matches) setNavOpen(false); };
     sync();
     viewport.addEventListener("change", sync);
@@ -133,7 +133,7 @@ function Preview({ context, modules, workspace, children }: {
       {avatar && avatar !== failedAvatar ? <Image src={avatar} width={32} height={32} alt="" unoptimized onError={() => setFailedAvatar(avatar)} /> : name.split(/\s+/).slice(0,2).map(word => word[0]).join("").toUpperCase()}
     </span><span className="fcp-account-mobile">{name}<small>Settings</small></span></summary>
     <div className="fcp-account-menu"><strong>{name}</strong><small>My account</small>
-      <Link href="/account" onClick={event => { const menu = event.currentTarget.closest("details"); if (menu) menu.open = false; setNavOpen(false); }}><Settings size={15}/> Settings</Link>
+      <label className="fcp-account-appearance">Appearance<select aria-label="Appearance" value={theme} onChange={event => selectTheme(event.target.value as Appearance)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></label><Link href="/account" onClick={event => { const menu = event.currentTarget.closest("details"); if (menu) menu.open = false; setNavOpen(false); }}><Settings size={15}/> Settings</Link>
       {confirmLogout ? <div className="fcp-account-confirm"><p>Log out of Oyi?</p><button type="button" onClick={() => setConfirmLogout(false)}>Cancel</button><button type="button" onClick={() => void signOut()}>Log out</button></div> :
         <button type="button" aria-label="Sign out" onClick={() => setConfirmLogout(true)}><LogOut size={15}/> Log out</button>}
     </div>
@@ -160,7 +160,7 @@ function Preview({ context, modules, workspace, children }: {
     {historyOpen && (!workspace || !mobile) && <aside className="fcp-history" aria-label={workspace ? "Workspace sections" : "Conversation history"}>{workspace ? sections : <div className="fcp-history-stack">{historyPanel}{context && <p className="fcp-history-location">{estateName}</p>}</div>}</aside>}
     <div className="fcp-main" inert={navOpen}>
       <header><button ref={menuRef} className="fcp-menu" type="button" aria-label="Open menu" aria-expanded={navOpen} onClick={() => setNavOpen(true)}><Menu size={21}/></button><span className="fcp-brand"><strong>Oyi</strong><small>Facility Operations</small></span>{estatePicker}
-      <div className="fcp-header-actions"><select aria-label="Appearance" value={theme} onChange={event => selectTheme(event.target.value as Appearance)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>{context && <ShellTopbar actionsOnly scoped />}{!workspace && !historyOpen && !mobile && <button className="fcp-header-new" type="button" aria-label="New conversation" disabled={!ready || busy} onClick={() => open(null)}><Plus size={20}/></button>}</div></header>
+      <div className="fcp-header-actions">{context && <ShellTopbar actionsOnly scoped={!workspace} />}{!workspace && !historyOpen && !mobile && <button className="fcp-header-new" type="button" aria-label="New conversation" disabled={!ready || busy} onClick={() => open(null)}><Plus size={20}/></button>}</div></header>
       {workspace ? <FacilityShellProvider openMenu={() => setNavOpen(true)}>
         <main className="fcp-workspace-content"><FacilitySectionTarget.Provider value={{ host: sectionHost, mobile, closeMenu: () => setNavOpen(false) }}>{children}</FacilitySectionTarget.Provider></main>
         <FacilityOyiHubLauncher />
