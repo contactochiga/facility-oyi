@@ -77,7 +77,7 @@ function Preview({ context, modules, workspace, children }: {
   const [mobile, setMobile] = useState(false);
   useEffect(() => {
     const viewport = window.matchMedia("(max-width:800px)");
-    const sync = () => setMobile(viewport.matches);
+    const sync = () => { setMobile(viewport.matches); if (!viewport.matches) setNavOpen(false); };
     sync();
     viewport.addEventListener("change", sync);
     return () => viewport.removeEventListener("change", sync);
@@ -117,7 +117,7 @@ function Preview({ context, modules, workspace, children }: {
   </>;
   const user = useSessionStore(state => state.user);
   const hasSections = ["assets", "maintenance", "traffic-mobility", "wallets", "environment-sensors", "community", "automation", "facility-administration"].includes(workspace || "") && pathname === currentModule?.href;
-  const sectionLabel = currentModule && modules.some(item => item.key === currentModule.key) ? currentModule.label : "Workspace";
+  const sectionLabel = currentModule && modules.some(item => item.key === currentModule.key) ? (currentModule.key === "security-access" ? "Security & Access" : currentModule.key === "facility-administration" ? "Facility Administration" : currentModule.label) : "Workspace";
   const alternate = currentModule?.key === "security-access" && hasPermission(user, "cameras.view") ? ["/cameras", "Camera Wall"] :
     currentModule?.key === "utilities" && hasPermission(user, "devices.read") ? ["/water", "Water"] :
     currentModule?.key === "estate-structure" && modules.some(item => item.key === "estate-structure") ? ["/estate-structure?panel=occupancy", "Occupancy"] : null;
