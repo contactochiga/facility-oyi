@@ -567,8 +567,12 @@ export default function FacilityMessagesPage() {
                           call.outcome === "accepted" ? (mine ? "Answered" : "Received · Answered") :
                           call.outcome === "interrupted" ? "Failed · Connection interrupted" :
                           call.outcome === "declined" ? "Declined" : call.outcome === "cancelled" ? "Cancelled" : null;
+                        const seconds = call.durationSeconds;
+                        const duration = (mine || theirs) && call.outcome === "accepted" && typeof seconds === "number" &&
+                          Number.isSafeInteger(seconds) && seconds >= 0 && seconds <= 3600
+                          ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : null;
                         return <div key={message.id} className={`flex ${role}`}><div className="flex items-center gap-2 rounded-xl bg-[var(--fm-panel)] px-3 py-2 text-xs">
-                          <Phone className="h-3.5 w-3.5" aria-hidden="true"/><div><b>Voice call</b><p>{(mine||theirs)&&outcome ? outcome : message.body}</p></div><time>{timeLabel(message.created_at)}</time>
+                          <Phone className="h-3.5 w-3.5" aria-hidden="true"/><div><b>Voice call</b><p>{(mine||theirs)&&outcome ? outcome : message.body}{duration ? <> · <span aria-label={`Call duration ${duration}`}>{duration}</span></> : null}</p></div><time>{timeLabel(message.created_at)}</time>
                         </div></div>;
                       }
                       const outgoing = String(message.sender_id || "") === String(user?.id || "");

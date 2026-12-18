@@ -17,7 +17,7 @@ const wire="thread-voice:v1:";
 const http=createServer();
 const sockets=new Server(http,{cors:{origin:app,credentials:true}});
 let receiver, active, answerArrived=false, unregisters=0, endedCall, offerArrived=false, allowStart=false;
-const registrations=[], starts=[], capRequests=[];
+const registrations=[], starts=[], capRequests=[], media=[];
 sockets.on("connection",s=>{
   s.on(wire+"register",(payload,ack)=>{
     registrations.push(payload);
@@ -44,6 +44,7 @@ sockets.on("connection",s=>{
     if(kind==="offer")s.emit(wire+"signal",{callId,threadId:threadA,homeId:homeA,kind:"answer",data:{type:"answer",sdp:"fixture"}});
 
   });
+  s.on(wire+"media",(data,ack)=>{media.push(data);ack({ok:false,error:"unsupported"});});
   s.on(wire+"hangup",({threadId,callId},ack)=>{
     if(threadId!==threadA||callId!==active)return ack({ok:false,error:"not_available"});
     endedCall=callId;
@@ -67,6 +68,7 @@ await context.addInitScript(()=>{
     setLocalDescription(){return Promise.resolve();}
     addIceCandidate(){return Promise.resolve();}
     close(){this.connectionState="closed";}
+    reconnect(){this.connectionState="disconnected";this.onconnectionstatechange?.();}
     connect(){this.connectionState="connected";this.onconnectionstatechange?.();}
   };
 });
@@ -113,7 +115,9 @@ await context.route("**/*", async route => {
   else if (path.startsWith("/messages/thread/")) {
     const [, , , thread, action] = path.split("/");
     if (action === "messages") json = { messages: [
-      ...(thread===threadA&&answerArrived?[{id:id(70),thread_id:thread,sender_id:null,message_type:"system_call",body:"Voice call answered",metadata:{call:{kind:"voice",mode:"standard",callerId:resident,outcome:"accepted"}},created_at:"2026-12-18T14:00:00Z"}]:[]),
+      ...(thread===threadA&&answerArrived?[{id:id(70),thread_id:thread,sender_id:null,message_type:"system_call",body:"Voice call answered",metadata:{call:{kind:"voice",mode:"standard",callerId:resident,outcome:"accepted",durationSeconds:75}},created_at:"2026-12-18T14:00:00Z"},
+        {id:id(73),thread_id:thread,sender_id:null,message_type:"system_call",body:"Voice call answered",metadata:{call:{kind:"voice",mode:"standard",callerId:resident,outcome:"accepted"}},created_at:"2026-12-18T14:01:00Z"},
+        {id:id(74),thread_id:thread,sender_id:null,message_type:"system_call",body:"Voice call declined",metadata:{call:{kind:"voice",mode:"standard",callerId:resident,outcome:"declined",durationSeconds:75}},created_at:"2026-12-18T14:02:00Z"}]:[]),
       { id: messageId(thread), thread_id: thread, sender_id: resident, body: bodies[thread], created_at: "2026-12-18T15:00:00Z" }] };
     else if (action === "read") {
       const through = request.postDataJSON()?.through_message_id;
@@ -152,12 +156,17 @@ try {
   await page.getByText("Connecting audio",{exact:true}).waitFor();
   await page.waitForFunction(()=>window.__voicePeer?.remoteDescription);
   assert.equal(offerArrived,true);
+  assert.equal(media.length,0);
   assert.equal(await page.getByText("Ongoing",{exact:true}).count(),0);
   await page.evaluate(()=>window.__voicePeer.connect());
   await page.getByText("Ongoing",{exact:true}).waitFor();
+  await page.evaluate(()=>window.__voicePeer.reconnect());
+  await page.getByText("Ongoing · reconnecting audio",{exact:true}).waitFor();
+  await page.evaluate(()=>window.__voicePeer.connect());
   await page.getByRole("button",{name:"End call",exact:true}).click();
   await page.getByText("Call ended",{exact:true}).first().waitFor();
   assert.equal(endedCall,id(71));
+  assert.deepEqual(media.slice(0,3),["connected","reconnecting","connected"].map(state=>({threadId:threadA,callId:id(71),state})));
   await page.evaluate(()=>window.__fixtureMic=false);
   active=id(72);
   const incoming={callId:active,threadId:threadA,homeId:homeA,callerId:resident,expiresAt:new Date(Date.now()+25_000).toISOString()};
@@ -174,19 +183,22 @@ try {
   await page.evaluate(()=>window.__voicePeer.connect());
   await page.getByText("Ongoing",{exact:true}).waitFor();
   await page.getByRole("button",{name:"End call",exact:true}).click();
-  await page.getByText("Received · Answered",{exact:true}).waitFor();
+  await page.getByText("Received · Answered · 1:15",{exact:true}).waitFor();
   assert.equal(endedCall,active);
+  await page.getByText("Received · Answered",{exact:true}).waitFor();
+  await page.getByText("Declined",{exact:true}).waitFor();
+  assert.equal(await page.getByLabel("Call duration 1:15").count(),1);
   const unrelated=page.getByRole("button").filter({hasText:bodies[threadB]});
   await unrelated.first().click();
   await page.getByText(bodies[threadB],{exact:true}).last().waitFor();
   assert.equal(await page.getByRole("button",{name:"Voice call",exact:true}).count(),0);
-  assert.equal(await page.getByText("Received · Answered",{exact:true}).count(),0);
+  assert.equal(await page.getByText("Received · Answered · 1:15",{exact:true}).count(),0);
   assert.ok(capRequests.some(q=>q.requested===threadB));
   assert.ok(unregisters>=1||!receiver);
   assert.equal(registrations.length,1);
   const route=new URLSearchParams({thread:threadA,estate,home:homeA}).toString();
   await page.evaluate(value=>window.dispatchEvent(new CustomEvent("facility:open-standard-voice-thread",{detail:value})),route);
-  await page.getByText("Received · Answered",{exact:true}).waitFor();
+  await page.getByText("Received · Answered · 1:15",{exact:true}).waitFor();
   await page.getByText("Ready for voice calls",{exact:true}).waitFor();
   assert.equal(registrations.length,2);
   await page.evaluate(()=>{
