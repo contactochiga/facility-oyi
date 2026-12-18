@@ -525,10 +525,23 @@ export default function FacilityMessagesPage() {
                     <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.08em] text-[var(--fm-muted)]"><span className="h-px flex-1 bg-[var(--fm-panel)]" />{group.day}<span className="h-px flex-1 bg-[var(--fm-panel)]" /></div>
                     {group.items.map((message) => {
                       if (message.message_type === "system_call" && message.sender_id === null && !message.is_hidden) {
-                        return <div key={message.id} className="mx-auto flex w-fit max-w-full items-center gap-2 rounded-full bg-[var(--fm-panel)] px-3 py-1.5 text-xs text-[var(--fm-ink)]">
-                          <Phone className="h-3.5 w-3.5 shrink-0 text-[var(--fm-muted)]" aria-hidden="true"/>
-                          <span>{message.body || "Voice call"}</span>
-                          <span className="whitespace-nowrap text-[10px] text-[var(--fm-muted)]">{timeLabel(message.created_at)}</span>
+                        const call = message.metadata?.call;
+                        const knownCaller = call?.kind === "voice" && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(call.callerId || "");
+                        const ownCall = knownCaller && call?.callerId === user?.id;
+                        const peerCall = knownCaller && call?.callerId === activeThread.peer?.id;
+                        const outcome = call?.outcome;
+                        const detail = outcome === "missed" ? "No answer" : outcome === "declined" ? "Declined"
+                          : outcome === "cancelled" ? "Cancelled" : outcome === "accepted" ? "Answered"
+                          : outcome === "interrupted" ? "Interrupted" : null;
+                        return <div key={message.id} className={`flex ${ownCall ? "justify-end" : peerCall ? "justify-start" : "justify-center"}`}>
+                          <div className={`flex min-w-32 max-w-full items-center gap-2 rounded-xl px-3 py-2 text-xs ${ownCall ? "bg-sky-700 text-white" : "bg-[var(--fm-panel)] text-[var(--fm-ink)]"}`}>
+                            <Phone className="h-3.5 w-3.5 shrink-0 opacity-80" aria-hidden="true"/>
+                            <div className="min-w-0 flex-1">
+                              <p className="font-medium">{(ownCall || peerCall) && detail ? (peerCall && outcome === "missed" ? "Missed voice call" : "Voice call") : (message.body || "Voice call")}</p>
+                              {(ownCall || peerCall) && detail ? <p className="text-[10px] opacity-80">{detail}</p> : null}
+                            </div>
+                            <time className="self-end whitespace-nowrap text-[10px] opacity-80">{timeLabel(message.created_at)}</time>
+                          </div>
                         </div>;
                       }
                       const outgoing = String(message.sender_id || "") === String(user?.id || "");
