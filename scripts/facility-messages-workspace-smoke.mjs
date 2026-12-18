@@ -5,6 +5,8 @@
 // conversations, no fake calling, no duplicate announcements backend.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { runInNewContext } from "node:vm";
+import ts from "typescript";
 
 const page = await readFile(new URL("../app/(protected)/messages/page.tsx", import.meta.url), "utf8");
 const service = await readFile(new URL("../services/messagesService.ts", import.meta.url), "utf8");
@@ -91,3 +93,24 @@ assert.match(service, /\/messages\/media\/upload/);
 assert.match(service, /\/messages\/thread\/\$\{encodeURIComponent\(threadId\)\}\/archive/);
 
 console.log("Facility Messages workspace smoke passed.");
+
+const avatarSource = await readFile(new URL("../lib/messageAvatar.ts", import.meta.url), "utf8");
+for (const field of ["avatar_url", "profile_image_url"]) assert.match(service, new RegExp(field));
+for (const expression of [/peer=\{thread\.peer\}/, /peer=\{activeThread\.peer\}/, /peer=\{person\}/, /isDirectPeer \? <Avatar/]) assert.match(page, expression);
+assert.match(page, /message\.sender_id === peer\?\.id/);
+assert.match(page, /referrerPolicy="no-referrer"/);
+assert.match(page, /setFailed\(current => current\.includes/);
+assert.match(avatarSource, /parsed\.protocol === "https:" && !parsed\.username && !parsed\.password/);
+
+const compiled = ts.transpileModule(avatarSource, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText;
+const exported = {};
+runInNewContext(compiled, { exports: exported, URL });
+const urls = peer => [...exported.messageAvatarUrls(peer)];
+assert.deepEqual(urls({ avatar_url: "https://cdn.example.invalid/avatar.png", profile_image_url: "/images/fallback.png" }), ["https://cdn.example.invalid/avatar.png", "/images/fallback.png"]);
+assert.deepEqual(urls({ avatar_url: "http://cdn.example.invalid/private.png", profile_image_url: "/images/fallback.png" }), ["/images/fallback.png"]);
+assert.deepEqual(urls({ avatar_url: "https://cdn.example.invalid/avatar.png", profile_image_url: "https://cdn.example.invalid/avatar.png" }), ["https://cdn.example.invalid/avatar.png"]);
+assert.deepEqual(urls(null), []);
+for (const invalid of ["javascript:alert(0)", "data:image/svg+xml,bad", "//remote.example.invalid/avatar.png", "https://user:pass@remote.example.invalid/avatar.png", "http://remote.example.invalid/avatar.png", "https:remote.example.invalid", "/\\remote.example.invalid/avatar.png"]) {
+  assert.deepEqual(urls({ avatar_url: invalid }), []);
+}
+console.log("Facility Message avatars accept real safe URLs and preserve the missing/invalid fallback.");

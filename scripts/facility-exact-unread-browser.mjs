@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright-core");
 const browser = await chromium.launch({ executablePath: process.env.CHROME_BINARY, headless: true });
 const context = await browser.newContext();
-const app = "http://127.0.0.1:3407";
+const app = process.env.FACILITY_FIXTURE_ORIGIN || "http://127.0.0.1:3407";
 const api = "http://127.0.0.1:4407";
 const id = n => `1463e353-67f6-4156-a648-${String(n).padStart(12, "0")}`;
 const estate = id(1), actor = id(2), resident = id(3), homeA = id(10), homeB = id(11), threadA = id(20), threadB = id(21);
@@ -18,13 +18,23 @@ const threads = { [threadA]: homeA, [threadB]: homeB };
 const bodies = { [threadA]: "Mock note about Flat 120", [threadB]: "Mock note about Flat 121" };
 const messageId = thread => thread === threadA ? id(30) : id(31);
 const estateRecord = { id: estate, name: "Fixture estate" };
-const people = { id: resident, full_name: "Same resident", role: "resident", home_id: homeB };
+const avatarFixture = process.env.FACILITY_FIXTURE_AVATAR === "true";
+const avatarOrigin = "https://avatar.fixture.invalid";
+const brokenAvatar = avatarOrigin + "/missing.png", goodAvatar = avatarOrigin + "/portrait.svg";
+let safeAvatarGets = 0;
+const people = { id: resident, full_name: "Same resident", role: "resident", home_id: homeB, ...(avatarFixture ? {avatar_url: brokenAvatar, profile_image_url: goodAvatar} : {}) };
 const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "GET, POST, OPTIONS" };
 
 await context.route("**/*", async route => {
   const request = route.request();
   const url = new URL(request.url());
   if (url.origin === app) return route.continue();
+  if (avatarFixture && url.href === brokenAvatar) return route.fulfill({status:404});
+  if (avatarFixture && url.href === goodAvatar) {
+    assert.equal(request.headers().referer, undefined);
+    safeAvatarGets++;
+    return route.fulfill({contentType:"image/svg+xml",body:'<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"><rect width="8" height="8" fill="#48a" /></svg>'});
+  }
   if (url.origin !== api) return route.abort();
   if (request.method() === "OPTIONS") return route.fulfill({ status: 204, headers });
   const path = url.pathname;
@@ -63,6 +73,16 @@ try {
   await header.getByText("3", { exact: true }).waitFor();
   await a.getByRole("link", { name: "Open resident conversation (1 unread)" }).click();
   await page.getByText(bodies[threadA], { exact: true }).last().waitFor();
+  if (avatarFixture) {
+    const images = page.locator(`img[src="${goodAvatar}"]`);
+    await images.first().waitFor();
+    await page.waitForFunction(source => {
+      const matched = [...document.images].filter(img=>img.src === source && img.complete && img.naturalWidth > 0);
+      return matched.length >= 3 && matched.some(img=>img.closest("header")) && matched.some(img=>img.closest("[class~='fm-timeline']"));
+    },goodAvatar);
+    assert.ok(safeAvatarGets > 0);
+    console.log("Avatar fixture: broken primary URL falls back to exact peer image in inbox, header and incoming message.");
+  }
   await header.getByText("2", { exact: true }).waitFor();
   assert.ok(reads.length >= 1 && reads.every(row => row.thread === threadA && row.through === messageId(threadA)));
   assert.equal(counts[threadB], 2);
