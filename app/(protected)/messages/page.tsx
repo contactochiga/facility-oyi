@@ -25,6 +25,8 @@
 //    with an honest tooltip -- never wired to a fake success path.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import FacilitySectionSlot from "@/components/shell/FacilitySectionSlot";
+import "./inbox.css";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -43,9 +45,7 @@ import {
   Radio,
   Search,
   Send,
-  ShieldAlert,
   Smile,
-  Users,
   Wifi,
   Wrench,
   Zap,
@@ -55,7 +55,6 @@ import OisDrawer from "@/components/ois/OisDrawer";
 import OisStatusBadge, { type OisStatus } from "@/components/ois/OisStatusBadge";
 import Topbar from "@/components/shell/Topbar";
 import Button from "@/components/ui/Button";
-import FacilityMetricCard from "@/components/ois/FacilityMetricCard";
 import messagesService, { type MessageLite, type ModerationReport, type ResidentLite, type ThreadLite } from "@/services/messagesService";
 import { facilityService } from "@/services/facilityService";
 import { maintenanceService, type MaintenanceItem } from "@/services/maintenanceService";
@@ -63,14 +62,13 @@ import { communityService, type CommunityPost } from "@/services/communityServic
 import { hasPermission } from "@/lib/oyiFoundation";
 import { useSessionStore } from "@/store/useSessionStore";
 
-type Category = "all" | "residents" | "facility_team" | "maintenance" | "security" | "announcements";
+type Category = "all" | "residents" | "facility_team" | "maintenance" | "security";
 const CATEGORIES: Array<{ key: Category; label: string }> = [
   { key: "all", label: "All Messages" },
   { key: "residents", label: "Residents" },
   { key: "facility_team", label: "Facility Team" },
   { key: "maintenance", label: "Maintenance" },
   { key: "security", label: "Security" },
-  { key: "announcements", label: "Announcements" },
 ];
 
 function isFacilityRole(role?: string | null) {
@@ -149,7 +147,7 @@ const QUICK_EMOJI = ["👍", "🙏", "✅", "⚠️", "🔧", "💧", "⚡", "�
 
 function Avatar({ name, online }: { name: string; online?: boolean }) {
   return (
-    <span className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/10 bg-sky-500/15 text-[11px] font-semibold text-sky-100">
+    <span className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--fm-line)] bg-sky-500/15 text-[11px] font-semibold text-[var(--fm-link)]">
       {initials(name)}
       {online ? <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0a0f16] bg-emerald-400" /> : null}
     </span>
@@ -167,6 +165,9 @@ export default function FacilityMessagesPage() {
   const [maintenanceItems, setMaintenanceItems] = useState<MaintenanceItem[]>([]);
 
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
+  const activeThreadRef = useRef<string | null>(null);
+  const threadVersion = useRef(0);
+  const [reportsAvailable, setReportsAvailable] = useState(false);
   const [messages, setMessages] = useState<MessageLite[]>([]);
   const [category, setCategory] = useState<Category>("all");
   const [search, setSearch] = useState("");
@@ -201,6 +202,7 @@ export default function FacilityMessagesPage() {
   const activeHome = useMemo(() => homes.find((h) => String(h.id) === String(activeThread?.peer?.home_id)) || null, [homes, activeThread]);
 
   const load = useCallback(async () => {
+    if (!canRead) return;
     setLoading(true);
     setError(null);
     try {
@@ -209,8 +211,8 @@ export default function FacilityMessagesPage() {
       setEstateId(id || null);
       const [inbox, people, reportRows, announcementRows, maintenanceRows, structure] = await Promise.all([
         messagesService.listInbox(),
-        messagesService.listResidents(),
-        canModerate ? messagesService.listReports("open", 80) : Promise.resolve([]),
+        canWrite ? messagesService.listResidents().catch(() => []) : Promise.resolve([]),
+        canModerate ? messagesService.listReports("open", 80).catch(() => null) : Promise.resolve(null),
         id ? communityService.listByEstate(id).catch(() => []) : Promise.resolve([]),
         maintenanceService.list().catch(() => []),
         facilityService.estateStructure().catch(() => null),
@@ -218,6 +220,7 @@ export default function FacilityMessagesPage() {
       setThreads(Array.isArray(inbox) ? inbox : []);
       setResidents(Array.isArray(people) ? people : []);
       setReports(Array.isArray(reportRows) ? reportRows : []);
+      setReportsAvailable(Array.isArray(reportRows));
       setAnnouncements((Array.isArray(announcementRows) ? announcementRows : []).filter((post) => String(post.category || "").toLowerCase() === "announcement"));
       setMaintenanceItems(Array.isArray(maintenanceRows) ? maintenanceRows : []);
       setHomes((structure as any)?.homes || []);
@@ -226,33 +229,54 @@ export default function FacilityMessagesPage() {
     } finally {
       setLoading(false);
     }
-  }, [canModerate, user?.estate_id]);
+  }, [canRead, canWrite, canModerate, user?.estate_id]);
+
+  function selectThread(threadId: string | null) {
+    if (activeThreadRef.current !== threadId) {
+      activeThreadRef.current = threadId;
+      threadVersion.current++;
+      setMessages([]);
+      setCompose("");
+      setMenuOpen(false);
+      setEmojiOpen(false);
+      setActiveThreadId(threadId);
+    }
+    setMobileDetailOpen(Boolean(threadId));
+  }
 
   const loadMessages = useCallback(async (threadId: string | null) => {
-    if (!threadId) { setMessages([]); return; }
-    const rows = await messagesService.listMessages(threadId);
-    setMessages(Array.isArray(rows) ? rows : []);
-    await messagesService.markRead(threadId);
-    setThreads((prev) => prev.map((t) => (t.id === threadId ? { ...t, unread_count: 0 } : t)));
-  }, []);
+    if (!canRead || !threadId || activeThreadRef.current !== threadId) return;
+    const version = ++threadVersion.current;
+    const stillActive = () => activeThreadRef.current === threadId && threadVersion.current === version;
+    try {
+      const rows = await messagesService.listMessages(threadId);
+      if (!stillActive()) return;
+      setMessages(Array.isArray(rows) ? rows : []);
+      await messagesService.markRead(threadId);
+      if (stillActive()) setThreads(prev => prev.map(t => (t.id === threadId ? { ...t, unread_count: 0 } : t)));
+    } catch {
+      if (stillActive()) setError("Unable to load or mark this conversation as read.");
+    }
+  }, [canRead]);
 
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { void loadMessages(activeThreadId); }, [activeThreadId, loadMessages]);
+  useEffect(() => { void loadMessages(activeThreadId); return () => { threadVersion.current++; }; }, [activeThreadId, loadMessages]);
   useEffect(() => { timelineRef.current?.scrollTo({ top: timelineRef.current.scrollHeight }); }, [messages]);
 
   useEffect(() => {
+    if (!canRead) return;
     function onDm(event: Event) {
       const msg = (event as CustomEvent)?.detail as MessageLite | undefined;
       if (!msg?.thread_id) return;
-      if (msg.thread_id === activeThreadId) {
+      if (msg.thread_id === activeThreadRef.current) {
         setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
-        void messagesService.markRead(msg.thread_id);
+        void messagesService.markRead(msg.thread_id).catch(() => undefined);
       }
       void load();
     }
     window.addEventListener("facility:dm-message", onDm);
     return () => window.removeEventListener("facility:dm-message", onDm);
-  }, [activeThreadId, load]);
+  }, [canRead, load]);
 
   const residentPeople = useMemo(() => residents.filter((r) => !isFacilityRole(r.role)), [residents]);
   const facilityPeople = useMemo(() => residents.filter((r) => isFacilityRole(r.role)), [residents]);
@@ -291,7 +315,7 @@ export default function FacilityMessagesPage() {
     if (result?.error) { setError(result.error); return; }
     setNewMessageOpen(false);
     await load();
-    if (result?.thread?.id) { setActiveThreadId(String(result.thread.id)); setMobileDetailOpen(true); }
+    if (result?.thread?.id) selectThread(String(result.thread.id));
   }
 
   async function send() {
@@ -328,8 +352,7 @@ export default function FacilityMessagesPage() {
     const result: any = await messagesService.setArchived(activeThreadId, true);
     if (result?.error) { setError(result.error); return; }
     setNotice("Conversation archived.");
-    setActiveThreadId(null);
-    setMobileDetailOpen(false);
+    if (activeThreadRef.current === activeThreadId) selectThread(null);
     await load();
   }
 
@@ -360,7 +383,7 @@ export default function FacilityMessagesPage() {
 
   if (!canRead) {
     return (
-      <div className="space-y-6">
+      <div className="fm-inbox">
         <Topbar title="Messages" subtitle="Communication across your facility." />
         <div className="rounded-2xl border border-amber-500/20 bg-amber-500/10 p-5 text-sm text-amber-100">Permission required: community.read.</div>
       </div>
@@ -368,146 +391,143 @@ export default function FacilityMessagesPage() {
   }
 
   return (
-    <div className="space-y-4">
+    <div className="fm-inbox">
       <Topbar title="Messages" subtitle="Communication across your facility." />
 
-      {error ? <div role="alert" className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">{error}</div> : null}
-      {notice ? <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-200">{notice}</div> : null}
+      {error ? <div role="alert" className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-xs text-[var(--fm-danger)]">{error}</div> : null}
+      {notice ? <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs text-[var(--fm-stable)]">{notice}</div> : null}
 
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:flex xl:flex-1 xl:gap-2.5">
-          <FacilityMetricCard icon={<MessageSquare />} label="Unread" value={loading ? "—" : totalUnread} detail={`${threads.filter((t) => Number(t.unread_count || 0) > 0).length} conversations`} accent="text-sky-400" />
-          <FacilityMetricCard icon={<Radio />} label="Open Conversations" value={loading ? "—" : threads.length} detail="Active" accent="text-emerald-400" />
-          <FacilityMetricCard icon={<Users />} label="Residents" value={loading ? "—" : residentPeople.length} detail="Registered" accent="text-violet-400" />
-          <FacilityMetricCard icon={<ShieldAlert />} label="Facility Team" value={loading ? "—" : facilityPeople.filter((p) => p.is_online).length} detail="Online" accent="text-amber-400" />
-          <FacilityMetricCard icon={<AlertTriangle />} label="Attention Required" value={loading ? "—" : reports.length} detail="Open reports" accent={reports.length ? "text-rose-400" : "text-zinc-400"} />
+      <div className="fm-toolbar">
+        <div className="fm-status" aria-label="Inbox status">
+          {loading ? <span>Loading inbox…</span> : <><span>{threads.length} conversations</span><span>{totalUnread} unread</span></>}
+          {canModerate && reportsAvailable && reports.length > 0 ? <span className="fm-attention"><AlertTriangle size={14}/>{reports.length} open reports</span> : null}
         </div>
-        <div className="flex shrink-0 gap-2">
+        <div className="fm-toolbar-actions">
           <Button onClick={() => setNewMessageOpen(true)} disabled={!canWrite} className="gap-2"><Plus className="h-4 w-4" />New Message</Button>
-          <Button variant="secondary" onClick={() => setAnnouncementsOpen(true)} className="gap-2"><Radio className="h-4 w-4" />Announcements</Button>
+          <Button variant="secondary" onClick={() => setAnnouncementsOpen(true)} className="fm-neutral-action gap-2"><Radio className="h-4 w-4" />Announcements</Button>
         </div>
       </div>
 
-      <section className="grid gap-3 xl:grid-cols-[300px_minmax(0,1fr)_300px]">
+      <section className="fm-panes" data-detail={mobileDetailOpen}>
         {/* LEFT -- inbox */}
-        <OisCard className={`flex max-h-[720px] flex-col overflow-hidden p-0 ${mobileDetailOpen ? "hidden xl:flex" : "flex"}`}>
-          <div className="space-y-2.5 border-b border-white/[0.06] p-3">
+        <OisCard className={"fm-inbox-pane"}>
+          <div className="space-y-2.5 border-b border-[var(--fm-line)] p-3">
             <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-zinc-600" />
-              <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search conversations…" className="w-full rounded-lg border border-white/10 bg-white/5 py-2 pl-8 pr-3 text-xs text-white outline-none placeholder:text-zinc-600 focus:border-sky-400/40" />
+              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--fm-muted)]" />
+              <input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search conversations" placeholder="Search conversations…" className="w-full rounded-lg border border-[var(--fm-line)] bg-[var(--fm-panel)] py-2 pl-8 pr-3 text-xs text-[var(--fm-ink)] outline-none placeholder:text-[var(--fm-muted)] focus:border-sky-400/40" />
             </div>
-            <div className="flex flex-wrap gap-1.5">
+            <FacilitySectionSlot><nav className="fm-lanes" aria-label="Message filters">
               {CATEGORIES.map((item) => {
                 const count = item.key === "all" ? threads.length
                   : item.key === "residents" ? threads.filter((t) => !isFacilityRole(t.peer?.role)).length
                   : item.key === "facility_team" ? threads.filter((t) => isFacilityRole(t.peer?.role)).length
                   : item.key === "maintenance" ? threads.filter((t) => isMaintenanceRole(t.peer?.role)).length
-                  : item.key === "security" ? threads.filter((t) => isSecurityRole(t.peer?.role)).length
-                  : announcements.length;
+                  : threads.filter((t) => isSecurityRole(t.peer?.role)).length;
                 return (
                   <button
                     key={item.key}
                     type="button"
-                    onClick={() => (item.key === "announcements" ? setAnnouncementsOpen(true) : setCategory(item.key))}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition ${category === item.key ? "border-sky-400/35 bg-sky-500/10 text-sky-100" : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"}`}
+                    aria-pressed={category === item.key}
+                    onClick={() => setCategory(item.key)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition ${category === item.key ? "border-sky-400/35 bg-sky-500/10 text-[var(--fm-link)]" : "border-[var(--fm-line)] bg-[var(--fm-panel)] text-[var(--fm-muted)] hover:text-[var(--fm-ink)]"}`}
                   >
-                    {item.label}<span className="text-[10px] text-zinc-500">{count}</span>
+                    {item.label}<span className="text-[10px] text-[var(--fm-muted)]">{count}</span>
                   </button>
                 );
               })}
-            </div>
+            </nav></FacilitySectionSlot>
           </div>
-          <div className="flex-1 overflow-y-auto">
+          <div className="fm-list" aria-label="Conversations">
             {filteredThreads.map((thread) => {
               const unread = Number(thread.unread_count || 0) > 0;
               return (
                 <button
                   key={thread.id}
                   type="button"
-                  onClick={() => { setActiveThreadId(String(thread.id)); setMobileDetailOpen(true); }}
-                  className={`flex w-full items-start gap-2.5 border-b border-white/[0.04] px-3 py-2.5 text-left transition hover:bg-white/[0.03] ${activeThreadId === thread.id ? "bg-sky-500/[0.06]" : ""}`}
+                  onClick={() => selectThread(String(thread.id))}
+                  className={`flex w-full items-start gap-2.5 border-b border-[var(--fm-line)] px-3 py-2.5 text-left transition hover:bg-[var(--fm-panel)] ${activeThreadId === thread.id ? "bg-sky-500/[0.06]" : ""}`}
                 >
                   <Avatar name={nameOf(thread.peer)} online={thread.peer?.is_online} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
-                      <b className="truncate text-[12.5px] font-medium text-zinc-100">{nameOf(thread.peer)}</b>
-                      <span className="shrink-0 text-[10px] text-zinc-600">{relativeLabel(thread.last_message_at)}</span>
+                      <b className="truncate text-[12.5px] font-medium text-[var(--fm-ink)]">{nameOf(thread.peer)}</b>
+                      <span className="shrink-0 text-[10px] text-[var(--fm-muted)]">{relativeLabel(thread.last_message_at)}</span>
                     </span>
                     <span className="mt-0.5 flex items-center justify-between gap-2">
-                      <span className="truncate text-[11px] text-zinc-500">{thread.last_message?.body || "No messages yet"}</span>
-                      {unread ? <span className="grid h-4 min-w-4 shrink-0 place-items-center rounded-full bg-sky-500 px-1 text-[9px] font-semibold text-white">{thread.unread_count}</span> : null}
+                      <span className="truncate text-[11px] text-[var(--fm-muted)]">{thread.last_message?.body || "No messages yet"}</span>
+                      {unread ? <span className="grid h-4 min-w-4 shrink-0 place-items-center rounded-full bg-sky-700 px-1 text-[9px] font-semibold text-white">{thread.unread_count}</span> : null}
                     </span>
-                    <span className="mt-0.5 block truncate text-[9.5px] uppercase tracking-[0.06em] text-zinc-600">{thread.peer?.role ? String(thread.peer.role).replace(/_/g, " ") : "Facility"}</span>
+                    <span className="mt-0.5 block truncate text-[9.5px] uppercase tracking-[0.06em] text-[var(--fm-muted)]">{thread.peer?.role ? String(thread.peer.role).replace(/_/g, " ") : "Facility"}</span>
                   </span>
                 </button>
               );
             })}
-            {!filteredThreads.length ? <p className="p-6 text-center text-xs text-zinc-500">{loading ? "Loading conversations…" : "No conversations in this lane."}</p> : null}
+            {!filteredThreads.length ? <p className="p-6 text-center text-xs text-[var(--fm-muted)]">{loading ? "Loading conversations…" : "No conversations in this lane."}</p> : null}
           </div>
         </OisCard>
 
         {/* CENTRE -- active conversation */}
-        <OisCard className={`flex max-h-[720px] flex-col overflow-hidden p-0 ${!mobileDetailOpen ? "hidden xl:flex" : "flex"}`}>
+        <OisCard className={"fm-thread-pane"}>
           {activeThread ? (
             <>
-              <header className="flex items-center gap-2.5 border-b border-white/[0.06] px-3.5 py-3">
-                <button type="button" onClick={() => setMobileDetailOpen(false)} className="grid h-8 w-8 shrink-0 place-items-center rounded-md text-zinc-400 hover:bg-white/5 xl:hidden" aria-label="Back to conversations"><ArrowLeft className="h-4 w-4" /></button>
+              <header className="flex items-center gap-2.5 border-b border-[var(--fm-line)] px-3.5 py-3">
+                <button type="button" onClick={() => selectThread(null)} className="fm-back grid h-8 w-8 shrink-0 place-items-center rounded-md text-[var(--fm-muted)] hover:bg-[var(--fm-panel)]" aria-label="Back to conversations"><ArrowLeft className="h-4 w-4" /></button>
                 <Avatar name={nameOf(activeThread.peer)} online={activeThread.peer?.is_online} />
                 <div className="min-w-0 flex-1">
-                  <b className="block truncate text-[13px] font-semibold text-white">{nameOf(activeThread.peer)}</b>
-                  <p className="truncate text-[10.5px] text-zinc-500">{activeHome ? `${activeHome.name || activeHome.unit || "Home"} · ` : ""}{activeThread.peer?.role ? String(activeThread.peer.role).replace(/_/g, " ") : "Resident"}</p>
+                  <b className="block truncate text-[13px] font-semibold text-[var(--fm-ink)]">{nameOf(activeThread.peer)}</b>
+                  <p className="truncate text-[10.5px] text-[var(--fm-muted)]">{activeHome ? `${activeHome.name || activeHome.unit || "Home"} · ` : ""}{activeThread.peer?.role ? String(activeThread.peer.role).replace(/_/g, " ") : "Resident"}</p>
                 </div>
                 <div className="flex items-center gap-1">
-                  <button type="button" disabled title="Voice calling isn't available yet -- no telephony route exists for resident/team calls" className="grid h-8 w-8 cursor-not-allowed place-items-center rounded-md text-zinc-600" aria-label="Call (unavailable)"><Phone className="h-4 w-4" /></button>
+                  <button type="button" disabled title="Voice calling isn't available yet -- no telephony route exists for resident/team calls" className="grid h-8 w-8 cursor-not-allowed place-items-center rounded-md text-[var(--fm-muted)]" aria-label="Call (unavailable)"><Phone className="h-4 w-4" /></button>
                   {activeThread.peer?.home_id ? (
-                    <Link href="/estate-structure" title="View home" className="grid h-8 w-8 place-items-center rounded-md text-zinc-400 hover:bg-white/5 hover:text-white" aria-label="View home"><Building2 className="h-4 w-4" /></Link>
+                    <Link href="/estate-structure" title="View home" className="grid h-8 w-8 place-items-center rounded-md text-[var(--fm-muted)] hover:bg-[var(--fm-panel)] hover:text-[var(--fm-ink)]" aria-label="View home"><Building2 className="h-4 w-4" /></Link>
                   ) : null}
                   <div className="relative">
-                    <button type="button" onClick={() => setMenuOpen((v) => !v)} title="More actions" className="grid h-8 w-8 place-items-center rounded-md text-zinc-400 hover:bg-white/5 hover:text-white" aria-label="More actions"><MoreVertical className="h-4 w-4" /></button>
+                    <button type="button" onClick={() => setMenuOpen((v) => !v)} title="More actions" className="grid h-8 w-8 place-items-center rounded-md text-[var(--fm-muted)] hover:bg-[var(--fm-panel)] hover:text-[var(--fm-ink)]" aria-label="More actions"><MoreVertical className="h-4 w-4" /></button>
                     {menuOpen ? (
-                      <div className="absolute right-0 top-9 z-20 w-48 overflow-hidden rounded-lg border border-white/10 bg-[#0c1017] py-1 shadow-xl">
-                        {activeThread.peer?.home_id ? <Link href="/estate-structure" onClick={() => setMenuOpen(false)} className="block px-3 py-1.5 text-left text-xs text-zinc-300 hover:bg-white/5">View home</Link> : null}
-                        <button type="button" onClick={() => void toggleArchive()} className="block w-full px-3 py-1.5 text-left text-xs text-zinc-300 hover:bg-white/5">Archive conversation</button>
-                        <button type="button" onClick={() => { const last = messages[messages.length - 1]; if (last) { setReportTarget(last); setMenuOpen(false); } }} disabled={!messages.length} className="block w-full px-3 py-1.5 text-left text-xs text-rose-300 hover:bg-rose-500/10 disabled:opacity-40">Report latest message</button>
+                      <div className="absolute right-0 top-9 z-20 w-48 overflow-hidden rounded-lg border border-[var(--fm-line)] bg-[var(--fm-card)] py-1 shadow-xl">
+                        {activeThread.peer?.home_id ? <Link href="/estate-structure" onClick={() => setMenuOpen(false)} className="block px-3 py-1.5 text-left text-xs text-[var(--fm-ink)] hover:bg-[var(--fm-panel)]">View home</Link> : null}
+                        <button type="button" onClick={() => void toggleArchive()} className="block w-full px-3 py-1.5 text-left text-xs text-[var(--fm-ink)] hover:bg-[var(--fm-panel)]">Archive conversation</button>
+                        <button type="button" onClick={() => { const last = messages[messages.length - 1]; if (last) { setReportTarget(last); setMenuOpen(false); } }} disabled={!messages.length} className="block w-full px-3 py-1.5 text-left text-xs text-[var(--fm-danger)] hover:bg-rose-500/10 disabled:opacity-40">Report latest message</button>
                       </div>
                     ) : null}
                   </div>
                 </div>
               </header>
 
-              <div ref={timelineRef} className="flex-1 space-y-4 overflow-y-auto px-3.5 py-3.5">
+              <div ref={timelineRef} className="fm-timeline space-y-4 px-3.5 py-3.5">
                 {groupedMessages().map((group) => (
                   <div key={group.day} className="space-y-2">
-                    <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.08em] text-zinc-600"><span className="h-px flex-1 bg-white/[0.06]" />{group.day}<span className="h-px flex-1 bg-white/[0.06]" /></div>
+                    <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.08em] text-[var(--fm-muted)]"><span className="h-px flex-1 bg-[var(--fm-panel)]" />{group.day}<span className="h-px flex-1 bg-[var(--fm-panel)]" /></div>
                     {group.items.map((message) => {
                       const outgoing = String(message.sender_id || "") === String(user?.id || "");
                       const mediaUrl = message.metadata?.media_url || null;
                       return (
                         <div key={message.id} className={`flex ${outgoing ? "justify-end" : "justify-start"}`}>
-                          <div className={`max-w-[75%] rounded-xl px-3 py-2 text-[12.5px] leading-5 ${outgoing ? "bg-sky-600 text-white" : "bg-white/[0.06] text-zinc-200"}`}>
+                          <div className={`max-w-[75%] rounded-xl px-3 py-2 text-[12.5px] leading-5 ${outgoing ? "bg-sky-700 text-white" : "bg-[var(--fm-panel)] text-[var(--fm-ink)]"}`}>
                             {mediaUrl && message.message_type === "image" ? <img src={mediaUrl} alt={message.metadata?.filename || "attachment"} className="mb-1.5 max-h-56 rounded-lg object-cover" /> : null}
-                            {mediaUrl && message.message_type === "file" ? <a href={mediaUrl} target="_blank" rel="noreferrer" className="mb-1.5 flex items-center gap-2 rounded-lg border border-white/10 bg-black/20 px-2.5 py-2 text-[11px] underline"><FileText className="h-3.5 w-3.5 shrink-0" />{message.metadata?.filename || "Attachment"}</a> : null}
-                            {message.body ? <p className={message.is_hidden ? "italic text-zinc-500" : ""}>{message.is_hidden ? "Message hidden by moderation." : message.body}</p> : null}
-                            <span className={`mt-1 block text-right text-[9.5px] ${outgoing ? "text-sky-100/70" : "text-zinc-600"}`}>{timeLabel(message.created_at)}</span>
+                            {mediaUrl && message.message_type === "file" ? <a href={mediaUrl} target="_blank" rel="noreferrer" className="mb-1.5 flex items-center gap-2 rounded-lg border border-[var(--fm-line)] bg-[var(--fm-panel)] px-2.5 py-2 text-[11px] underline"><FileText className="h-3.5 w-3.5 shrink-0" />{message.metadata?.filename || "Attachment"}</a> : null}
+                            {message.body ? <p className={message.is_hidden ? "italic text-[var(--fm-muted)]" : ""}>{message.is_hidden ? "Message hidden by moderation." : message.body}</p> : null}
+                            <span className={`mt-1 block text-right text-[9.5px] ${outgoing ? "text-sky-100/70" : "text-[var(--fm-muted)]"}`}>{timeLabel(message.created_at)}</span>
                           </div>
                         </div>
                       );
                     })}
                   </div>
                 ))}
-                {!messages.length ? <p className="py-10 text-center text-xs text-zinc-500">No messages in this conversation yet.</p> : null}
+                {!messages.length ? <p className="py-10 text-center text-xs text-[var(--fm-muted)]">No messages in this conversation yet.</p> : null}
               </div>
 
-              <div className="border-t border-white/[0.06] p-3">
-                <div className="flex items-end gap-2">
+              <div className="fm-composer border-t border-[var(--fm-line)] p-3">
+                <div className="fm-compose-row flex items-end gap-2">
                   <div className="flex gap-0.5">
-                    <button type="button" title="Attach file" onClick={() => fileInputRef.current?.click()} disabled={!canWrite} className="grid h-9 w-9 place-items-center rounded-md text-zinc-400 hover:bg-white/5 hover:text-white disabled:opacity-40"><Paperclip className="h-4 w-4" /></button>
-                    <button type="button" title="Attach image" onClick={() => imageInputRef.current?.click()} disabled={!canWrite} className="grid h-9 w-9 place-items-center rounded-md text-zinc-400 hover:bg-white/5 hover:text-white disabled:opacity-40"><ImageIcon className="h-4 w-4" /></button>
+                    <button type="button" title="Attach file" onClick={() => fileInputRef.current?.click()} disabled={!canWrite} className="grid h-9 w-9 place-items-center rounded-md text-[var(--fm-muted)] hover:bg-[var(--fm-panel)] hover:text-[var(--fm-ink)] disabled:opacity-40"><Paperclip className="h-4 w-4" /></button>
+                    <button type="button" title="Attach image" onClick={() => imageInputRef.current?.click()} disabled={!canWrite} className="grid h-9 w-9 place-items-center rounded-md text-[var(--fm-muted)] hover:bg-[var(--fm-panel)] hover:text-[var(--fm-ink)] disabled:opacity-40"><ImageIcon className="h-4 w-4" /></button>
                     <div className="relative">
-                      <button type="button" title="Emoji" onClick={() => setEmojiOpen((v) => !v)} disabled={!canWrite} className="grid h-9 w-9 place-items-center rounded-md text-zinc-400 hover:bg-white/5 hover:text-white disabled:opacity-40"><Smile className="h-4 w-4" /></button>
+                      <button type="button" title="Emoji" onClick={() => setEmojiOpen((v) => !v)} disabled={!canWrite} className="grid h-9 w-9 place-items-center rounded-md text-[var(--fm-muted)] hover:bg-[var(--fm-panel)] hover:text-[var(--fm-ink)] disabled:opacity-40"><Smile className="h-4 w-4" /></button>
                       {emojiOpen ? (
-                        <div className="absolute bottom-10 left-0 z-20 flex gap-1 rounded-lg border border-white/10 bg-[#0c1017] p-1.5 shadow-xl">
-                          {QUICK_EMOJI.map((emoji) => <button key={emoji} type="button" onClick={() => { setCompose((c) => c + emoji); setEmojiOpen(false); }} className="grid h-7 w-7 place-items-center rounded-md text-base hover:bg-white/5">{emoji}</button>)}
+                        <div className="absolute bottom-10 left-0 z-20 flex gap-1 rounded-lg border border-[var(--fm-line)] bg-[var(--fm-card)] p-1.5 shadow-xl">
+                          {QUICK_EMOJI.map((emoji) => <button key={emoji} type="button" onClick={() => { setCompose((c) => c + emoji); setEmojiOpen(false); }} className="grid h-7 w-7 place-items-center rounded-md text-base hover:bg-[var(--fm-panel)]">{emoji}</button>)}
                         </div>
                       ) : null}
                     </div>
@@ -517,9 +537,10 @@ export default function FacilityMessagesPage() {
                     onChange={(e) => setCompose(e.target.value)}
                     onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }}
                     rows={1}
+                    aria-label="Message"
                     placeholder={canWrite ? "Type your message…" : "Permission required: community.write"}
                     disabled={!canWrite}
-                    className="max-h-28 min-h-9 flex-1 resize-none rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-[12.5px] text-white outline-none placeholder:text-zinc-600 focus:border-sky-400/40 disabled:opacity-50"
+                    className="max-h-28 min-h-9 flex-1 resize-none rounded-lg border border-[var(--fm-line)] bg-[var(--fm-panel)] px-3 py-2 text-[12.5px] text-[var(--fm-ink)] outline-none placeholder:text-[var(--fm-muted)] focus:border-sky-400/40 disabled:opacity-50"
                   />
                   <Button onClick={() => void send()} disabled={!canWrite || sending || !compose.trim()} className="h-9 gap-1.5 px-3"><Send className="h-3.5 w-3.5" />Send</Button>
                 </div>
@@ -530,70 +551,70 @@ export default function FacilityMessagesPage() {
           ) : (
             <div className="grid flex-1 place-items-center p-8 text-center">
               <div>
-                <MessageSquare className="mx-auto h-6 w-6 text-zinc-700" />
-                <p className="mt-3 text-sm text-zinc-400">Select a conversation, or start a new one.</p>
+                <MessageSquare className="mx-auto h-6 w-6 text-[var(--fm-muted)]" />
+                <p className="mt-3 text-sm text-[var(--fm-muted)]">Select a conversation, or start a new one.</p>
               </div>
             </div>
           )}
         </OisCard>
 
         {/* RIGHT -- operational context */}
-        <div className={`space-y-3 ${mobileDetailOpen ? "hidden xl:block" : "hidden xl:block"}`}>
+        <details className="fm-conversation-context"><summary>Conversation and contact details</summary><div className="space-y-3">
           {activeThread ? (
             <>
               <OisCard className="p-3.5">
-                <h3 className="flex items-center gap-1.5 text-[12px] font-semibold text-white"><Info className="h-3.5 w-3.5 text-sky-300" />Context</h3>
+                <h3 className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--fm-ink)]"><Info className="h-3.5 w-3.5 text-[var(--fm-link)]" />Context</h3>
                 <div className="mt-2.5 space-y-1.5 text-[11.5px]">
-                  <div className="flex justify-between"><span className="text-zinc-500">Resident</span><span className="text-zinc-200">{nameOf(activeThread.peer)}</span></div>
+                  <div className="flex justify-between"><span className="text-[var(--fm-muted)]">Resident</span><span className="text-[var(--fm-ink)]">{nameOf(activeThread.peer)}</span></div>
                   {activeHome ? (
                     <>
-                      <div className="flex justify-between"><span className="text-zinc-500">Home</span><span className="text-zinc-200">{activeHome.name || activeHome.unit || "—"}</span></div>
-                      <div className="flex justify-between"><span className="text-zinc-500">Building / block</span><span className="text-zinc-200">{activeHome.block || "Property level"}</span></div>
-                      <div className="flex justify-between"><span className="text-zinc-500">Occupancy</span><OisStatusBadge status={occupancyTone(activeHome.occupancy_status)} label={String(activeHome.occupancy_status || "Unavailable").replace(/_/g, " ")} /></div>
+                      <div className="flex justify-between"><span className="text-[var(--fm-muted)]">Home</span><span className="text-[var(--fm-ink)]">{activeHome.name || activeHome.unit || "—"}</span></div>
+                      <div className="flex justify-between"><span className="text-[var(--fm-muted)]">Building / block</span><span className="text-[var(--fm-ink)]">{activeHome.block || "Property level"}</span></div>
+                      <div className="flex justify-between"><span className="text-[var(--fm-muted)]">Occupancy</span><OisStatusBadge status={occupancyTone(activeHome.occupancy_status)} label={String(activeHome.occupancy_status || "Unavailable").replace(/_/g, " ")} /></div>
                     </>
-                  ) : <p className="text-[10.5px] text-zinc-600">No Home is linked to this conversation.</p>}
+                  ) : <p className="text-[10.5px] text-[var(--fm-muted)]">No Home is linked to this conversation.</p>}
                 </div>
               </OisCard>
 
               {activeHome ? (
                 <OisCard className="p-3.5">
-                  <div className="flex items-center justify-between"><h3 className="text-[12px] font-semibold text-white">Active Services</h3></div>
+                  <div className="flex items-center justify-between"><h3 className="text-[12px] font-semibold text-[var(--fm-ink)]">Active Services</h3></div>
                   <div className="mt-2.5 space-y-1.5">
                     {[[Zap, "Electricity", "utility_token"], [Droplets, "Water", "water_service"], [Wifi, "Internet", "internet_service"], [Flame, "Gas", "gas_service"]].map(([Icon, label, key]: any) => {
                       const state = serviceState(activeHome, key);
-                      return <div key={label} className="flex items-center justify-between rounded-md border border-white/[0.06] bg-black/10 px-2.5 py-1.5"><span className="flex items-center gap-2 text-[11px] text-zinc-300"><Icon className="h-3.5 w-3.5 text-sky-400" />{label}</span><OisStatusBadge status={state.tone} label={state.label} /></div>;
+                      return <div key={label} className="flex items-center justify-between rounded-md border border-[var(--fm-line)] bg-[var(--fm-panel)] px-2.5 py-1.5"><span className="flex items-center gap-2 text-[11px] text-[var(--fm-ink)]"><Icon className="h-3.5 w-3.5 text-[var(--fm-link)]" />{label}</span><OisStatusBadge status={state.tone} label={state.label} /></div>;
                     })}
                   </div>
                 </OisCard>
               ) : null}
 
               <OisCard className="p-3.5">
-                <div className="flex items-center justify-between"><h3 className="text-[12px] font-semibold text-white">Recent Maintenance</h3><Link href="/maintenance" className="text-[10.5px] text-sky-300 hover:text-sky-200">View all</Link></div>
+                <div className="flex items-center justify-between"><h3 className="text-[12px] font-semibold text-[var(--fm-ink)]">Recent Maintenance</h3><Link href="/maintenance" className="text-[10.5px] text-[var(--fm-link)] hover:text-[var(--fm-link)]">View all</Link></div>
                 <div className="mt-2.5 space-y-1.5">
                   {homeMaintenance.map((item) => (
-                    <Link key={item.id} href="/maintenance" className="block rounded-md border border-white/[0.06] bg-black/10 px-2.5 py-2 hover:bg-white/[0.03]">
-                      <p className="truncate text-[11px] text-zinc-200">{item.title}</p>
-                      <p className="mt-0.5 text-[10px] capitalize text-zinc-500">{String(item.status || "").replace(/_/g, " ")} · {relativeLabel(item.created_at)}</p>
+                    <Link key={item.id} href="/maintenance" className="block rounded-md border border-[var(--fm-line)] bg-[var(--fm-panel)] px-2.5 py-2 hover:bg-[var(--fm-panel)]">
+                      <p className="truncate text-[11px] text-[var(--fm-ink)]">{item.title}</p>
+                      <p className="mt-0.5 text-[10px] capitalize text-[var(--fm-muted)]">{String(item.status || "").replace(/_/g, " ")} · {relativeLabel(item.created_at)}</p>
                     </Link>
                   ))}
-                  {!homeMaintenance.length ? <p className="text-[10.5px] text-zinc-600">{activeThread.peer?.home_id ? "No recent maintenance for this Home." : "No Home linked -- maintenance context unavailable."}</p> : null}
+                  {!homeMaintenance.length ? <p className="text-[10.5px] text-[var(--fm-muted)]">{activeThread.peer?.home_id ? "No recent maintenance for this Home." : "No Home linked -- maintenance context unavailable."}</p> : null}
                 </div>
               </OisCard>
 
               <OisCard className="p-3.5">
-                <h3 className="text-[12px] font-semibold text-white">Quick Actions</h3>
+                <h3 className="text-[12px] font-semibold text-[var(--fm-ink)]">Quick Actions</h3>
                 <div className="mt-2.5 grid grid-cols-2 gap-1.5">
-                  <Link href={activeThread.peer?.home_id ? `/maintenance?action=create&home_id=${encodeURIComponent(activeThread.peer.home_id)}` : "/maintenance"} className="flex items-center gap-1.5 rounded-md border border-white/[0.06] bg-black/10 px-2 py-2 text-left text-[10.5px] text-zinc-300 hover:bg-white/[0.03]"><Wrench className="h-3.5 w-3.5 text-sky-400" />Create Work Order</Link>
-                  <Link href="/estate-structure" className="flex items-center gap-1.5 rounded-md border border-white/[0.06] bg-black/10 px-2 py-2 text-left text-[10.5px] text-zinc-300 hover:bg-white/[0.03]"><Building2 className="h-3.5 w-3.5 text-sky-400" />View Home Profile</Link>
-                  <Link href="/maintenance" className="flex items-center gap-1.5 rounded-md border border-white/[0.06] bg-black/10 px-2 py-2 text-left text-[10.5px] text-zinc-300 hover:bg-white/[0.03]"><ClipboardIcon />View Maintenance</Link>
-                  <button type="button" onClick={() => { const last = messages[messages.length - 1]; if (last) setReportTarget(last); }} disabled={!messages.length} className="flex items-center gap-1.5 rounded-md border border-white/[0.06] bg-black/10 px-2 py-2 text-left text-[10.5px] text-rose-300 hover:bg-rose-500/5 disabled:opacity-40"><ShieldAlert className="h-3.5 w-3.5" />Escalate</button>
+                  <Link href={activeThread.peer?.home_id ? `/maintenance?action=create&home_id=${encodeURIComponent(activeThread.peer.home_id)}` : "/maintenance"} className="flex items-center gap-1.5 rounded-md border border-[var(--fm-line)] bg-[var(--fm-panel)] px-2 py-2 text-left text-[10.5px] text-[var(--fm-ink)] hover:bg-[var(--fm-panel)]"><Wrench className="h-3.5 w-3.5 text-[var(--fm-link)]" />Create Work Order</Link>
+                  <Link href="/estate-structure" className="flex items-center gap-1.5 rounded-md border border-[var(--fm-line)] bg-[var(--fm-panel)] px-2 py-2 text-left text-[10.5px] text-[var(--fm-ink)] hover:bg-[var(--fm-panel)]"><Building2 className="h-3.5 w-3.5 text-[var(--fm-link)]" />View Home Profile</Link>
+                  <Link href="/maintenance" className="flex items-center gap-1.5 rounded-md border border-[var(--fm-line)] bg-[var(--fm-panel)] px-2 py-2 text-left text-[10.5px] text-[var(--fm-ink)] hover:bg-[var(--fm-panel)]"><ClipboardIcon />View Maintenance</Link>
+                  <button type="button" onClick={() => { const last = messages[messages.length - 1]; if (last) setReportTarget(last); }} disabled={!messages.length} className="flex items-center gap-1.5 rounded-md border border-[var(--fm-line)] bg-[var(--fm-panel)] px-2 py-2 text-left text-[10.5px] text-[var(--fm-danger)] hover:bg-rose-500/5 disabled:opacity-40"><ShieldAlert className="h-3.5 w-3.5" />Escalate</button>
                 </div>
               </OisCard>
             </>
           ) : (
-            <OisCard className="p-4 text-center text-xs text-zinc-500">Select a conversation to see operational context.</OisCard>
+            <OisCard className="p-4 text-center text-xs text-[var(--fm-muted)]">Select a conversation to see operational context.</OisCard>
           )}
-        </div>
+        </div></details>
       </section>
 
       {/* NEW MESSAGE */}
@@ -601,16 +622,16 @@ export default function FacilityMessagesPage() {
         <div className="space-y-4">
           {[["Residents", residentPeople], ["Facility Team", facilityPeople]].map(([label, list]: any) => (
             <div key={label}>
-              <h4 className="text-[10px] font-semibold uppercase tracking-[0.08em] text-zinc-500">{label}</h4>
+              <h4 className="text-[10px] font-semibold uppercase tracking-[0.08em] text-[var(--fm-muted)]">{label}</h4>
               <div className="mt-2 space-y-1">
                 {(list as ResidentLite[]).map((person) => (
-                  <button key={person.id} type="button" onClick={() => void startDirect(String(person.id))} disabled={!canWrite} className="flex w-full items-center gap-2.5 rounded-lg border border-white/[0.06] px-2.5 py-2 text-left hover:bg-white/[0.03] disabled:opacity-40">
+                  <button key={person.id} type="button" onClick={() => void startDirect(String(person.id))} disabled={!canWrite} className="flex w-full items-center gap-2.5 rounded-lg border border-[var(--fm-line)] px-2.5 py-2 text-left hover:bg-[var(--fm-panel)] disabled:opacity-40">
                     <Avatar name={nameOf(person)} online={person.is_online} />
-                    <span className="min-w-0 flex-1"><b className="block truncate text-[12px] text-zinc-200">{nameOf(person)}</b><span className="block truncate text-[10.5px] text-zinc-600">{person.role ? String(person.role).replace(/_/g, " ") : "Resident"}</span></span>
-                    <ChevronRight className="h-3.5 w-3.5 text-zinc-700" />
+                    <span className="min-w-0 flex-1"><b className="block truncate text-[12px] text-[var(--fm-ink)]">{nameOf(person)}</b><span className="block truncate text-[10.5px] text-[var(--fm-muted)]">{person.role ? String(person.role).replace(/_/g, " ") : "Resident"}</span></span>
+                    <ChevronRight className="h-3.5 w-3.5 text-[var(--fm-muted)]" />
                   </button>
                 ))}
-                {!list.length ? <p className="text-[11px] text-zinc-600">No one in this lane.</p> : null}
+                {!list.length ? <p className="text-[11px] text-[var(--fm-muted)]">No one in this lane.</p> : null}
               </div>
             </div>
           ))}
@@ -620,32 +641,32 @@ export default function FacilityMessagesPage() {
       {/* ANNOUNCEMENTS -- canonical Community capability, not a second backend */}
       <OisDrawer open={announcementsOpen} onClose={() => setAnnouncementsOpen(false)} title="Announcements" subtitle="Posted through the canonical Community announcements capability." width="md" footer={canAnnounce ? (
         <div className="w-full space-y-2">
-          <input value={announceTitle} onChange={(e) => setAnnounceTitle(e.target.value)} placeholder="Announcement title" className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none focus:border-sky-400/40" />
-          <textarea value={announceBody} onChange={(e) => setAnnounceBody(e.target.value)} rows={3} placeholder="Announcement details" className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none focus:border-sky-400/40" />
+          <input value={announceTitle} onChange={(e) => setAnnounceTitle(e.target.value)} placeholder="Announcement title" className="w-full rounded-lg border border-[var(--fm-line)] bg-[var(--fm-panel)] px-3 py-2 text-sm text-[var(--fm-ink)] outline-none focus:border-sky-400/40" />
+          <textarea value={announceBody} onChange={(e) => setAnnounceBody(e.target.value)} rows={3} placeholder="Announcement details" className="w-full rounded-lg border border-[var(--fm-line)] bg-[var(--fm-panel)] px-3 py-2 text-sm text-[var(--fm-ink)] outline-none focus:border-sky-400/40" />
           <Button className="w-full" disabled={!announceTitle.trim() || announceSaving} onClick={() => void createAnnouncement()}>{announceSaving ? "Posting…" : "Post Announcement"}</Button>
         </div>
       ) : null}>
         <div className="space-y-2">
           {announcements.map((post) => (
             <OisCard key={post.id} variant="evidence" className="p-3">
-              <p className="text-[12.5px] font-medium text-white">{post.title}</p>
-              {post.content ? <p className="mt-1 text-[11.5px] leading-5 text-zinc-400">{post.content}</p> : null}
-              <p className="mt-2 text-[10px] text-zinc-600">{post.author_name || post.created_by_name || "Facility"} · {relativeLabel(post.created_at)}</p>
+              <p className="text-[12.5px] font-medium text-[var(--fm-ink)]">{post.title}</p>
+              {post.content ? <p className="mt-1 text-[11.5px] leading-5 text-[var(--fm-muted)]">{post.content}</p> : null}
+              <p className="mt-2 text-[10px] text-[var(--fm-muted)]">{post.author_name || post.created_by_name || "Facility"} · {relativeLabel(post.created_at)}</p>
             </OisCard>
           ))}
-          {!announcements.length ? <p className="py-8 text-center text-xs text-zinc-500">No announcements posted yet.</p> : null}
-          {!canAnnounce ? <p className="rounded-lg border border-dashed border-white/10 p-3 text-center text-[11px] text-zinc-600">Permission required to post: community.manage_announcements.</p> : null}
+          {!announcements.length ? <p className="py-8 text-center text-xs text-[var(--fm-muted)]">No announcements posted yet.</p> : null}
+          {!canAnnounce ? <p className="rounded-lg border border-dashed border-[var(--fm-line)] p-3 text-center text-[11px] text-[var(--fm-muted)]">Permission required to post: community.manage_announcements.</p> : null}
         </div>
       </OisDrawer>
 
       {/* REPORT MESSAGE -- real moderation capability */}
       <OisDrawer open={Boolean(reportTarget)} onClose={() => { setReportTarget(null); setReportReason(""); }} title="Report message" subtitle={reportTarget?.body ? `"${reportTarget.body.slice(0, 80)}"` : undefined} width="sm" footer={<Button className="w-full" disabled={!reportReason.trim()} onClick={() => void submitReport()}>Submit report</Button>}>
-        <textarea value={reportReason} onChange={(e) => setReportReason(e.target.value)} rows={4} placeholder="Reason for reporting this message" className="w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none focus:border-sky-400/40" />
+        <textarea value={reportReason} onChange={(e) => setReportReason(e.target.value)} rows={4} placeholder="Reason for reporting this message" className="w-full rounded-lg border border-[var(--fm-line)] bg-[var(--fm-panel)] px-3 py-2 text-sm text-[var(--fm-ink)] outline-none focus:border-sky-400/40" />
       </OisDrawer>
     </div>
   );
 }
 
 function ClipboardIcon() {
-  return <FileText className="h-3.5 w-3.5 text-sky-400" />;
+  return <FileText className="h-3.5 w-3.5 text-[var(--fm-link)]" />;
 }
