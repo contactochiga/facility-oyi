@@ -209,8 +209,8 @@ function Preview({ context, modules, workspace, children }: {
     <summary aria-label="Current facility location"><span>{estateName}</span><ChevronDown size={14}/></summary>
     <div><strong>Facility location</strong>{context ? <><p className="fcp-estate-selected"><Building2 size={17}/>{estateName}<Check size={15} aria-label="Current facility"/></p><small>Only your verified facility is available. Switching is not enabled.</small></> : <p>No verified facility available.</p>}</div>
   </details>;
-  const hasSections = ["assets", "maintenance", "traffic-mobility", "wallets", "environment-sensors", "community", "automation", "facility-administration"].includes(workspace || "") && pathname === currentModule?.href;
-  const sectionLabel = currentModule && modules.some(item => item.key === currentModule.key) ? (currentModule.key === "security-access" ? "Security & Access" : currentModule.key === "facility-administration" ? "Facility Administration" : currentModule.label) : "Workspace";
+  const hasSections = workspace === "messages" || ["assets", "maintenance", "traffic-mobility", "wallets", "environment-sensors", "community", "automation", "facility-administration"].includes(workspace || "") && pathname === currentModule?.href;
+  const sectionLabel = workspace === "messages" ? "Messages" : currentModule && modules.some(item => item.key === currentModule.key) ? (currentModule.key === "security-access" ? "Security & Access" : currentModule.key === "facility-administration" ? "Facility Administration" : currentModule.label) : "Workspace";
   const alternate = currentModule?.key === "security-access" && hasPermission(user, "cameras.view") ? ["/cameras", "Camera Wall"] :
     currentModule?.key === "utilities" && hasPermission(user, "devices.read") ? ["/water", "Water"] :
     currentModule?.key === "estate-structure" && modules.some(item => item.key === "estate-structure") ? ["/estate-structure?panel=occupancy", "Occupancy"] : null;
