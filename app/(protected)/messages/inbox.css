@@ -7,7 +7,7 @@
   --ois-text-primary:var(--fm-ink);--ois-text-secondary:var(--fm-muted);--ois-text-muted:var(--fm-muted);
   color:var(--fm-ink);
 }
-.fm-inbox{display:grid;gap:12px;min-width:0;container-type:inline-size}
+.fm-inbox{display:grid;gap:12px;min-width:0}
 .fm-toolbar,.fm-status,.fm-toolbar-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 .fm-toolbar{justify-content:space-between}
 .fm-toolbar-actions{min-width:0}
@@ -33,7 +33,7 @@
 .fm-lanes button[aria-pressed=true],.fm-lanes button:hover{background:var(--fm-select);color:var(--fm-ink)}
 .fm-inbox :is(input:not([type=file]),textarea){color:var(--fm-ink);background:var(--fm-panel)}
 .fm-inbox :is(input,textarea)::placeholder{color:var(--fm-muted)}
-@container (min-width:670px){
+@media(min-width:1180px){
   .fm-panes{grid-template-columns:minmax(220px,30%) minmax(0,1fr)}
   .fm-panes[data-detail=true]>.fm-inbox-pane,.fm-panes[data-detail=false]>.fm-thread-pane{display:flex}
   .fm-inbox-pane{height:min(720px,max(240px,calc(var(--oyi-viewport-height,100dvh) - 150px)));max-height:none}
