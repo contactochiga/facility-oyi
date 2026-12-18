@@ -57,7 +57,7 @@ function normalizeItem(x: any): VisitorItem {
     visitor_phone,
     purpose: x?.purpose ?? null,
     access_code,
-    status: String(x?.status || "active"),
+    status: String(x?.status || "unknown"),
     estate_id: x?.estate_id,
     home_id: x?.home_id ?? null,
     created_at: x?.created_at ?? null,

@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Mic, Volume2, VolumeX } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Mic, Plus, Volume2, VolumeX } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { OyiComposer as SharedOyiComposer } from "oyi-interaction";
 import OyiInteractionShell from "@/components/oyi-shell/OyiInteractionShell";
 import type { OyiShellCapability, OyiShellMessage } from "@/components/oyi-shell/types";
 import FacilityConversationFeed from "@/components/assistant/FacilityConversationFeed";
@@ -19,7 +20,7 @@ function facilityGreeting() {
   return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 }
 
-export default function FacilityAssistantSheet({ inline = false }: { inline?: boolean } = {}) {
+export default function FacilityAssistantSheet({ inline = false, dock = false }: { inline?: boolean; dock?: boolean } = {}) {
   const router = useRouter();
   const currentPath = usePathname() || "/overview";
   const pathname = inline ? "/overview" : currentPath;
@@ -28,17 +29,19 @@ export default function FacilityAssistantSheet({ inline = false }: { inline?: bo
   const { context } = useContextStore();
   const { open, focusHint, source, activeContext, openAssistant, closeAssistant } = useFacilityAssistantStore();
   const { messages, threads, busy, loading, hydratedFor, error, hydrate, restoreThread, sendMessage } = useFacilityConversationStore();
-  const shown = inline || open;
+  const shown = inline || dock || open;
+  const needsVerifiedScope = inline || dock;
   const scopeKey = getFacilityConversationScopeKey();
   const inlineReady = Boolean(scopeKey && hydratedFor === scopeKey && !loading);
-  const visibleMessages = !inline || inlineReady ? messages : [];
+  const visibleMessages = !needsVerifiedScope || inlineReady ? messages : [];
   const [input, setInput] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [voiceReplyEnabled, setVoiceReplyEnabled] = useState(!inline);
+  const [voiceReplyEnabled, setVoiceReplyEnabled] = useState(!needsVerifiedScope);
   const composerRef = useRef<HTMLFormElement | null>(null);
+  const feedRef = useRef<HTMLDivElement | null>(null);
   const spokenRef = useRef("");
   const voice = useSpeechComposer(setInput);
-  const { viewportHeight, keyboardInset } = useViewportDockLayout({ active: shown && !inline, dockRef: composerRef, lockDocument: !inline });
+  const { viewportHeight, keyboardInset } = useViewportDockLayout({ active: shown && !needsVerifiedScope, dockRef: composerRef, lockDocument: !needsVerifiedScope });
 
   const pageFilters = useMemo(() => Object.fromEntries(Array.from(searchParams.entries()).slice(0, 12)), [searchParams]);
   const moduleContext = useMemo(() => pathname.replace(/^\//, "").split("/")[0] || "overview", [pathname]);
@@ -60,23 +63,28 @@ export default function FacilityAssistantSheet({ inline = false }: { inline?: bo
   useEffect(() => {
     if (!inline && searchParams.get("oyi") === "open" && !open) openAssistant();
   }, [inline, open, openAssistant, searchParams]);
-  useEffect(() => { if (!inline && open) setInput(focusHint || ""); }, [focusHint, open, inline]);
+  useEffect(() => { if (!inline && open && (!dock || focusHint)) setInput(focusHint || ""); }, [focusHint, open, inline, dock]);
   useEffect(() => {
-    if (!shown || (inline && !scopeKey)) return;
+    if (!shown || (needsVerifiedScope && !scopeKey)) return;
     void hydrate({ context, estateId: context?.estate_id || (user as any)?.estate_id || null, homeId: context?.home_id || null, userId: (user as any)?.id || null });
-  }, [context, hydrate, shown, user, inline, scopeKey]);
+  }, [context, hydrate, shown, user, needsVerifiedScope, scopeKey]);
   useEffect(() => {
-    if (!shown || (inline && !inlineReady) || !voiceReplyEnabled || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    if (!shown || (needsVerifiedScope && !inlineReady) || !voiceReplyEnabled || typeof window === "undefined" || !("speechSynthesis" in window)) return;
     const latest = [...messages].reverse().find((item) => item.role === "assistant" && !item.pending && item.content.trim());
     if (!latest || spokenRef.current === latest.id) return;
     spokenRef.current = latest.id;
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(new SpeechSynthesisUtterance(latest.content));
-  }, [messages, shown, inline, inlineReady, voiceReplyEnabled]);
+  }, [messages, shown, needsVerifiedScope, inlineReady, voiceReplyEnabled]);
+
+  useEffect(() => {
+    if (dock && open && feedRef.current) feedRef.current.scrollTop = feedRef.current.scrollHeight;
+  }, [dock, open, visibleMessages]);
 
   async function send(value = input) {
     const message = value.trim();
-    if (!message || busy || (inline && !inlineReady)) return;
+    if (!message || busy || (needsVerifiedScope && !inlineReady)) return;
+    if (dock) openAssistant();
     setInput("");
     await sendMessage({ message, context, estateId: context?.estate_id || (user as any)?.estate_id || null, homeId: context?.home_id || null, role: user?.role || null, module: moduleContext, page: pathname, route: pathname, filters: pageFilters, focusHint: inline ? null : focusHint || null, operationalObject: activeOperationalObject || operationalObject, activeIntelligenceContext: inline ? null : activeContext });
   }
@@ -91,6 +99,34 @@ export default function FacilityAssistantSheet({ inline = false }: { inline?: bo
 
   const capabilities = useMemo<OyiShellCapability[]>(() => voice.supported ? [{ id: "voice-input", label: "Voice input", description: "Speak a request for Oyi to transcribe", icon: Mic, onSelect: () => { voice.clearError(); voice.start(); } }] : [], [voice]);
   const starter = (user as any)?.estate_id ? `Summarize current operational attention for ${String((user as any)?.estate_name || "this estate")}.` : "Summarize current operational attention.";
+
+  if (dock) return <section
+    className="fcp-shared-oyi-dock"
+    aria-label="Oyi contextual conversation"
+    onKeyDown={event => { if (event.key === "Escape" && open) { event.stopPropagation(); closeAssistant(); } }}
+  >
+    {open ? <div id="facility-oyi-dock-replies" className="fcp-shared-oyi-replies" ref={feedRef} role="log" aria-label="Oyi conversation">
+      {visibleMessages.length > 0 ? <FacilityConversationFeed messages={visibleMessages.filter(message => !message.pending)} emptyMessage="" onAction={handleAction} interactive={false} compact />
+        : <p>{inlineReady ? "Ask Oyi about this workspace." : "Verifying Facility context…"}</p>}
+      {busy && <p role="status">Checking Facility records…</p>}
+      {error && <p role="status">{error}</p>}
+    </div> : null}
+    <div className="fcp-shared-oyi-row">
+      <SharedOyiComposer
+        controlsLayout="expanded" inputLabel="Ask Oyi"
+        value={input} onChange={setInput} onSubmit={value => void send(value)}
+        disabled={!inlineReady} turnInFlight={busy}
+        capabilitySlot={<button type="button" disabled className="oyi-icon-button" aria-label="Attachments unavailable" title="Attachments are not supported here"><Plus size={19} aria-hidden="true" /></button>}
+        voiceAvailable={voice.supported} voiceActive={voice.recording} voiceElapsedSeconds={voice.elapsed}
+        onStartVoice={voice.supported ? () => { voice.clearError(); voice.start(); } : undefined}
+        onStopVoice={voice.stop} onCancelVoice={voice.cancel}
+      />
+      <button type="button" className="fcp-oyi-expand" aria-label={open ? "Minimize Oyi conversation" : "Expand Oyi conversation"} aria-expanded={open} disabled={!inlineReady} onClick={() => open ? closeAssistant() : openAssistant()}>
+        {open ? <ChevronDown size={18} aria-hidden="true" /> : <ArrowUpRight size={18} aria-hidden="true" />}
+      </button>
+    </div>
+    {voice.error && <p className="fcp-oyi-error" role="status">{voice.error}</p>}
+  </section>;
 
   return <OyiInteractionShell
     open={shown} inline={inline} title="Oyi" subtitle="Facility Intelligence"
