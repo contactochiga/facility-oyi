@@ -213,6 +213,7 @@ function Preview({ context, modules, workspace, children }: {
     <div><strong>Facility location</strong>{context ? <><p className="fcp-estate-selected"><Building2 size={17}/>{estateName}<Check size={15} aria-label="Current facility"/></p><small>Only your verified facility is available. Switching is not enabled.</small></> : <p>No verified facility available.</p>}</div>
   </details>;
   const securityWorkspace = workspace === "security-access";
+  const sharedComposer = securityWorkspace || workspace === "community";
   const securityChild = securityWorkspace
     ? pathname === "/traffic" ? "Visitors & gates"
       : pathname === "/environment" ? "Environment"
@@ -238,7 +239,7 @@ function Preview({ context, modules, workspace, children }: {
       {alternate && <Link href={alternate[0]} onClick={() => setNavOpen(false)} aria-current={pathname === alternate[0] ? "page" : undefined}>{alternate[1]}</Link>}</nav>}
     <div ref={setSectionHost} />
   </div>;
-  return <section ref={shellRef} data-theme={theme} data-home={workspace ? undefined : "true"} data-workspace={workspace} data-oyi-dock={securityWorkspace ? "true" : undefined} className={workspace ? "fcp fcp-workspace" : "fcp"} onKeyDown={event => { if (event.key === "Escape") setNavOpen(false); }}>
+  return <section ref={shellRef} data-theme={theme} data-home={workspace ? undefined : "true"} data-workspace={workspace} data-oyi-dock={sharedComposer ? "true" : undefined} className={workspace ? "fcp fcp-workspace" : "fcp"} onKeyDown={event => { if (event.key === "Escape") setNavOpen(false); }}>
     <aside className="fcp-rail"><ConsumerIdentityOrb /><button type="button" aria-label={workspace ? "Toggle workspace sections" : "Toggle conversations"} aria-expanded={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16" style={{transform: historyOpen ? undefined : "translateX(6px)"}}/></svg></button>{workspaceLinks(true)}{accountMenu}</aside>
     {historyOpen && (!workspace || !mobile) && <aside className="fcp-history" aria-label={workspace ? "Workspace sections" : "Conversation history"}>{workspace ? sections : <div className="fcp-history-stack">{historyPanel}{context && <p className="fcp-history-location">{estateName}</p>}</div>}</aside>}
     <div className="fcp-main" inert={navOpen}>
@@ -246,7 +247,7 @@ function Preview({ context, modules, workspace, children }: {
       <div className="fcp-header-actions">{(workspace || context) && <ShellTopbar actionsOnly scoped={!workspace} />}{!workspace && !historyOpen && !mobile && <button className="fcp-header-new" type="button" aria-label="New conversation" disabled={!ready || busy} onClick={() => open(null)}><Plus size={20}/></button>}</div></header>
       {workspace ? <FacilityShellProvider openMenu={() => setNavOpen(true)}>
         <main className="fcp-workspace-content">{securityChild && securityBack(true)}<FacilitySectionTarget.Provider value={{ host: sectionHost, mobile, closeMenu: () => setNavOpen(false) }}>{children}</FacilitySectionTarget.Provider></main>
-        {securityWorkspace ? context && <FacilityAssistantSheet dock /> : <><FacilityOyiHubLauncher /><FacilityAssistantSheet /></>}
+        {sharedComposer ? context && <FacilityAssistantSheet dock /> : <><FacilityOyiHubLauncher /><FacilityAssistantSheet /></>}
       </FacilityShellProvider> : context ? <FacilityAssistantSheet inline /> : <div className="fcp-intro" role="status"><p>Facility chat requires verified facility context.</p><Link href="/overview">Open Facility Overview</Link></div>}
     </div>
     {!workspace && context && <><WorkflowDetailDrawerHost /><InfrastructureDetailDrawerHost /></>}
