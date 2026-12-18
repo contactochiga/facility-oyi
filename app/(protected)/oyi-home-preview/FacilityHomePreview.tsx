@@ -109,10 +109,21 @@ function Preview({ context, modules, workspace, children }: {
     })}
     <details><summary title="More workspaces"><CircleEllipsis size={20}/>{!compact && "More"}</summary><div>{modules.filter(item => !prime.includes(item.key)).map(item => <Link key={item.key} href={item.href} onClick={() => setNavOpen(false)} aria-current={currentModule?.key === item.key ? "page" : undefined}>{item.label}</Link>)}</div></details>
   </nav>;
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const sevenDaysAgo = new Date(today);
+  sevenDaysAgo.setDate(today.getDate() - 7);
+  const historyGroups = ["Today", "Previous 7 days", "Earlier"].map(label => ({ label, items: [] as typeof threads }));
+  if (!workspace && ready) for (const thread of threads) {
+    if (!(thread.title ?? "").toLowerCase().includes(search.trim().toLowerCase())) continue;
+    const timestamp = thread.updated_at ? Date.parse(thread.updated_at) : NaN;
+    const group = timestamp >= today.getTime() ? 0 : timestamp >= sevenDaysAgo.getTime() ? 1 : 2;
+    historyGroups[group].items.push(thread);
+  }
   const historyPanel = <><button className="fcp-new" type="button" disabled={!ready || busy} onClick={() => open(null)}><Plus size={18}/> New conversation</button>
     <h2>Conversations</h2>
     <input aria-label="Search conversations" placeholder="Search conversations" value={search} onChange={event => setSearch(event.target.value)}/>
-    {ready && threads.length ? threads.filter(item => (item.title ?? "").toLowerCase().includes(search.toLowerCase())).map(item => <button type="button" key={item.id} disabled={busy} className="fcp-thread" aria-current={item.id === threadId ? "true" : undefined} onClick={() => open(item.id)}>{item.title || "Conversation"}</button>) : <p>{ready ? "No conversations for this facility." : "Verifying facility context…"}</p>}
+    <div className="fcp-history-groups">{historyGroups.some(group => group.items.length) ? historyGroups.map(({ label, items }) => items.length ? <section key={label}><h3>{label}</h3>{items.map(item => <button type="button" key={item.id} disabled={busy} className="fcp-thread" aria-current={item.id === threadId ? "true" : undefined} onClick={() => open(item.id)}>{item.title || "Conversation"}</button>)}</section> : null) : <p>{!ready ? "Verifying facility context…" : search.trim() ? "No matching conversations." : "No conversations for this facility."}</p>}</div>
   </>;
   const user = useSessionStore(state => state.user);
   const name = user?.full_name?.trim() || user?.username?.trim() || user?.email?.trim() || "Facility Operator";
@@ -160,7 +171,7 @@ function Preview({ context, modules, workspace, children }: {
     {historyOpen && (!workspace || !mobile) && <aside className="fcp-history" aria-label={workspace ? "Workspace sections" : "Conversation history"}>{workspace ? sections : <div className="fcp-history-stack">{historyPanel}{context && <p className="fcp-history-location">{estateName}</p>}</div>}</aside>}
     <div className="fcp-main" inert={navOpen}>
       <header><button ref={menuRef} className="fcp-menu" type="button" aria-label="Open menu" aria-expanded={navOpen} onClick={() => setNavOpen(true)}><Menu size={21}/></button><span className="fcp-brand"><strong>Oyi</strong><small>Facility Operations</small></span>{estatePicker}
-      <div className="fcp-header-actions">{context && <ShellTopbar actionsOnly scoped={!workspace} />}{!workspace && !historyOpen && !mobile && <button className="fcp-header-new" type="button" aria-label="New conversation" disabled={!ready || busy} onClick={() => open(null)}><Plus size={20}/></button>}</div></header>
+      <div className="fcp-header-actions">{(workspace || context) && <ShellTopbar actionsOnly scoped={!workspace} />}{!workspace && !historyOpen && !mobile && <button className="fcp-header-new" type="button" aria-label="New conversation" disabled={!ready || busy} onClick={() => open(null)}><Plus size={20}/></button>}</div></header>
       {workspace ? <FacilityShellProvider openMenu={() => setNavOpen(true)}>
         <main className="fcp-workspace-content"><FacilitySectionTarget.Provider value={{ host: sectionHost, mobile, closeMenu: () => setNavOpen(false) }}>{children}</FacilitySectionTarget.Provider></main>
         <FacilityOyiHubLauncher />
