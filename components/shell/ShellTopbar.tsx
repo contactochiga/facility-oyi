@@ -6,6 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import NotificationsModal from "@/components/notifications/NotificationsModal";
 import { notificationService } from "@/services/notificationService";
 import { loadUnreadMessageCount } from "@/services/facilityCommunicationPostureService";
+import { hasPermission } from "@/lib/oyiFoundation";
+import { useSessionStore } from "@/store/useSessionStore";
 import { FACILITY_MODULES } from "@/lib/moduleRegistry";
 
 const DOMAIN_SUBTITLES: Record<string, string> = {
@@ -27,8 +29,11 @@ const DOMAIN_SUBTITLES: Record<string, string> = {
   automation: "Automate operations across your facility with safety, approvals and full audit.",
 };
 
-export default function ShellTopbar({ actionsOnly = false }: { actionsOnly?: boolean } = {}) {
+export default function ShellTopbar({ actionsOnly = false, scoped = false }: { actionsOnly?: boolean; scoped?: boolean } = {}) {
   const router = useRouter();
+  const user = useSessionStore(state => state.user);
+  const canMessages = !scoped || hasPermission(user, "community.read");
+  const canNotifications = !scoped || hasPermission(user, "notifications.read");
   const pathname = usePathname() || "/overview";
   const [openNotif, setOpenNotif] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -56,15 +61,15 @@ export default function ShellTopbar({ actionsOnly = false }: { actionsOnly?: boo
   }
 
   useEffect(() => {
-    void refreshUnread();
-    void refreshMessages();
-    const t1 = window.setInterval(() => void refreshUnread(), 25000);
-    const t2 = window.setInterval(() => void refreshMessages(), 20000);
+    if (canNotifications) void refreshUnread();
+    if (canMessages) void refreshMessages();
+    const t1 = canNotifications ? window.setInterval(() => void refreshUnread(), 25000) : undefined;
+    const t2 = canMessages ? window.setInterval(() => void refreshMessages(), 20000) : undefined;
     return () => {
       window.clearInterval(t1);
       window.clearInterval(t2);
     };
-  }, []);
+  }, [canMessages, canNotifications]);
 
   return (
     <>
@@ -81,7 +86,7 @@ export default function ShellTopbar({ actionsOnly = false }: { actionsOnly?: boo
           </div>}
 
           <div className={actionsOnly ? "flex items-center gap-1" : "ml-auto flex items-center gap-2"}>
-            <button
+            {canMessages && <button
               type="button"
               onClick={() => router.push("/messages")}
               className="relative grid h-8 w-8 place-items-center rounded-[4px] text-[var(--ois-text-secondary)] transition-colors hover:bg-white/[0.04] hover:text-[var(--ois-text-primary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/70"
@@ -93,7 +98,7 @@ export default function ShellTopbar({ actionsOnly = false }: { actionsOnly?: boo
                   {messageCount > 99 ? "99+" : messageCount}
                 </span>
               ) : null}
-            </button>
+            </button>}
 
             <button
               type="button"
@@ -112,11 +117,11 @@ export default function ShellTopbar({ actionsOnly = false }: { actionsOnly?: boo
         </div>
       </div>
 
-      <NotificationsModal
+      {canNotifications && <NotificationsModal
         open={openNotif}
         onClose={() => setOpenNotif(false)}
         onChanged={refreshUnread}
-      />
+      />}
     </>
   );
 }
