@@ -334,6 +334,7 @@ export type EstateMembershipRow = {
     email?: string;
     full_name?: string;
     username?: string;
+    avatar_url?: string | null;
     role?: string;
   };
 };
@@ -585,6 +586,8 @@ export type HomeMembershipRow = {
     email?: string;
     full_name?: string;
     username?: string;
+    avatar_url?: string | null;
+    profile_image_url?: string | null;
     role?: string;
   };
 };

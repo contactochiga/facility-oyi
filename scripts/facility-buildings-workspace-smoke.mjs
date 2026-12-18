@@ -23,8 +23,8 @@ for (const route of ["/hardware-devices", "/cameras", "/alerts", "/services", "/
 
 for (const contract of ["estateStructure", "createBuilding", "createHome", "updateHome", "listRooms", "listEstateUsers"]) assert.match(workspace, new RegExp(`facilityService\\.${contract}\\(`));
 assert.match(workspace, /home\.building_id/);
-assert.match(workspace, /Standalone \/ property-level Homes/);
-assert.match(workspace, /No artificial Building relationship/);
+assert.match(workspace, /Standalone homes/);
+assert.match(workspace, /Not assigned to a building/);
 assert.match(workspace, /data-building-row/);
 assert.match(workspace, /data-floor-row/);
 assert.match(workspace, /data-home-row/);
@@ -38,7 +38,7 @@ assert.match(workspace, /setOpenFloors/);
 assert.match(workspace, /setOpenHome/);
 assert.match(workspace, /serviceBindings\(form\)/);
 for (const binding of ["utility_token", "water_service", "gas_service", "internet_service", "service_charge", "other_facility_fees"]) assert.match(workspace, new RegExp(binding));
-for (const action of ["Manage Access", "View Rooms", "View Meters / Services", "Occupancy"]) assert.match(workspace, new RegExp(action));
+for (const action of ["Manage Access", "View Rooms", "Open Utilities", "Occupancy"]) assert.match(workspace, new RegExp(action));
 
 // Buildings/Home Registry consolidation -- the old standalone /homes and
 // /occupancy pages now redirect here rather than staying independently
@@ -49,13 +49,13 @@ assert.doesNotMatch(workspace, /href="\/homes(\?|")/);
 assert.doesNotMatch(workspace, /href="\/occupancy"/);
 assert.match(workspace, /setPanel\(\{ kind: "occupancy" \}\)/);
 assert.match(workspace, /searchParams\?\.get\("panel"\) === "occupancy"/);
-for (const projection of ["Primary resident", "Move-in date", "Access status", "Home status", "Current members", "Resident invitations"]) assert.match(workspace, new RegExp(projection));
+for (const projection of ["data-home-identity", "data-home-detail", "Utilities & meters", "Current members", "Resident invitations"]) assert.match(workspace, new RegExp(projection));
 for (const contextualContract of ["listHomeUsers", "inviteHomeUser"]) assert.match(workspace, new RegExp(`facilityService\\.${contextualContract}\\(`));
 assert.match(workspace, /EllipsisVertical/);
 assert.match(workspace, /WorkspacePanel/);
 assert.match(workspace, /kind: "occupancy"/);
 assert.match(workspace, /Open advanced member controls/);
-assert.match(workspaceStyles, /grid-template-columns: minmax\(180px, 1fr\) 64px 48px 48px 16px/);
+assert.match(workspaceStyles, /grid-template-columns: minmax\(0, 1fr\) 56px 42px 42px 16px/);
 assert.match(workspace, /facility:realtime-event/);
 assert.doesNotMatch(workspace, /Green Smart Estate|John Doe|Calorie Block|Unit 5B/);
 assert.doesNotMatch(workspace, /const\s+(?:homes|buildings|residents)\s*=\s*\[[^\]]+\]/s);
@@ -64,3 +64,14 @@ for (const route of ["/facility/estate-structure", "/facility/buildings", "/faci
 assert.ok(service.includes("`/facility/homes/${homeId}/rooms`"));
 
 console.log("Facility Buildings workspace smoke passed.");
+
+const shell = await readFile(new URL("../app/(protected)/oyi-home-preview/FacilityHomePreview.tsx", import.meta.url), "utf8");
+assert.match(shell, /buildingsComposer = workspace === "estate-structure" && pathname === "\/estate-structure"/);
+assert.doesNotMatch(workspace, /bg-\[#0|Move-in date|No recorded issues/);
+assert.match(workspace, /sources\.memberships === "available"/);
+assert.match(workspace, /response\.estate_id !== structure\.estate\.id/);
+assert.match(workspace, /memberRead\.value\.home_id === home\.id/);
+assert.match(workspace, /openEditor\(null, building\.id\)/);
+assert.match(workspace, /Power \/ electricity/);
+assert.match(workspace, /row\.status === "active" \? row\.users\.avatar_url/);
+assert.match(workspaceStyles, /\.surface\{[^}]*background:var\(--card\)/);
