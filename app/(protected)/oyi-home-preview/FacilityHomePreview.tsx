@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import { FacilityShellProvider } from "@/components/shell/FacilityShellContext";
 import FacilityOyiHubLauncher from "@/components/shell/FacilityOyiHubLauncher";
 import ShellTopbar from "@/components/shell/ShellTopbar";
+import { cleanupFacilityPushRegistration } from "@/services/pushRegistrationService";
 import { useFacilityAssistantStore } from "@/store/useFacilityAssistantStore";
 import "./preview.css";
 import Link from "next/link";
@@ -41,7 +42,7 @@ function Preview({ context, modules, workspace, children }: {
   children?: ReactNode;
 }) {
   const pathname = usePathname();
-  const router = useRouter();
+
   const currentModule = facilityModuleForPath(pathname);
   const [theme, setTheme] = useState<Appearance>("system");
   useEffect(() => {
@@ -55,6 +56,20 @@ function Preview({ context, modules, workspace, children }: {
     try { window.localStorage.setItem(appearanceKey, next); } catch { /* Keep the in-memory preference. */ }
   }
   const [navOpen, setNavOpen] = useState(false);
+  useEffect(() => {
+    setNavOpen(false);
+    const assistant = useFacilityAssistantStore.getState();
+    if (assistant.activeContext && assistant.activeContext.route.split(/[?#]/, 1)[0] !== pathname) {
+      useFacilityAssistantStore.setState({ activeContext: null, contextVersion: 0, focusHint: null });
+    }
+  }, [pathname]);
+  async function signOut() {
+    try { await cleanupFacilityPushRegistration(); }
+    finally {
+      useSessionStore.getState().clear();
+      window.location.assign("/login");
+    }
+  }
   const [historyOpen, setHistoryOpen] = useState(true);
   const { threads, threadId, restoreThread, resetConversation, busy, loading, hydratedFor, hydrate } = useFacilityConversationStore();
   const openAssistant = useFacilityAssistantStore(state => state.openAssistant);
@@ -91,7 +106,7 @@ function Preview({ context, modules, workspace, children }: {
     })}
     <details><summary title="More workspaces"><CircleEllipsis size={19}/>{!compact && "More"}</summary><div>{modules.filter(item => !prime.includes(item.key)).map(item => <Link key={item.key} href={item.href} onClick={() => setNavOpen(false)} aria-current={currentModule?.key === item.key ? "page" : undefined}>{item.label}</Link>)}</div></details>
   <Link href="/account" aria-label="Account and settings" title="Account and settings" onClick={() => setNavOpen(false)}><Settings size={19}/>{!compact && "Account and settings"}</Link>
-    <button type="button" className="fcp-new" title="Sign out" aria-label="Sign out" onClick={() => { useSessionStore.getState().clear(); router.replace("/login"); }}><LogOut size={19}/>{!compact && "Sign out"}</button>
+    <button type="button" className="fcp-new" title="Sign out" aria-label="Sign out" onClick={() => void signOut()}><LogOut size={19}/>{!compact && "Sign out"}</button>
   </nav>;
   const historyPanel = <><button className="fcp-new" type="button" disabled={!ready || busy} onClick={() => open(null)}><House size={16}/> New conversation</button>
     <h2>Conversations</h2>
