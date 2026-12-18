@@ -21,7 +21,7 @@ assert.match(chrome, /workspace \? mobile && sections : historyPanel/);
 assert.match(chrome, /role="dialog" aria-modal="true" aria-label="Facility navigation"/);
 const slot = read("components/shell/FacilitySectionSlot.tsx");
 assert.match(slot, /createPortal\(/);
-assert.match(slot, /if \(!target\.host\) return null/);
+assert.match(slot, /if \(!target\?\.host\) return children/);
 for (const domain of ["hardware-devices","traffic","maintenance","wallets","environment","community","facility-administration","automation"]) {
   assert.match(read(`app/(protected)/${domain}/page.tsx`), /<FacilitySectionSlot>[\s\S]+<\/FacilitySectionSlot>/);
 }
