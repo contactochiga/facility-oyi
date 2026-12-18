@@ -28,7 +28,9 @@ for (const [label, href] of expected) {
 assert.doesNotMatch(modules, /label: "Live"/);
 assert.doesNotMatch(mobileConfig, /label: "Live"/);
 assert.doesNotMatch(modules, /label: "Operational Intelligence"/);
-assert.match(sidebar, /Facility Operations/);
+assert.match(sidebar, />\s*Oyi\s*<\/div>/);
+assert.match(sidebar, />\s*Facility Operations\s*<\/div>/);
+assert.ok(sidebar.includes('/oyi-orb.png'));
 assert.doesNotMatch(sidebar, /Infrastructure operating system/);
 for (const removed of ["Search anything", "FacilityContextualOyiButton", "ChevronDown", "estateLabel"]) {
   assert.doesNotMatch(topbar, new RegExp(removed));

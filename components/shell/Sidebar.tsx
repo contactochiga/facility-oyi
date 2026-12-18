@@ -18,7 +18,7 @@ function SidebarBrand({ onClick }: { onClick?: () => void }) {
         >
           <Image
             src="/oyi-orb.png"
-            alt="Oyi Facility"
+            alt=""
             width={28}
             height={28}
             className="object-contain"
@@ -28,7 +28,7 @@ function SidebarBrand({ onClick }: { onClick?: () => void }) {
 
         <div className="min-w-0">
           <div className="truncate text-[14px] font-semibold leading-[18px] text-zinc-100 group-hover:text-white">
-            Oyi Facility
+            Oyi
           </div>
           <div className="truncate text-[10.5px] leading-[15px] text-zinc-400">
             Facility Operations
