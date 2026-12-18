@@ -11,12 +11,14 @@ const mobile = await readFile(new URL("../components/navigation/mobileNavConfig.
 for (const source of ["visitorService.listToday", "visitorService.list", "facilityService.infrastructureOperations", "facility:realtime-event"]) assert.match(page, new RegExp(source.replaceAll(".", "\\.")));
 for (const label of ["Visitors today", "Active visitors", "Pre-approved", "Access points", "Access events", "Attention", "Live Access Overview", "Upcoming Visits", "Gate Status", "Access Methods", "Gate Control", "Access Logs"]) assert.match(page, new RegExp(label));
 for (const truthfulState of ["No access activity recorded.", "No upcoming visits.", "No access points configured.", "Access-method aggregation unavailable", "no canonical remote gate command is exposed"]) assert.match(page, new RegExp(truthfulState.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"));
-assert.match(registry, /key: "traffic-mobility"[\s\S]*startsWith: \["\/traffic", "\/visitors"\]/);
 const securityRegistryLine = registry.split("\n").find((line) => line.includes('key: "security-access"')) || "";
 const securityMobileLine = mobile.split("\n").find((line) => line.includes('key: "security-access"')) || "";
-assert.doesNotMatch(securityRegistryLine, /"\/visitors"/);
-assert.match(mobile, /key: "traffic-mobility"[\s\S]*activeRoutes: \["\/traffic", "\/visitors"\]/);
-assert.doesNotMatch(securityMobileLine, /"\/visitors"/);
+for (const alias of ["/traffic", "/visitors"]) {
+  assert.ok(securityRegistryLine.includes('"' + alias + '"'));
+  assert.ok(securityMobileLine.includes('"' + alias + '"'));
+}
+assert.doesNotMatch(registry, /key: "traffic-mobility"/);
+assert.doesNotMatch(mobile, /key: "traffic-mobility"/);
 assert.doesNotMatch(page, />Add Visitor</);
 assert.doesNotMatch(page, />Open Gate</);
 assert.doesNotMatch(page, /Calorie Block|Main Gate|Pedestrian Gate|RFID Card/);

@@ -57,7 +57,7 @@ export default function TrafficPage() {
   }, []);
 
   useEffect(() => { void load(); const listener = (event: Event) => { const name = String((event as CustomEvent)?.detail?.event || ""); if (/visitor|gate|access|device|edge/.test(name)) void load(); }; window.addEventListener("facility:realtime-event", listener); return () => window.removeEventListener("facility:realtime-event", listener); }, [load]);
-  useEffect(() => { const applyLocation = () => { const view = new URLSearchParams(window.location.search).get("view"); if (tabs.some(item => item.key === view)) setTab(view as Tab); }; applyLocation(); window.addEventListener("popstate", applyLocation); return () => window.removeEventListener("popstate", applyLocation); }, []);
+  useEffect(() => { const applyLocation = () => { const view = new URLSearchParams(window.location.search).get("view"); setTab(tabs.some(item => item.key === view) ? view as Tab : "dashboard"); }; applyLocation(); window.addEventListener("popstate", applyLocation); return () => window.removeEventListener("popstate", applyLocation); }, []);
 
   function activateTab(next: Tab) { setTab(next); setFocusVisitorId(null); const url = next === "dashboard" ? "/traffic" : `/traffic?view=${next}`; window.history.pushState({}, "", url); }
   function openVisitor(visitor: VisitorItem) { setFocusVisitorId(visitor.id); setTab("visitors"); window.history.pushState({}, "", "/traffic?view=visitors"); }
