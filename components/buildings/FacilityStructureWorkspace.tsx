@@ -6,11 +6,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle, Building2, ChevronDown, ChevronRight, CircleGauge, DoorOpen, EllipsisVertical,
   Droplets, Home, HousePlug, KeyRound, Layers3, Pencil, Plus, RefreshCw,
-  Flame, Search, ShieldCheck, UserPlus, Users, Wifi, X, Zap,
+  Flame, MessageSquare, Phone, Search, ShieldCheck, UserPlus, Users, Wifi, X, Zap,
 } from "lucide-react";
 import { useSessionStore } from "@/store/useSessionStore";
 import { hasPermission } from "@/lib/oyiFoundation";
 import Button from "@/components/ui/Button";
+import OisDrawer from "@/components/ois/OisDrawer";
 import { facilityService, type EstateBuildingRow, type EstateStructureResponse, type HomeInviteRow, type HomeMembershipRow } from "@/services/facilityService";
 import styles from "./FacilityStructureWorkspace.module.css";
 
@@ -19,7 +20,7 @@ type HomeRecord = {
   block?: string | null; floor?: string | number | null; description?: string | null; type?: string | null;
   resident_id?: string | null; resident_name?: string | null; primary_resident_name?: string | null;
   occupancy_status?: string | null; member_count?: number; active_member_count?: number;
-  pending_invite_count?: number; expired_invite_count?: number; room_count?: number; device_count?: number;
+  pending_invite_count?: number; expired_invite_count?: number; invited_member_count?: number; suspended_member_count?: number; room_count?: number; device_count?: number;
   electricity_meter?: string | null; water_meter?: string | null; internet_id?: string | null; gate_code?: string | null;
   service_bindings?: Record<string, Record<string, any>>;
 };
@@ -94,15 +95,16 @@ function Metric({ icon, label, value, detail }: { icon: React.ReactNode; label: 
   return <div className={styles.metric}><p>{icon}{label}</p><b>{value}</b><small>{detail}</small></div>;
 }
 
-function HomeSummary({ home, rooms, members, roomRead, memberRead, sources, canViewUtilities, onManageAccess, onManageRooms }: {
+function HomeSummary({ home, rooms, members, roomRead, memberRead, sources, canViewUtilities, canReadMessages, actorId, onManageAccess, onManageRooms }: {
   home: HomeRecord; rooms: RoomRecord[]; members: HomeMembershipRow[]; roomRead?: ContextRead; memberRead?: ContextRead;
-  sources: Record<string, string>; canViewUtilities: boolean; onManageAccess: () => void; onManageRooms: () => void;
+  sources: Record<string, string>; canViewUtilities: boolean; canReadMessages: boolean; actorId?: string; onManageAccess: () => void; onManageRooms: () => void;
 }) {
   const primary = memberRead === "available" ? primaryMember(members, home.resident_id) : undefined;
   const resident = primary?.users?.full_name || primary?.users?.username || home.primary_resident_name || home.resident_name;
   const memberCount = memberRead === "available" ? members.filter(member => member.status === "active").length : sources.memberships === "available" ? home.active_member_count : undefined;
   const roomCount = roomRead === "available" ? rooms.length : sources.rooms === "available" ? home.room_count : undefined;
   const photo = primary?.users?.profile_image_url || primary?.users?.avatar_url;
+  const contact = canReadMessages && primary?.users?.id && primary.users.id !== actorId ? primary.users.id : null;
   const services = [
     [Zap, "Power / electricity", "utility_token", home.electricity_meter],
     [Droplets, "Water", "water_service", home.water_meter],
@@ -114,6 +116,10 @@ function HomeSummary({ home, rooms, members, roomRead, memberRead, sources, canV
     <div className="flex flex-wrap items-center gap-2">
       <Identity key={photo || resident || home.id} photo={photo} name={resident}/>
       <div className="min-w-0 flex-1"><p className="text-sm font-medium">{resident || (memberRead === "available" && !memberCount ? "No active resident" : "Resident details unavailable")}</p><p className="text-xs text-[var(--muted)]">{memberCount == null ? "Membership count unavailable" : `${memberCount} active member${memberCount === 1 ? "" : "s"}`}{primary?.role ? ` · ${primary.role}` : ""}</p></div>
+      {contact ? <div className="flex items-center gap-1" aria-label="Resident communication">
+        <Link prefetch={false} href={`/messages?resident=${encodeURIComponent(contact)}`} title="Find messages with this resident" aria-label="Find messages with this resident" className={styles.iconButton}><MessageSquare className="size-4"/></Link>
+        <button type="button" disabled title="Calling is not available yet" aria-label="Call resident (unavailable)" className={`${styles.iconButton} cursor-not-allowed opacity-50`}><Phone className="size-4"/></button>
+      </div> : null}
       <button type="button" onClick={onManageAccess} className={styles.quiet}>Manage Access</button>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-semibold">Utilities & meters</h4>{canViewUtilities ? <Link href="/services" className={styles.textLink}>Open Utilities</Link> : null}</div>
@@ -127,18 +133,41 @@ function HomeSummary({ home, rooms, members, roomRead, memberRead, sources, canV
   </div>;
 }
 
+function OccupancyList({ homes, onOpenAccess }: { homes: HomeRecord[]; onOpenAccess: (home: HomeRecord) => void }) {
+  const [filter, setFilter] = useState("all");
+  const rows = filter === "all" ? homes : homes.filter(home => low(home.occupancy_status) === filter);
+  return <div className="space-y-3" data-occupancy-list>
+    <label className={styles.formField}><span>Show homes</span><select value={filter} onChange={event => setFilter(event.target.value)}>
+      <option value="all">All homes</option><option value="occupied">Occupied</option><option value="vacant">Vacant</option><option value="pending_activation">Pending activation</option>
+    </select></label>
+    <ul className={styles.occupancyList}>
+      {rows.map(home => <li key={home.id}>
+        <Identity/>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center gap-2"><b className="break-words text-sm">{home.name || home.unit || "Unnamed home"}</b>
+            <span className={styles.occupancyStatus} data-occupied={occupied(home)}>{occupancyLabel(home, true)}</span>
+          </div>
+          <p className="mt-1 text-xs text-[var(--muted)]">{[home.unit && home.unit !== home.name ? `Unit ${home.unit}` : null, floorLabel(home) ? `Floor / block ${floorLabel(home)}` : null].filter(Boolean).join(" · ") || "No floor or unit recorded"}</p>
+          <p className="mt-1 text-xs text-[var(--muted)]">{home.active_member_count ?? "—"} active · {home.invited_member_count ?? "—"} invited · {home.suspended_member_count ?? "—"} suspended</p>
+        </div>
+        <button type="button" onClick={() => onOpenAccess(home)} className={styles.quiet}>Review access</button>
+      </li>)}
+    </ul>
+    {!rows.length ? <p className="px-1 py-4 text-sm text-[var(--muted)]">{homes.length ? "No homes match this status." : "No homes have been registered."}</p> : null}
+  </div>;
+}
+
 function ContextPanel({ panel, homes, rooms, members, invites, loading, unavailable, verifiedOccupancy, estateId, canManage, onClose, onOpenAccess, onInvite, onRooms }: { panel: WorkspacePanel; homes: HomeRecord[]; rooms: RoomRecord[]; members: HomeMembershipRow[]; invites: HomeInviteRow[]; loading: boolean; unavailable: boolean; verifiedOccupancy: boolean; estateId: string; canManage: boolean; onClose: () => void; onOpenAccess: (home: HomeRecord) => void; onInvite: () => void; onRooms: (home: HomeRecord) => void }) {
   const title = panel.kind === "occupancy" ? "Occupancy" : panel.kind === "access" ? `${panel.home.name || "Home"} access` : `${panel.home.name || "Home"} rooms`;
-  return <div className="fixed inset-0 z-[100] flex justify-end bg-black/55 backdrop-blur-[5px]" role="dialog" aria-modal="true" aria-label={title}><section className="flex h-full w-full max-w-[720px] flex-col border-l border-[var(--line)] bg-[var(--card)] shadow-[-24px_0_80px_rgba(0,0,0,.6)]">
-    <header className="flex items-start justify-between border-b border-[var(--line)] px-4 py-4 sm:px-5"><div><p className="text-xs uppercase tracking-[.12em] text-[var(--fcp-link)]">Buildings workspace</p><h2 className="mt-1 text-base font-semibold text-[var(--ink)]">{title}</h2><p className="mt-1 text-xs text-[var(--muted)]">{panel.kind === "occupancy" ? "Based on active home memberships, not physical presence." : "Manage records for this home."}</p></div><button onClick={onClose} className="grid h-8 w-8 place-items-center rounded-md border border-[var(--line)] text-[var(--muted)]" aria-label="Close panel"><X className="h-4 w-4"/></button></header>
-    <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
-      {loading ? <p className="py-12 text-center text-xs text-[var(--muted)]">Loading records…</p> : null}
-      {panel.kind === "occupancy" && verifiedOccupancy ? <div className="overflow-x-auto rounded-md border border-[var(--line)]"><table className="min-w-[620px] w-full text-left text-xs"><thead className="bg-[var(--panel)] text-xs uppercase tracking-[.08em] text-[var(--muted)]"><tr><th className="px-3 py-2.5">Home</th><th>Occupancy</th><th>Active members</th><th>Invited</th><th>Suspended</th><th>Action</th></tr></thead><tbody>{homes.map(home => <tr key={home.id} className="border-t border-[var(--line)]"><td className="px-3 py-2.5"><b className="block font-medium text-[var(--ink)]">{home.name || "Unnamed Home"}</b><small className="text-[var(--muted)]">{[home.block, home.unit].filter(Boolean).join(" · ") || "Property level"}</small></td><td><span className={`rounded-full border px-2 py-0.5 capitalize ${occupied(home) ? "border-emerald-500/15 bg-emerald-500/10 text-[var(--ois-status-stable)]" : "border-white/[.06] text-[var(--muted)]"}`}>{home.occupancy_status || "Unavailable"}</span></td><td>{home.active_member_count ?? "—"}</td><td>{(home as any).invited_member_count ?? home.pending_invite_count ?? "—"}</td><td>{(home as any).suspended_member_count ?? "—"}</td><td><button onClick={() => onOpenAccess(home)} className="text-[var(--fcp-link)]">Review access</button></td></tr>)}</tbody></table>{!homes.length ? <p className="py-10 text-center text-xs text-[var(--muted)]">No Homes are registered.</p> : null}</div> : null}
+  return <OisDrawer appearance="workspace" open onClose={onClose} title={title} subtitle={panel.kind === "occupancy" ? "Based on active home memberships, not physical presence." : "Manage records for this home."}>
+    <div role="dialog" aria-label={title} className="text-[var(--ink)]">
+      {loading ? <p role="status" className="py-12 text-center text-sm text-[var(--muted)]">Loading records…</p> : null}
+      {panel.kind === "occupancy" && verifiedOccupancy ? <OccupancyList homes={homes} onOpenAccess={onOpenAccess}/> : null}
       {unavailable ? <p role="status" className="py-8 text-sm text-[var(--muted)]">These records are unavailable right now.</p> : null}
       {!loading && !unavailable && panel.kind === "access" ? <div className="space-y-4"><div className="flex items-center justify-between"><div><h3 className="text-xs font-semibold uppercase tracking-[.1em] text-[var(--muted)]">Current members</h3><p className="mt-1 text-xs text-[var(--muted)]">Roles and status use the existing Home membership contract.</p></div>{canManage ? <Button className="h-8 rounded-md px-3 text-xs" onClick={onInvite}><UserPlus className="mr-1.5 h-3 w-3"/>Invite Resident</Button> : null}</div><div className="space-y-1.5">{members.map(member => <article key={member.id} className="flex items-center gap-3 rounded-md border border-[var(--line)] px-3 py-2.5"><Identity name={member.users?.full_name || member.users?.username} photo={member.status === "active" ? member.users?.profile_image_url || member.users?.avatar_url : null}/><span className="min-w-0 flex-1"><b className="block truncate text-xs font-medium text-[var(--ink)]">{member.users?.full_name || member.users?.username || member.users?.email || "Resident"}</b><small className="block truncate text-xs text-[var(--muted)]">{member.users?.email || "Contact unavailable"}</small></span><span className="text-right"><b className="block text-xs capitalize text-[var(--ink)]">{member.role}</b><small className={`capitalize ${member.status === "active" ? "text-[var(--ois-status-stable)]" : "text-[var(--ois-status-warning)]"}`}>{member.status}</small></span></article>)}{!members.length ? <p className="rounded-md border border-[var(--line)] py-8 text-center text-xs text-[var(--muted)]">No current members.</p> : null}</div><h3 className="pt-1 text-xs font-semibold uppercase tracking-[.1em] text-[var(--muted)]">Resident invitations</h3><div className="space-y-1.5">{invites.map(invite => <article key={invite.id} className="flex items-center gap-3 rounded-md border border-[var(--line)] px-3 py-2.5"><UserPlus className="h-4 w-4 text-[var(--ois-status-warning)]"/><span className="min-w-0 flex-1"><b className="block truncate text-xs text-[var(--ink)]">{invite.invited_email || "Resident invitation"}</b><small className="text-xs capitalize text-[var(--muted)]">{invite.role || "resident"} · {invitationState(invite)}</small></span></article>)}{!invites.length ? <p className="text-xs text-[var(--muted)]">No invitations for this Home.</p> : null}</div><Link href={`/homes/${panel.home.id}/users`} className="inline-flex text-xs text-[var(--fcp-link)]">Open advanced member controls</Link></div> : null}
       {!loading && !unavailable && panel.kind === "rooms" ? <div><div className="flex items-center justify-between"><h3 className="text-xs font-semibold uppercase tracking-[.1em] text-[var(--muted)]">Rooms ({rooms.length})</h3><Link href={`/homes/${panel.home.id}/rooms?estateId=${encodeURIComponent(estateId)}`} className="text-xs text-[var(--fcp-link)]">Manage rooms</Link></div><div className="mt-3 grid gap-2 sm:grid-cols-2">{rooms.map(room => <article key={room.id} className="flex items-center gap-3 rounded-md border border-[var(--line)] p-3"><DoorOpen className="h-4 w-4 text-[var(--fcp-link)]"/><span><b className="block text-xs font-medium text-[var(--ink)]">{room.name}</b><small className="text-xs text-[var(--muted)]">{room.type || "Room"}{room.floor == null ? "" : ` · Floor ${room.floor}`}</small></span></article>)}{!rooms.length ? <p className="text-xs text-[var(--muted)]">No rooms configured.</p> : null}</div></div> : null}
     </div>
-  </section></div>;
+  </OisDrawer>;
 }
 
 function InviteResidentModal({ home, saving, error, onClose, onCreate }: { home: HomeRecord; saving: boolean; error: string | null; onClose: () => void; onCreate: (name: string, email: string, role: string) => void }) {
@@ -148,19 +177,58 @@ function InviteResidentModal({ home, saving, error, onClose, onCreate }: { home:
 }
 
 function HomeEditor({ home, buildings, residents, canAssign, form, saving, error, onChange, onClose, onSave }: { home: HomeRecord | null; buildings: EstateBuildingRow[]; residents: ResidentOption[]; canAssign: boolean; form: FormState; saving: boolean; error: string | null; onChange: (next: FormState) => void; onClose: () => void; onSave: () => void }) {
-  const field = (key: keyof FormState, label: string, secret = false) => <label className="grid gap-1 text-xs font-medium text-[var(--muted)]"><span>{label}</span><input type={secret ? "password" : "text"} autoComplete={secret ? "new-password" : "off"} value={form[key]} onChange={event => onChange({ ...form, [key]: event.target.value })} className="h-9 rounded-md border border-[var(--line)] bg-[var(--panel)] px-3 text-xs text-[var(--ink)] outline-none transition focus:border-sky-400/45 focus:ring-1 focus:ring-sky-400/15"/></label>;
-  return <div className="fixed inset-0 z-[100] grid place-items-center overflow-hidden bg-black/55 p-2 backdrop-blur-[5px] sm:p-5" role="dialog" aria-modal="true" aria-label={home ? "Edit Home" : "Add Home"}><div className="flex max-h-[calc(100dvh-16px)] w-full max-w-[610px] flex-col overflow-hidden rounded-[12px] border border-[var(--line)] bg-[var(--card)] shadow-[0_28px_90px_rgba(0,0,0,.72)] sm:max-h-[min(820px,calc(100dvh-40px))]">
-    <header className="flex items-start justify-between border-b border-[var(--line)] px-4 py-3.5 sm:px-5"><div><h2 className="text-[16px] font-semibold leading-5 tracking-[-.015em] text-[var(--ink)]">{home ? "Edit Home" : "Add Home / Unit"}</h2><p className="mt-1 text-xs leading-4 text-[var(--muted)]">Update Home metadata, assignment, services and access.</p></div><button onClick={onClose} aria-label="Close editor" className="grid h-7 w-7 place-items-center rounded-md text-[var(--muted)] hover:bg-[var(--sel)] hover:text-[var(--ink)]"><X className="h-4 w-4"/></button></header>
-    <div className="flex-1 space-y-3.5 overflow-y-auto px-4 py-3.5 sm:px-5">
-      {error ? <p className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-xs text-[var(--ois-status-failed)]">{error}</p> : null}
-      <section><h3 className="text-xs font-semibold uppercase tracking-[.13em] text-[var(--muted)]">Home</h3><div className="mt-2 grid gap-2.5 sm:grid-cols-2">{field("name", "Home / Unit name")}<label className="grid gap-1 text-xs font-medium text-[var(--muted)]"><span>Building relationship</span><select value={form.building_id} onChange={event => onChange({ ...form, building_id: event.target.value })} className="h-9 rounded-md border border-[var(--line)] bg-[var(--card)] px-3 text-xs text-[var(--ink)] outline-none focus:border-sky-400/45"><option value="">Property level / no building</option>{buildings.map(building => <option key={building.id} value={building.id}>{building.name}</option>)}</select></label>{field("block", "Floor / block metadata")}{field("unit", "Unit identifier")}</div><div className="mt-2.5">{field("description", "Description")}</div></section>
-      <section><h3 className="text-xs font-semibold uppercase tracking-[.13em] text-[var(--muted)]">Resident / occupancy</h3><label className="mt-2 grid gap-1 text-xs font-medium text-[var(--muted)]"><span>Assigned resident</span><select disabled={!canAssign || !residents.length} value={form.resident_id} onChange={event => onChange({ ...form, resident_id: event.target.value })} className="h-9 rounded-md border border-[var(--line)] bg-[var(--card)] px-3 text-xs text-[var(--ink)] outline-none focus:border-sky-400/45"><option value="">{canAssign ? "Assign resident later" : "Assignment unavailable for this role"}</option>{form.resident_id && !residents.some(resident => resident.id === form.resident_id) ? <option value={form.resident_id}>Current assignment retained</option> : null}{residents.map(resident => <option key={resident.id} value={resident.id}>{resident.label}{resident.meta ? ` · ${resident.meta}` : ""}</option>)}</select></label></section>
-      <section><h3 className="text-xs font-semibold uppercase tracking-[.13em] text-[var(--muted)]">Utilities & services</h3><div className="mt-2 grid gap-2.5 sm:grid-cols-2">{field("electricity_meter", "Electricity meter ID")}{field("water_meter", "Water meter ID")}{field("internet_id", "Internet account / ID")}{field("gas_id", "Gas service ID")}{field("electricity_kct", "Electricity KCT", true)}{field("electricity_kctn", "Electricity KCTN", true)}</div></section>
-      <section><h3 className="text-xs font-semibold uppercase tracking-[.13em] text-[var(--muted)]">Access</h3><div className="mt-2">{field("gate_code", "Gate / access configuration", true)}</div></section>
-      <section><h3 className="text-xs font-semibold uppercase tracking-[.13em] text-[var(--muted)]">Billing / provider</h3><div className="mt-2 grid gap-2.5 sm:grid-cols-3">{field("provider", "Provider")}{field("tariff_profile", "Tariff profile")}{field("billing_profile", "Billing profile")}</div></section>
-    </div>
-    <footer className="flex justify-end gap-2 border-t border-[var(--line)] bg-[var(--card)] px-4 py-3 sm:px-5"><Button variant="ghost" className={styles.cancelButton} onClick={onClose}>Cancel</Button><Button className="h-9 min-w-40 rounded-md text-xs" onClick={onSave} disabled={saving || !form.name.trim()}>{saving ? "Saving…" : home ? "Save Changes" : "Create Home"}</Button></footer>
-  </div></div>;
+  const field = (key: keyof FormState, label: string, secret = false) => (
+    <label className={styles.formField}><span>{label}</span>
+      <input type={secret ? "password" : "text"} autoComplete={secret ? "new-password" : "off"} value={form[key]} required={key === "name"} onChange={event => onChange({ ...form, [key]: event.target.value })}/>
+    </label>
+  );
+  return <div className="fixed inset-0 z-[100] grid place-items-center overflow-hidden bg-black/55 p-2 backdrop-blur-[5px] sm:p-5" role="dialog" aria-modal="true" aria-label={home ? "Edit Home" : "Add Home"}>
+    <form onSubmit={event => { event.preventDefault(); if (!saving && form.name.trim()) onSave(); }} data-home-editor className="flex max-h-[calc(100dvh-16px)] w-full max-w-[610px] flex-col overflow-hidden rounded-2xl border border-[var(--line)] bg-[var(--card)] text-[var(--ink)] shadow-xl sm:max-h-[min(820px,calc(100dvh-40px))]">
+      <header className="flex items-start justify-between gap-2 border-b border-[var(--line)] px-4 py-3.5 sm:px-5">
+        <div><h2 className="text-base font-semibold">{home ? "Edit Home" : "Add Home / Unit"}</h2><p className="mt-1 text-sm text-[var(--muted)]">Set up the unit and resident. Open a section below for service and access details.</p></div>
+        <button type="button" onClick={onClose} disabled={saving} aria-label="Close editor" className={styles.iconButton}><X className="size-4"/></button>
+      </header>
+      <div className="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4 sm:px-5">
+        {error ? <p role="alert" className={styles.notice}>{error}</p> : null}
+        <section aria-label="Home and resident">
+          <h3 className="mb-2 text-sm font-semibold">Home & resident</h3>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {field("name", "Home / unit name")}
+            <label className={styles.formField}><span>Building</span>
+              <select value={form.building_id} onChange={event => onChange({ ...form, building_id: event.target.value })}>
+                <option value="">Standalone / no building</option>{buildings.map(building => <option key={building.id} value={building.id}>{building.name}</option>)}
+              </select>
+            </label>
+            {field("block", "Floor or block")}{field("unit", "Unit identifier")}
+            <div className="sm:col-span-2"><label className={styles.formField}><span>Assigned resident</span>
+              <select disabled={!canAssign || !residents.length} value={form.resident_id} onChange={event => onChange({ ...form, resident_id: event.target.value })}>
+                <option value="">{!canAssign ? "Assignment unavailable for this role" : residents.length ? "Assign resident later" : "No residents available to select"}</option>
+                {form.resident_id && !residents.some(resident => resident.id === form.resident_id) ? <option value={form.resident_id}>Current assignment retained</option> : null}
+                {residents.map(resident => <option key={resident.id} value={resident.id}>{resident.label}{resident.meta ? ` · ${resident.meta}` : ""}</option>)}
+              </select>
+            </label></div>
+            <div className="sm:col-span-2">{field("description", "Description (optional)")}</div>
+          </div>
+        </section>
+        <details className={styles.editorSection}>
+          <summary><Zap className="size-4"/><span><b>Utilities & meters</b><small>Power, water, internet and gas</small></span><ChevronDown className="size-4"/></summary>
+          <div className="grid gap-2.5 p-3 sm:grid-cols-2">{field("electricity_meter", "Electricity meter ID")}{field("water_meter", "Water meter ID")}{field("internet_id", "Internet account / ID")}{field("gas_id", "Gas service ID")}</div>
+        </details>
+        <details className={styles.editorSection}>
+          <summary><ShieldCheck className="size-4"/><span><b>Access & vending settings</b><small>Gate access and electricity configuration</small></span><ChevronDown className="size-4"/></summary>
+          <div className="grid gap-2.5 p-3 sm:grid-cols-2">{field("gate_code", "Gate / access configuration", true)}{field("electricity_kct", "Electricity KCT", true)}{field("electricity_kctn", "Electricity KCTN", true)}</div>
+        </details>
+        <details className={styles.editorSection}>
+          <summary><Layers3 className="size-4"/><span><b>Provider & billing</b><small>Provider, tariff and billing profile</small></span><ChevronDown className="size-4"/></summary>
+          <div className="grid gap-2.5 p-3 sm:grid-cols-3">{field("provider", "Provider")}{field("tariff_profile", "Tariff profile")}{field("billing_profile", "Billing profile")}</div>
+        </details>
+      </div>
+      <footer className="flex justify-end gap-2 border-t border-[var(--line)] bg-[var(--card)] px-4 py-3 sm:px-5">
+        <Button variant="ghost" className={styles.cancelButton} disabled={saving} onClick={onClose}>Cancel</Button>
+        <Button type="submit" disabled={saving || !form.name.trim()}>{saving ? "Saving…" : home ? "Save Changes" : "Create Home"}</Button>
+      </footer>
+    </form>
+  </div>;
 }
 
 export default function FacilityStructureWorkspace() {
@@ -283,7 +351,7 @@ export default function FacilityStructureWorkspace() {
           </div> : null}
         </div>
       </div>
-      {expanded ? <HomeSummary home={home} rooms={rooms[home.id] || []} members={membersByHome[home.id] || []} roomRead={contextRead[home.id]?.rooms} memberRead={contextRead[home.id]?.members} sources={sources} canViewUtilities={canViewUtilities} onManageAccess={() => openPanel({ kind: "access", home })} onManageRooms={() => openPanel({ kind: "rooms", home })}/> : null}
+      {expanded ? <HomeSummary home={home} rooms={rooms[home.id] || []} members={membersByHome[home.id] || []} roomRead={contextRead[home.id]?.rooms} memberRead={contextRead[home.id]?.members} sources={sources} canViewUtilities={canViewUtilities} canReadMessages={hasPermission(user, "community.read")} actorId={user?.id} onManageAccess={() => openPanel({ kind: "access", home })} onManageRooms={() => openPanel({ kind: "rooms", home })}/> : null}
     </div>;
   };
 
