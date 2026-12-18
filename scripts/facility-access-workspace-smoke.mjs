@@ -49,3 +49,12 @@ assert.match(shell, /securityWorkspace \? context && <FacilityAssistantSheet doc
 assert.match(visitors, /This does not record entry/);
 assert.match(visitors, /allowedTransitions\(selected\)/);
 assert.doesNotMatch(visitors, /loadOyiCoreExecutionHistory/);
+
+const drawer = await readFile(new URL("../components/ois/OisDrawer.tsx", import.meta.url), "utf8");
+const theme = await readFile(new URL("../app/(protected)/oyi-home-preview/preview.css", import.meta.url), "utf8");
+assert.match(visitors, /OisDrawer appearance="workspace"/);
+assert.match(drawer, /appearance = "default"/);
+assert.match(theme, /data-drawer-appearance=workspace[^\{]*\{\s*--ois-canvas-overlay:var\(--card\)/);
+assert.match(visitors, /visitor-history-list/);
+assert.doesNotMatch(visitors, /OisListItem/);
+assert.match(visitors, /visitor-registry/);
