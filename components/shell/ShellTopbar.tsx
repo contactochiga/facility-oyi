@@ -5,7 +5,7 @@ import { Bell, MessageSquare } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import NotificationsModal, { verifiedNotificationScope } from "@/components/notifications/NotificationsModal";
 import { notificationService } from "@/services/notificationService";
-import { loadUnreadMessageCount } from "@/services/facilityCommunicationPostureService";
+import { useFacilityMessageInbox } from "@/services/useFacilityMessageInbox";
 import { hasPermission } from "@/lib/oyiFoundation";
 import { useContextStore } from "@/store/useContextStore";
 import { useSessionStore } from "@/store/useSessionStore";
@@ -41,7 +41,7 @@ export default function ShellTopbar({ actionsOnly = false, scoped = false }: { a
   const pathname = usePathname() || "/overview";
   const [openNotif, setOpenNotif] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [messageCount, setMessageCount] = useState(0);
+  const messageCount = useFacilityMessageInbox(canMessages).reduce((sum, item) => sum + Number(item.unread_count || 0), 0);
 
   const activeDomain = FACILITY_MODULES.find((item) =>
     pathname === item.href || item.startsWith?.some((prefix) => pathname.startsWith(prefix))
@@ -55,25 +55,14 @@ export default function ShellTopbar({ actionsOnly = false, scoped = false }: { a
     } catch { /* Keep the last successfully retrieved badge during a transient failure. */ }
   }, [scopeKey]);
 
-  async function refreshMessages() {
-    try {
-      setMessageCount(await loadUnreadMessageCount());
-    } catch {
-      setMessageCount(0);
-    }
-  }
-
   useEffect(() => {
     setUnreadCount(0);
     if (canNotifications) void refreshUnread();
-    if (canMessages) void refreshMessages();
     const t1 = canNotifications ? window.setInterval(() => void refreshUnread(), 25000) : undefined;
-    const t2 = canMessages ? window.setInterval(() => void refreshMessages(), 20000) : undefined;
     return () => {
       window.clearInterval(t1);
-      window.clearInterval(t2);
     };
-  }, [canMessages, canNotifications, refreshUnread]);
+  }, [canNotifications, refreshUnread]);
 
   return (
     <>

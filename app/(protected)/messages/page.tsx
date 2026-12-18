@@ -23,6 +23,9 @@
 //    internal Oyi AI/automation/goal machinery). The call control stays
 //    visible (matching the approved reference) but permanently disabled
 //    with an honest tooltip -- never wired to a fake success path.
+import { homeConversation } from "@/lib/facilityInboxScope";
+import { FACILITY_INBOX_CHANGED, useFacilityMessageInbox } from "@/services/useFacilityMessageInbox";
+
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import FacilitySectionSlot from "@/components/shell/FacilitySectionSlot";
@@ -159,7 +162,6 @@ export default function FacilityMessagesPage() {
   const { user } = useSessionStore() as any;
   const [estateId, setEstateId] = useState<string | null>(null);
   const [homes, setHomes] = useState<any[]>([]);
-  const [threads, setThreads] = useState<ThreadLite[]>([]);
   const [residents, setResidents] = useState<ResidentLite[]>([]);
   const [reports, setReports] = useState<ModerationReport[]>([]);
   const [announcements, setAnnouncements] = useState<CommunityPost[]>([]);
@@ -172,6 +174,23 @@ export default function FacilityMessagesPage() {
   const [messages, setMessages] = useState<MessageLite[]>([]);
   const [category, setCategory] = useState<Category>("all");
   const [search, setSearch] = useState("");
+  const [residentFocus, setResidentFocus] = useState<string | null>(null);
+  const [shortcut, setShortcut] = useState<{ thread: string; estate: string; home: string; resident: string } | null>(null);
+  useEffect(() => {
+    // A local filter of the authorized inbox. Do not open a new thread,
+    // send a message, or treat the URL as authority to read a home.
+    const params = new URLSearchParams(window.location.search);
+    const id = params.get("resident");
+    const thread = params.get("thread"), estate = params.get("estate"), home = params.get("home");
+    if (id && thread && estate && home) { setShortcut({ thread, estate, home, resident: id }); return; }
+    if (id && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) setResidentFocus(id.toLowerCase());
+  }, []);
+  function clearResidentFocus() {
+    const url = new URL(window.location.href);
+    url.searchParams.delete("resident");
+    window.history.replaceState(null, "", url);
+    setResidentFocus(null);
+  }
   const [compose, setCompose] = useState("");
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -195,12 +214,13 @@ export default function FacilityMessagesPage() {
   const timelineRef = useRef<HTMLDivElement | null>(null);
 
   const canRead = hasPermission(user, "community.read");
+  const threads = useFacilityMessageInbox(canRead);
   const canWrite = hasPermission(user, "community.write");
   const canModerate = hasPermission(user, "community.moderate") || hasPermission(user, "support.assign");
   const canAnnounce = hasPermission(user, "community.manage_announcements") || hasPermission(user, "community.broadcast");
 
   const activeThread = useMemo(() => threads.find((t) => t.id === activeThreadId) || null, [threads, activeThreadId]);
-  const activeHome = useMemo(() => homes.find((h) => String(h.id) === String(activeThread?.peer?.home_id)) || null, [homes, activeThread]);
+  const activeHome = useMemo(() => homes.find((h) => String(h.id) === String(activeThread?.home_id)) || null, [homes, activeThread]);
 
   const load = useCallback(async () => {
     if (!canRead) return;
@@ -210,15 +230,13 @@ export default function FacilityMessagesPage() {
       const overview = await facilityService.overview().catch(() => null);
       const id = String((overview as any)?.estate?.id || (overview as any)?.estate_id || user?.estate_id || "");
       setEstateId(id || null);
-      const [inbox, people, reportRows, announcementRows, maintenanceRows, structure] = await Promise.all([
-        messagesService.listInbox(),
+      const [people, reportRows, announcementRows, maintenanceRows, structure] = await Promise.all([
         canWrite ? messagesService.listResidents().catch(() => []) : Promise.resolve([]),
         canModerate ? messagesService.listReports("open", 80).catch(() => null) : Promise.resolve(null),
         id ? communityService.listByEstate(id).catch(() => []) : Promise.resolve([]),
         maintenanceService.list().catch(() => []),
         facilityService.estateStructure().catch(() => null),
       ]);
-      setThreads(Array.isArray(inbox) ? inbox : []);
       setResidents(Array.isArray(people) ? people : []);
       setReports(Array.isArray(reportRows) ? reportRows : []);
       setReportsAvailable(Array.isArray(reportRows));
@@ -232,7 +250,7 @@ export default function FacilityMessagesPage() {
     }
   }, [canRead, canWrite, canModerate, user?.estate_id]);
 
-  function selectThread(threadId: string | null) {
+  const selectThread = useCallback((threadId: string | null) => {
     if (activeThreadRef.current !== threadId) {
       activeThreadRef.current = threadId;
       threadVersion.current++;
@@ -243,7 +261,13 @@ export default function FacilityMessagesPage() {
       setActiveThreadId(threadId);
     }
     setMobileDetailOpen(Boolean(threadId));
-  }
+  }, []);
+
+  useEffect(() => {
+    if (!shortcut || user?.estate_id !== shortcut.estate) return;
+    const exact = homeConversation(threads, shortcut.estate, shortcut.home, shortcut.resident);
+    if (exact?.id === shortcut.thread) { selectThread(exact.id); setShortcut(null); }
+  }, [shortcut, threads, selectThread, user?.estate_id]);
 
   const loadMessages = useCallback(async (threadId: string | null) => {
     if (!canRead || !threadId || activeThreadRef.current !== threadId) return;
@@ -253,8 +277,11 @@ export default function FacilityMessagesPage() {
       const rows = await messagesService.listMessages(threadId);
       if (!stillActive()) return;
       setMessages(Array.isArray(rows) ? rows : []);
-      await messagesService.markRead(threadId);
-      if (stillActive()) setThreads(prev => prev.map(t => (t.id === threadId ? { ...t, unread_count: 0 } : t)));
+      const through = rows.at(-1)?.id;
+      if (!through) return;
+      const read = await messagesService.markRead(threadId, through);
+      if (read?.ok === true) window.dispatchEvent(new Event(FACILITY_INBOX_CHANGED));
+      else if (stillActive()) setError("Conversation opened, but its unread state could not be updated.");
     } catch {
       if (stillActive()) setError("Unable to load or mark this conversation as read.");
     }
@@ -268,35 +295,35 @@ export default function FacilityMessagesPage() {
     if (!canRead) return;
     function onDm(event: Event) {
       const msg = (event as CustomEvent)?.detail as MessageLite | undefined;
-      if (!msg?.thread_id) return;
-      if (msg.thread_id === activeThreadRef.current) {
-        setMessages((prev) => (prev.some((m) => m.id === msg.id) ? prev : [...prev, msg]));
-        void messagesService.markRead(msg.thread_id).catch(() => undefined);
-      }
-      void load();
+      if (msg?.thread_id && msg.thread_id === activeThreadRef.current) void loadMessages(msg.thread_id);
     }
+    function onReconnect() { void loadMessages(activeThreadRef.current); }
     window.addEventListener("facility:dm-message", onDm);
-    return () => window.removeEventListener("facility:dm-message", onDm);
-  }, [canRead, load]);
+    window.addEventListener("facility:realtime-connected", onReconnect);
+    return () => {
+      window.removeEventListener("facility:dm-message", onDm);
+      window.removeEventListener("facility:realtime-connected", onReconnect);
+    };
+  }, [canRead, loadMessages]);
 
   const residentPeople = useMemo(() => residents.filter((r) => !isFacilityRole(r.role)), [residents]);
   const facilityPeople = useMemo(() => residents.filter((r) => isFacilityRole(r.role)), [residents]);
 
   const filteredThreads = useMemo(() => {
     const query = search.trim().toLowerCase();
-    let rows = threads;
+    let rows = residentFocus ? threads.filter(thread => thread.kind === "direct" && thread.peer?.id?.toLowerCase() === residentFocus) : threads;
     if (category === "residents") rows = rows.filter((t) => !isFacilityRole(t.peer?.role));
     else if (category === "facility_team") rows = rows.filter((t) => isFacilityRole(t.peer?.role));
     else if (category === "maintenance") rows = rows.filter((t) => isMaintenanceRole(t.peer?.role));
     else if (category === "security") rows = rows.filter((t) => isSecurityRole(t.peer?.role));
     if (query) rows = rows.filter((t) => nameOf(t.peer).toLowerCase().includes(query) || (t.last_message?.body || "").toLowerCase().includes(query));
     return rows;
-  }, [threads, category, search]);
+  }, [threads, category, search, residentFocus]);
 
   const totalUnread = useMemo(() => threads.reduce((sum, t) => sum + Number(t.unread_count || 0), 0), [threads]);
   const homeMaintenance = useMemo(() => {
-    if (!activeThread?.peer?.home_id) return [];
-    return maintenanceItems.filter((item) => String(item.home_id || "") === String(activeThread.peer!.home_id)).slice(0, 3);
+    if (!activeThread?.home_id) return [];
+    return maintenanceItems.filter((item) => String(item.home_id || "") === String(activeThread.home_id)).slice(0, 3);
   }, [maintenanceItems, activeThread]);
 
   function groupedMessages() {
@@ -417,6 +444,10 @@ export default function FacilityMessagesPage() {
               <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--fm-muted)]" />
               <input value={search} onChange={(e) => setSearch(e.target.value)} aria-label="Search conversations" placeholder="Search conversations…" className="w-full rounded-lg border border-[var(--fm-line)] bg-[var(--fm-panel)] py-2 pl-8 pr-3 text-xs text-[var(--fm-ink)] outline-none placeholder:text-[var(--fm-muted)] focus:border-sky-400/40" />
             </div>
+            {residentFocus ? <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--fm-line)] bg-[var(--fm-panel)] px-3 py-2 text-xs text-[var(--fm-ink)]">
+              <span>Showing existing conversations with the selected resident</span>
+              <button type="button" className="font-medium text-[var(--fm-link)]" onClick={clearResidentFocus}>Show all</button>
+            </div> : null}
             <FacilitySectionSlot><nav className="fm-lanes" aria-label="Message filters">
               {CATEGORIES.map((item) => {
                 const count = item.key === "all" ? threads.length
@@ -466,7 +497,7 @@ export default function FacilityMessagesPage() {
                 </button>
               );
             })}
-            {!filteredThreads.length ? <p className="p-6 text-center text-xs text-[var(--fm-muted)]">{loading ? "Loading conversations…" : "No conversations in this lane."}</p> : null}
+            {!filteredThreads.length ? <p className="p-6 text-center text-xs text-[var(--fm-muted)]">{loading ? "Loading conversations…" : residentFocus ? "No matching conversation is shown for this resident." : "No conversations in this lane."}</p> : null}
           </div>
         </OisCard>
 
@@ -483,14 +514,14 @@ export default function FacilityMessagesPage() {
                 </div>
                 <div className="flex items-center gap-1">
                   <button type="button" disabled title="Voice calling isn't available yet -- no telephony route exists for resident/team calls" className="grid h-8 w-8 cursor-not-allowed place-items-center rounded-md text-[var(--fm-muted)]" aria-label="Call (unavailable)"><Phone className="h-4 w-4" /></button>
-                  {activeThread.peer?.home_id ? (
+                  {activeThread.home_id ? (
                     <Link href="/estate-structure" title="View home" className="grid h-8 w-8 place-items-center rounded-md text-[var(--fm-muted)] hover:bg-[var(--fm-panel)] hover:text-[var(--fm-ink)]" aria-label="View home"><Building2 className="h-4 w-4" /></Link>
                   ) : null}
                   <div className="relative">
                     <button type="button" onClick={() => setMenuOpen((v) => !v)} title="More actions" className="grid h-8 w-8 place-items-center rounded-md text-[var(--fm-muted)] hover:bg-[var(--fm-panel)] hover:text-[var(--fm-ink)]" aria-label="More actions"><MoreVertical className="h-4 w-4" /></button>
                     {menuOpen ? (
                       <div className="absolute right-0 top-9 z-20 w-48 overflow-hidden rounded-lg border border-[var(--fm-line)] bg-[var(--fm-card)] py-1 shadow-xl">
-                        {activeThread.peer?.home_id ? <Link href="/estate-structure" onClick={() => setMenuOpen(false)} className="block px-3 py-1.5 text-left text-xs text-[var(--fm-ink)] hover:bg-[var(--fm-panel)]">View home</Link> : null}
+                        {activeThread.home_id ? <Link href="/estate-structure" onClick={() => setMenuOpen(false)} className="block px-3 py-1.5 text-left text-xs text-[var(--fm-ink)] hover:bg-[var(--fm-panel)]">View home</Link> : null}
                         <button type="button" onClick={() => void toggleArchive()} className="block w-full px-3 py-1.5 text-left text-xs text-[var(--fm-ink)] hover:bg-[var(--fm-panel)]">Archive conversation</button>
                         <button type="button" onClick={() => { const last = messages[messages.length - 1]; if (last) { setReportTarget(last); setMenuOpen(false); } }} disabled={!messages.length} className="block w-full px-3 py-1.5 text-left text-xs text-[var(--fm-danger)] hover:bg-rose-500/10 disabled:opacity-40">Report latest message</button>
                       </div>
@@ -601,14 +632,14 @@ export default function FacilityMessagesPage() {
                       <p className="mt-0.5 text-[10px] capitalize text-[var(--fm-muted)]">{String(item.status || "").replace(/_/g, " ")} · {relativeLabel(item.created_at)}</p>
                     </Link>
                   ))}
-                  {!homeMaintenance.length ? <p className="text-[10.5px] text-[var(--fm-muted)]">{activeThread.peer?.home_id ? "No recent maintenance for this Home." : "No Home linked -- maintenance context unavailable."}</p> : null}
+                  {!homeMaintenance.length ? <p className="text-[10.5px] text-[var(--fm-muted)]">{activeThread.home_id ? "No recent maintenance for this Home." : "No Home linked -- maintenance context unavailable."}</p> : null}
                 </div>
               </OisCard>
 
               <OisCard className="p-3.5">
                 <h3 className="text-[12px] font-semibold text-[var(--fm-ink)]">Quick Actions</h3>
                 <div className="mt-2.5 grid grid-cols-2 gap-1.5">
-                  <Link href={activeThread.peer?.home_id ? `/maintenance?action=create&home_id=${encodeURIComponent(activeThread.peer.home_id)}` : "/maintenance"} className="flex items-center gap-1.5 rounded-md border border-[var(--fm-line)] bg-[var(--fm-panel)] px-2 py-2 text-left text-[10.5px] text-[var(--fm-ink)] hover:bg-[var(--fm-panel)]"><Wrench className="h-3.5 w-3.5 text-[var(--fm-link)]" />Create Work Order</Link>
+                  <Link href={activeThread.home_id ? `/maintenance?action=create&home_id=${encodeURIComponent(activeThread.home_id)}` : "/maintenance"} className="flex items-center gap-1.5 rounded-md border border-[var(--fm-line)] bg-[var(--fm-panel)] px-2 py-2 text-left text-[10.5px] text-[var(--fm-ink)] hover:bg-[var(--fm-panel)]"><Wrench className="h-3.5 w-3.5 text-[var(--fm-link)]" />Create Work Order</Link>
                   <Link href="/estate-structure" className="flex items-center gap-1.5 rounded-md border border-[var(--fm-line)] bg-[var(--fm-panel)] px-2 py-2 text-left text-[10.5px] text-[var(--fm-ink)] hover:bg-[var(--fm-panel)]"><Building2 className="h-3.5 w-3.5 text-[var(--fm-link)]" />View Home Profile</Link>
                   <Link href="/maintenance" className="flex items-center gap-1.5 rounded-md border border-[var(--fm-line)] bg-[var(--fm-panel)] px-2 py-2 text-left text-[10.5px] text-[var(--fm-ink)] hover:bg-[var(--fm-panel)]"><ClipboardIcon />View Maintenance</Link>
                   <button type="button" onClick={() => { const last = messages[messages.length - 1]; if (last) setReportTarget(last); }} disabled={!messages.length} className="flex items-center gap-1.5 rounded-md border border-[var(--fm-line)] bg-[var(--fm-panel)] px-2 py-2 text-left text-[10.5px] text-[var(--fm-danger)] hover:bg-rose-500/5 disabled:opacity-40"><ShieldAlert className="h-3.5 w-3.5" />Escalate</button>

@@ -37,7 +37,7 @@ assert.doesNotMatch(page, /value=\{?["']?\d+["']?\}?\s*label=/i);
 // Real data sources only -- inbox, residents, moderation reports,
 // canonical estate structure (for home context), real maintenance, real
 // community/announcements. No mock arrays.
-for (const call of ["messagesService.listInbox", "messagesService.listResidents", "messagesService.listMessages", "messagesService.sendMessage", "messagesService.markRead", "messagesService.setArchived", "facilityService.estateStructure", "maintenanceService.list", "communityService.listByEstate"]) {
+for (const call of ["useFacilityMessageInbox", "messagesService.listResidents", "messagesService.listMessages", "messagesService.sendMessage", "messagesService.markRead", "messagesService.setArchived", "facilityService.estateStructure", "maintenanceService.list", "communityService.listByEstate"]) {
   assert.match(page, new RegExp(call.replace(".", "\\.")));
 }
 assert.doesNotMatch(page, /John Doe|Jane Smith|Estate Manager|Water Utility|Security Desk|Maintenance Team/);

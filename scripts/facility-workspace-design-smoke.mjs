@@ -43,7 +43,7 @@ assert.match(chrome, /aria-label="New conversation"/);
 assert.match(css, /flex:0 0 272px/);
 assert.match(css, /760px/);
 const topbar = read("components/shell/ShellTopbar.tsx");
-assert.match(topbar, /canMessages \? window\.setInterval/);
+assert.match(topbar, /useFacilityMessageInbox\(canMessages\)/);
 assert.match(topbar, /canNotifications \? window\.setInterval/);
 
 assert.match(chrome, /<Ellipsis size=\{20\}\/>/);
