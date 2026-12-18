@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
+import { FacilityShellProvider } from "@/components/shell/FacilityShellContext";
+import FacilityOyiHubLauncher from "@/components/shell/FacilityOyiHubLauncher";
+import ShellTopbar from "@/components/shell/ShellTopbar";
+import { useFacilityAssistantStore } from "@/store/useFacilityAssistantStore";
+import "./preview.css";
 import Link from "next/link";
 import ConsumerIdentityOrb from "@/components/oyi-shell/ConsumerIdentityOrb";
 import FacilityAssistantSheet from "@/components/shell/FacilityAssistantSheet";
@@ -14,22 +20,46 @@ const icons = { overview: Activity, "estate-structure": Building2, "hardware-dev
 const prime = ["hardware-devices", "security-access", "maintenance", "utilities"];
 const path = "/home";
 
-export default function FacilityHomePreview() {
+type Workspace = "assets" | "maintenance";
+type Appearance = "system" | "light" | "dark";
+const appearanceKey = "oyi-facility-appearance";
+
+export default function FacilityHomePreview({ workspace, children }: { workspace?: Workspace; children?: ReactNode } = {}) {
   const { context, error, switching } = useContextStore();
   const { user, token } = useSessionStore();
   const estate = !switching && !error && user?.id && context?.actor_id === user.id && context.surface === "facility" &&
     context.estate_id && context.estate_id === user.estate_id ? context : null;
   const scope = estate && token ? JSON.stringify([user?.id, estate.estate_id, estate.home_id, token]) : null;
   const modules = visibleModules(user, FACILITY_MODULES);
-  return <Preview key={scope ?? "no-scope"} context={estate} modules={modules} />;
+  return <Preview key={scope ?? "no-scope"} context={estate} modules={modules} workspace={workspace}>{children}</Preview>;
 }
 
-function Preview({ context, modules }: { context: ReturnType<typeof useContextStore.getState>["context"]; modules: typeof FACILITY_MODULES }) {
-  const [theme, setTheme] = useState("system");
+function Preview({ context, modules, workspace, children }: {
+  context: ReturnType<typeof useContextStore.getState>["context"];
+  modules: typeof FACILITY_MODULES;
+  workspace?: Workspace;
+  children?: ReactNode;
+}) {
+  const pathname = usePathname();
+  const [theme, setTheme] = useState<Appearance>("system");
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(appearanceKey);
+      if (saved === "light" || saved === "dark" || saved === "system") setTheme(saved);
+    } catch { /* System appearance remains available. */ }
+  }, []);
+  function selectTheme(next: Appearance) {
+    setTheme(next);
+    try { window.localStorage.setItem(appearanceKey, next); } catch { /* Keep the in-memory preference. */ }
+  }
   const [navOpen, setNavOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(true);
-  const { threads, threadId, restoreThread, resetConversation, busy, loading, hydratedFor } = useFacilityConversationStore();
+  const { threads, threadId, restoreThread, resetConversation, busy, loading, hydratedFor, hydrate } = useFacilityConversationStore();
+  const openAssistant = useFacilityAssistantStore(state => state.openAssistant);
   const scopeKey = getFacilityConversationScopeKey();
+  useEffect(() => {
+    if (workspace && context && scopeKey) void hydrate({ context });
+  }, [workspace, context, scopeKey, hydrate]);
   const ready = Boolean(context && scopeKey && hydratedFor === scopeKey && !loading);
   const [search, setSearch] = useState("");
   const menuRef = useRef<HTMLButtonElement>(null);
@@ -45,27 +75,36 @@ function Preview({ context, modules }: { context: ReturnType<typeof useContextSt
     if (id) void restoreThread(id);
     else resetConversation();
     setNavOpen(false);
+    if (workspace) {
+      // History and New chat are not tied to a record that was open earlier.
+      useFacilityAssistantStore.setState({ activeContext: null, contextVersion: 0 });
+      openAssistant();
+    }
   }
   const WorkspaceLinks = ({ compact = false }: { compact?: boolean }) => <nav aria-label="Facility workspaces" className={compact ? "fcp-icons" : "fcp-domains"}>
-    <Link href={path} aria-current="page" title="Home"><House size={19}/>{!compact && "Home"}</Link>
+    <Link href={path} aria-current={pathname === path ? "page" : undefined} title="Home" aria-label="Home"><House size={19}/>{!compact && "Home"}</Link>
     {modules.filter(item => prime.includes(item.key)).map(item => {
       const Icon = icons[item.key as keyof typeof icons] ?? Activity;
-      return <Link key={item.key} href={item.href} title={item.label} aria-label={item.label}><Icon size={19}/>{!compact && item.label}</Link>;
+      return <Link key={item.key} href={item.href} title={item.label} aria-label={item.label} aria-current={pathname === item.href ? "page" : undefined}><Icon size={19}/>{!compact && item.label}</Link>;
     })}
-    <details><summary title="More workspaces"><CircleEllipsis size={19}/>{!compact && "More"}</summary><div>{modules.filter(item => !prime.includes(item.key)).map(item => <Link key={item.key} href={item.href}>{item.label}</Link>)}</div></details>
+    <details><summary title="More workspaces"><CircleEllipsis size={19}/>{!compact && "More"}</summary><div>{modules.filter(item => !prime.includes(item.key)).map(item => <Link key={item.key} href={item.href} aria-current={pathname === item.href ? "page" : undefined}>{item.label}</Link>)}</div></details>
   </nav>;
   const historyPanel = <><button className="fcp-new" type="button" disabled={!ready || busy} onClick={() => open(null)}><House size={16}/> New conversation</button>
     <h2>Conversations</h2>
     <input aria-label="Search conversations" placeholder="Search conversations" value={search} onChange={event => setSearch(event.target.value)}/>
     {ready && threads.length ? threads.filter(item => (item.title ?? "").toLowerCase().includes(search.toLowerCase())).map(item => <button type="button" key={item.id} disabled={busy} className="fcp-thread" aria-current={item.id === threadId ? "true" : undefined} onClick={() => open(item.id)}>{item.title || "Conversation"}</button>) : <p>{ready ? "No conversations for this facility." : "Verifying facility context…"}</p>}
   </>;
-  return <section data-theme={theme} className="fcp" onKeyDown={event => { if (event.key === "Escape") setNavOpen(false); }}>
+  return <section data-theme={theme} data-workspace={workspace} className={workspace ? "fcp fcp-workspace" : "fcp"} onKeyDown={event => { if (event.key === "Escape") setNavOpen(false); }}>
     <aside className="fcp-rail"><ConsumerIdentityOrb /><button type="button" aria-label="Toggle conversations" aria-expanded={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}><ChevronLeft size={18}/></button><WorkspaceLinks compact/></aside>
     {historyOpen && <aside className="fcp-history" aria-label="Conversation history">{historyPanel}</aside>}
     <div className="fcp-main" inert={navOpen}>
       <header><button ref={menuRef} className="fcp-menu" type="button" aria-label="Open menu" aria-expanded={navOpen} onClick={() => setNavOpen(true)}><Menu size={21}/></button><span><strong>Oyi</strong><small>Facility Operations</small></span><span>{context?.estate?.name ?? "Facility unavailable"}</span>
-      <select aria-label="Appearance" value={theme} onChange={event => setTheme(event.target.value)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select></header>
-      {context ? <FacilityAssistantSheet inline /> : <div className="fcp-intro" role="status"><p>Facility chat requires verified facility context.</p><Link href="/overview">Open Facility Overview</Link></div>}
+      <div className="fcp-header-actions"><select aria-label="Appearance" value={theme} onChange={event => selectTheme(event.target.value as Appearance)}><option value="system">System</option><option value="light">Light</option><option value="dark">Dark</option></select>{workspace && <ShellTopbar actionsOnly />}</div></header>
+      {workspace ? <FacilityShellProvider openMenu={() => setNavOpen(true)}>
+        <main className="fcp-workspace-content">{children}</main>
+        <FacilityOyiHubLauncher />
+        <FacilityAssistantSheet />
+      </FacilityShellProvider> : context ? <FacilityAssistantSheet inline /> : <div className="fcp-intro" role="status"><p>Facility chat requires verified facility context.</p><Link href="/overview">Open Facility Overview</Link></div>}
     </div>
     {navOpen && <div className="fcp-drawer-wrap"><button className="fcp-backdrop" aria-label="Close menu" onClick={() => setNavOpen(false)}/><aside ref={drawerRef} className="fcp-drawer" role="dialog" aria-modal="true" aria-label="Facility navigation" onKeyDown={(event) => {
       if (event.key !== "Tab") return;

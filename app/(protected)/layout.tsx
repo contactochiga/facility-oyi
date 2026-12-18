@@ -17,6 +17,7 @@ import { useContextStore } from "@/store/useContextStore";
 import FacilityAssistantSheet from "@/components/shell/FacilityAssistantSheet";
 import FacilityOyiHubLauncher from "@/components/shell/FacilityOyiHubLauncher";
 import ShellTopbar from "@/components/shell/ShellTopbar";
+import FacilityHomePreview from "./oyi-home-preview/FacilityHomePreview";
 import { cleanupFacilityPushRegistration, ensureFacilityPushRegistration } from "@/services/pushRegistrationService";
 import { useViewportDockLayout } from "@/hooks/useViewportDockLayout";
 import { authService } from "@/services/authService";
@@ -91,6 +92,14 @@ export default function ProtectedLayout({
   }
 
   if (pathname === "/oyi-home-preview" || pathname === "/home") return children;
+
+  const workspace = pathname === "/hardware-devices" ? "assets" : pathname === "/maintenance" ? "maintenance" : null;
+  if (workspace) return <FacilityHomePreview workspace={workspace}>
+    {children}
+    <WorkflowDetailDrawerHost />
+    <PredictionDetailDrawerHost />
+    <InfrastructureDetailDrawerHost />
+  </FacilityHomePreview>;
 
   return (
     <div className="overflow-hidden bg-zinc-950" style={{ height: "var(--oyi-viewport-height)", width: "100%", maxWidth: "100vw" }}>
