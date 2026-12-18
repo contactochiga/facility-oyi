@@ -59,7 +59,7 @@ export default function NotificationsModal({ open, onClose, onChanged, scopeKey,
     setInfo(null);
     try {
       const rows = await notificationService.unread(true);
-      if (current()) setItems(rows.slice().sort((a, b) => (timeValue(b.created_at) || 0) - (timeValue(a.created_at) || 0)));
+      if (current()) setItems(rows.filter(row => Boolean(scopeFor(row))).sort((a, b) => (timeValue(b.created_at) || 0) - (timeValue(a.created_at) || 0)));
     } catch {
       if (current()) setError("Could not load notifications. Try again.");
     } finally {
