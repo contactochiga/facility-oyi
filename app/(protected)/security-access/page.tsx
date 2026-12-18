@@ -38,7 +38,7 @@ export default function SecurityAccessPage() {
   const canAccess = hasPermission(user, "visitors.manage") || hasPermission(user, "estates.read");
   const canCamera = hasPermission(user, "cameras.view");
   const canEnvironment = hasPermission(user, "devices.read");
-  const canIncidents = hasPermission(user, "support.read") || hasPermission(user, "support.assign");
+  const canIncidents = hasPermission(user, "support.read");
   const canAlerts = hasPermission(user, "notifications.read");
   const canLockdown = hasPermission(user, "visitors.manage");
   const [summary, setSummary] = useState<SecuritySummary | null>(null);
@@ -62,10 +62,10 @@ export default function SecurityAccessPage() {
       ]);
       if (!alive || revision !== generation) return;
       const cameraRows = cameras.status === "fulfilled" ? cameras.value?.items : undefined;
-      const incidentRows = incidents.status === "fulfilled" ? (incidents.value?.estate_id === estateId ? incidents.value.items : undefined) : undefined;
+      const incidentRows = incidents.status === "fulfilled" ? (incidents.value?.estate_id === estateId && !incidents.value.sources?.incidents?.reason ? incidents.value.items : undefined) : undefined;
       setSummary({
-        alerts: alerts.status === "fulfilled" && alerts.value ? alerts.value.filter(item => securityWords.test(`${item.title} ${item.message} ${item.type || ""}`)).length : null,
-        incidents: Array.isArray(incidentRows) ? incidentRows.filter(item => securityWords.test(`${item.title ?? ""} ${item.source ?? ""} ${item.description ?? ""}`) && !closed.has(String(item.status || "").toLowerCase())).length : null,
+        alerts: alerts.status === "fulfilled" && alerts.value ? alerts.value.filter(item => (!item.estate_id || item.estate_id === estateId) && securityWords.test(`${item.title} ${item.message} ${item.type || ""}`)).length : null,
+        incidents: Array.isArray(incidentRows) ? incidentRows.filter(item => securityWords.test(`${item.title ?? ""} ${item.source ?? ""} ${item.incident_type ?? ""} ${item.description ?? ""}`) && !closed.has(String(item.status || "").toLowerCase())).length : null,
         cameras: cameraRows ? `${cameraRows.filter(camera => camera.runtimeState === "online").length}/${cameraRows.length}` : null,
       });
     }
@@ -128,7 +128,7 @@ export default function SecurityAccessPage() {
       {showLockdown && canLockdown && <dialog ref={dialog} aria-modal="true" aria-labelledby="lockdown-title" onCancel={event => { event.preventDefault(); if (!pending) setShowLockdown(false); }} className="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl border border-[var(--line)] bg-[var(--card)] p-5 text-[var(--ink)] shadow-xl backdrop:bg-black/60">
         <h2 id="lockdown-title" className="text-lg font-semibold">Confirm emergency lockdown</h2>
         <p className="mt-2 text-sm text-[var(--muted)]">This requests emergency visitor-access lockdown and notifies estate operators. Use only during an active security response.</p>
-        <div className="mt-5 flex justify-end gap-2"><Button variant="ghost" autoFocus disabled={pending} onClick={() => setShowLockdown(false)}>Cancel</Button><Button variant="danger" disabled={pending} onClick={() => void lockdown()}>{pending ? "Requesting…" : "Confirm lockdown"}</Button></div>
+        <div className="mt-5 flex justify-end gap-2"><button type="button" autoFocus disabled={pending} onClick={() => setShowLockdown(false)} className="min-h-10 rounded-lg px-3 text-sm font-medium hover:bg-[var(--sel)]">Cancel</button><Button variant="danger" disabled={pending} onClick={() => void lockdown()}>{pending ? "Requesting…" : "Confirm lockdown"}</Button></div>
       </dialog>}
     </>}
   </div>;
