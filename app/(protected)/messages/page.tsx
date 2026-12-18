@@ -23,6 +23,7 @@
 //    internal Oyi AI/automation/goal machinery). The call control stays
 //    visible (matching the approved reference) but permanently disabled
 //    with an honest tooltip -- never wired to a fake success path.
+import { useFacilityStandardVoice } from "@/components/messages/useFacilityStandardVoice";
 import { homeConversation } from "@/lib/facilityInboxScope";
 import { FACILITY_INBOX_CHANGED, useFacilityMessageInbox } from "@/services/useFacilityMessageInbox";
 
@@ -179,15 +180,25 @@ export default function FacilityMessagesPage() {
   const [category, setCategory] = useState<Category>("all");
   const [search, setSearch] = useState("");
   const [residentFocus, setResidentFocus] = useState<string | null>(null);
-  const [shortcut, setShortcut] = useState<{ thread: string; estate: string; home: string; resident: string } | null>(null);
+  const [shortcut, setShortcut] = useState<{ thread: string; estate: string; home: string; resident?: string } | null>(null);
   useEffect(() => {
     // A local filter of the authorized inbox. Do not open a new thread,
     // send a message, or treat the URL as authority to read a home.
-    const params = new URLSearchParams(window.location.search);
-    const id = params.get("resident");
-    const thread = params.get("thread"), estate = params.get("estate"), home = params.get("home");
-    if (id && thread && estate && home) { setShortcut({ thread, estate, home, resident: id }); return; }
-    if (id && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) setResidentFocus(id.toLowerCase());
+    function readShortcut(value:string) {
+      const params=new URLSearchParams(value);
+      const id=params.get("resident");
+      const thread=params.get("thread"), estate=params.get("estate"), home=params.get("home");
+      const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+      if(thread&&estate&&home&&[thread,estate,home].every(v=>uuid.test(v))){
+        setShortcut({thread,estate,home,resident:id&&uuid.test(id)?id:undefined});
+        return;
+      }
+      if(id&&uuid.test(id))setResidentFocus(id.toLowerCase());
+    }
+    const pending=(event:Event)=>{const value=(event as CustomEvent)?.detail;if(typeof value==="string")readShortcut(value);};
+    readShortcut(window.location.search);
+    window.addEventListener("facility:open-standard-voice-thread",pending);
+    return ()=>window.removeEventListener("facility:open-standard-voice-thread",pending);
   }, []);
   function clearResidentFocus() {
     const url = new URL(window.location.href);
@@ -269,7 +280,8 @@ export default function FacilityMessagesPage() {
 
   useEffect(() => {
     if (!shortcut || user?.estate_id !== shortcut.estate) return;
-    const exact = homeConversation(threads, shortcut.estate, shortcut.home, shortcut.resident);
+    const exact=shortcut.resident ? homeConversation(threads,shortcut.estate,shortcut.home,shortcut.resident)
+      : threads.find(t=>t.id===shortcut.thread&&t.estate_id===shortcut.estate&&t.home_id===shortcut.home&&t.kind==="direct");
     if (exact?.id === shortcut.thread) { selectThread(exact.id); setShortcut(null); }
   }, [shortcut, threads, selectThread, user?.estate_id]);
 
@@ -290,6 +302,8 @@ export default function FacilityMessagesPage() {
       if (stillActive()) setError("Unable to load or mark this conversation as read.");
     }
   }, [canRead]);
+
+  const standardVoice = useFacilityStandardVoice(activeThread, canRead, loadMessages);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { void loadMessages(activeThreadId); return () => { threadVersion.current++; }; }, [activeThreadId, loadMessages]);
@@ -517,7 +531,7 @@ export default function FacilityMessagesPage() {
                   <p className="truncate text-[10.5px] text-[var(--fm-muted)]">{activeHome ? `${activeHome.name || activeHome.unit || "Home"} · ` : ""}{activeThread.peer?.role ? String(activeThread.peer.role).replace(/_/g, " ") : "Resident"}</p>
                 </div>
                 <div className="flex items-center gap-1">
-                  <button type="button" disabled title="Voice calling isn't available yet -- no telephony route exists for resident/team calls" className="grid h-8 w-8 cursor-not-allowed place-items-center rounded-md text-[var(--fm-muted)]" aria-label="Call (unavailable)"><Phone className="h-4 w-4" /></button>
+                  {standardVoice.button || <button type="button" disabled title="Voice calling isn't available yet -- no telephony route exists for resident/team calls" className="grid h-8 w-8 cursor-not-allowed place-items-center rounded-md text-[var(--fm-muted)]" aria-label="Call (unavailable)"><Phone className="h-4 w-4" /></button>}
                   {activeThread.home_id ? (
                     <Link href="/estate-structure" title="View home" className="grid h-8 w-8 place-items-center rounded-md text-[var(--fm-muted)] hover:bg-[var(--fm-panel)] hover:text-[var(--fm-ink)]" aria-label="View home"><Building2 className="h-4 w-4" /></Link>
                   ) : null}
@@ -534,11 +548,26 @@ export default function FacilityMessagesPage() {
                 </div>
               </header>
 
+              {standardVoice.notice}
               <div ref={timelineRef} className="fm-timeline space-y-4 px-3.5 py-3.5">
                 {groupedMessages().map((group) => (
                   <div key={group.day} className="space-y-2">
                     <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.08em] text-[var(--fm-muted)]"><span className="h-px flex-1 bg-[var(--fm-panel)]" />{group.day}<span className="h-px flex-1 bg-[var(--fm-panel)]" /></div>
                     {group.items.map((message) => {
+                      const call = message.metadata?.call;
+                      if (message.message_type === "system_call" && message.sender_id === null && !message.is_hidden &&
+                        call?.mode === "standard" && call.kind === "voice") {
+                        const mine = call.callerId === user?.id;
+                        const theirs = call.callerId === activeThread.peer?.id;
+                        const role = mine ? "justify-end" : theirs ? "justify-start" : "justify-center";
+                        const outcome = call.outcome === "missed" ? (mine ? "No answer" : "Missed") :
+                          call.outcome === "accepted" ? (mine ? "Answered" : "Received · Answered") :
+                          call.outcome === "interrupted" ? "Failed · Connection interrupted" :
+                          call.outcome === "declined" ? "Declined" : call.outcome === "cancelled" ? "Cancelled" : null;
+                        return <div key={message.id} className={`flex ${role}`}><div className="flex items-center gap-2 rounded-xl bg-[var(--fm-panel)] px-3 py-2 text-xs">
+                          <Phone className="h-3.5 w-3.5" aria-hidden="true"/><div><b>Voice call</b><p>{(mine||theirs)&&outcome ? outcome : message.body}</p></div><time>{timeLabel(message.created_at)}</time>
+                        </div></div>;
+                      }
                       const outgoing = String(message.sender_id || "") === String(user?.id || "");
                       const peer = activeThread.peer;
                       const isDirectPeer = !outgoing && activeThread.kind === "direct" && Boolean(peer?.id) && message.sender_id === peer?.id;

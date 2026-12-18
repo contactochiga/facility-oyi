@@ -20,6 +20,9 @@ export type AlertItem = {
   created_at?: string;
   type?: string;
   estate_id?: string;
+  home_id?: string | null;
+  notification_key?: string | null;
+  payload?: unknown;
   acknowledged_at?: string | null;
   assigned_at?: string | null;
   assigned_to?: string | null;

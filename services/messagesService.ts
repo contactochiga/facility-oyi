@@ -44,7 +44,7 @@ export type MessageLite = {
   sender_id?: string | null;
   body: string;
   message_type?: "text" | "image" | "video" | "file" | string;
-  metadata?: { media_url?: string | null; caption?: string | null; filename?: string | null } | null;
+  metadata?: { media_url?: string | null; caption?: string | null; filename?: string | null; call?: { mode?: string; kind?: string; callerId?: string; outcome?: string } } | null;
   created_at?: string | null;
   is_hidden?: boolean;
 };

@@ -1,5 +1,6 @@
 "use client";
 
+import { standardMissedVoiceRoute } from "@/lib/facilityStandardVoice";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, RefreshCw, X } from "lucide-react";
@@ -110,15 +111,21 @@ export default function NotificationsModal({ open, onClose, onChanged, scopeKey,
 
   async function openNotification(item: AlertItem) {
     if (pending.current) return;
-    if (!scopeFor(item)) { setInfo("This update belongs to a different facility or its scope could not be verified."); return; }
+    const scope = scopeFor(item);
+    if (!scope) { setInfo("This update belongs to a different facility or its scope could not be verified."); return; }
     const target = item.routing?.target;
     if (!target || item.routing?.destination === "none") { setInfo("The original activity is no longer available. You can mark the update as read separately."); return; }
     if (target.target_type === "workflow" && target.target_id) { openWorkflowDrawer(target.target_id); onClose(); return; }
     if (target.target_type === "infrastructure" && target.infrastructure_source) { openInfrastructureDrawer(target.infrastructure_source); onClose(); return; }
-    const href = Object.hasOwn(pageByTarget, target.target_type) ? pageByTarget[target.target_type] : undefined;
+    const dm=target.target_type==="message" ? standardMissedVoiceRoute({
+      estateId:scope.estateId,targetId:target.target_id,notificationKey:item.notification_key,incomingHome:item.home_id,payload:item.payload,
+    }) : null;
+    const encoded=dm ? new URLSearchParams(dm).toString() : null;
+    const href = encoded ? "/messages?"+encoded : Object.hasOwn(pageByTarget, target.target_type) ? pageByTarget[target.target_type] : undefined;
     if (!href) { setInfo("The related item is unavailable. You can mark the update as read separately."); return; }
     if (!await markRead(item) || !active.current || !scopeFor(item)) return;
     onClose();
+    if(encoded)window.dispatchEvent(new CustomEvent("facility:open-standard-voice-thread",{detail:encoded}));
     router.push(href);
   }
 
