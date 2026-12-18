@@ -1,6 +1,6 @@
 "use client";
 
-import Image from "next/image";
+import ConsumerIdentityOrb from "@/components/oyi-shell/ConsumerIdentityOrb";
 import Link from "next/link";
 import SidebarContent from "./SidebarContent";
 
@@ -12,19 +12,7 @@ function SidebarBrand({ onClick }: { onClick?: () => void }) {
         onClick={onClick}
         className="group flex items-center gap-2.5 rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/70"
       >
-        <div
-          className="shrink-0 overflow-hidden"
-          style={{ width: 28, height: 28 }}
-        >
-          <Image
-            src="/oyi-orb.png"
-            alt=""
-            width={28}
-            height={28}
-            className="object-contain"
-            priority
-          />
-        </div>
+        <ConsumerIdentityOrb />
 
         <div className="min-w-0">
           <div className="truncate text-[14px] font-semibold leading-[18px] text-zinc-100 group-hover:text-white">

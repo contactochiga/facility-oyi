@@ -1,11 +1,9 @@
 "use client";
 
-import Image from "next/image";
+import ConsumerIdentityOrb from "@/components/oyi-shell/ConsumerIdentityOrb";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { useViewportDockLayout } from "@/hooks/useViewportDockLayout";
-
-const LOGO_SRC = "/oyi-orb.png";
 
 export function AuthShell({
   eyebrow = "Oyi Facility",
@@ -30,9 +28,7 @@ export function AuthShell({
       <div className="relative z-10 flex items-center justify-center px-5 py-[calc(28px+env(safe-area-inset-top))] pb-[calc(28px+env(safe-area-inset-bottom))]" style={{ minHeight: "var(--oyi-viewport-height)" }}>
         <div className="w-full max-w-sm rounded-[32px] border border-white/[0.08] bg-white/[0.045] p-5 shadow-[0_24px_80px_rgba(0,0,0,0.45)] backdrop-blur-2xl sm:p-6">
           <div className="flex items-center gap-3">
-            <div className="relative h-11 w-11 shrink-0 rounded-2xl border border-white/[0.08] bg-white/[0.05] p-2.5">
-              <Image src={LOGO_SRC} alt="Oyi" fill priority className="object-contain p-2.5" />
-            </div>
+            <ConsumerIdentityOrb />
             <div className="min-w-0">
               <p className="text-[11px] uppercase tracking-[0.18em] text-zinc-500">{eyebrow}</p>
               <h1 className="truncate text-[22px] font-semibold tracking-[-0.04em] text-white">{title}</h1>
