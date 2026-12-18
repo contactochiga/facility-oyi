@@ -19,12 +19,13 @@ const CALLOUT: Record<FacilityCallPhase, string> = {
 const iconButton = "grid h-8 w-8 place-items-center rounded-md text-[var(--fm-muted)] hover:bg-[var(--fm-panel)] hover:text-[var(--fm-ink)] disabled:cursor-not-allowed disabled:opacity-50";
 type CallView = { scope: string; phase: FacilityCallPhase; message?: string };
 
-export function useFacilityThreadPilotCall(thread: ThreadLite | null, actorId: string | undefined, canRead: boolean) {
+export function useFacilityThreadPilotCall(thread: ThreadLite | null, actorId: string | undefined, canRead: boolean, refreshThread: (threadId: string) => Promise<void>) {
   const token = useSessionStore(state => state.token);
   const target = allowedMessageCallTarget({ enabled: PILOT && canRead && Boolean(token), actorId, thread });
   const scope = messageCallScope(actorId, target);
   const call = useRef<FacilityInternalCall | null>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
+  const refreshTimers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const [view, setView] = useState<CallView | null>(null);
   const shown = scopedMessageCallView(scope, view);
   const active = shown && shown.phase !== "ended" && shown.phase !== "failed";
@@ -35,6 +36,8 @@ export function useFacilityThreadPilotCall(thread: ThreadLite | null, actorId: s
     setView(null);
     const el = audio.current;
     return () => {
+      refreshTimers.current.forEach(clearTimeout);
+      refreshTimers.current = [];
       call.current?.close();
       call.current = null;
       if (el) { el.pause(); el.srcObject = null; }
@@ -49,6 +52,10 @@ export function useFacilityThreadPilotCall(thread: ThreadLite | null, actorId: s
       if (phase === "ended" || phase === "failed") {
         if (audio.current) { audio.current.pause(); audio.current.srcObject = null; }
         call.current = null;
+        if (phase === "ended") {
+          refreshTimers.current.forEach(clearTimeout);
+          refreshTimers.current = [900, 2800].map(delay => setTimeout(() => { void refreshThread(target.threadId); }, delay));
+        }
       }
     }, stream => {
       if (call.current !== controller || !audio.current) return;

@@ -41,6 +41,7 @@ import {
   MessageSquare,
   MoreVertical,
   Paperclip,
+  Phone,
   Plus,
   Radio,
   Search,
@@ -213,7 +214,6 @@ export default function FacilityMessagesPage() {
   const canAnnounce = hasPermission(user, "community.manage_announcements") || hasPermission(user, "community.broadcast");
 
   const activeThread = useMemo(() => threads.find((t) => t.id === activeThreadId) || null, [threads, activeThreadId]);
-  const pilotCall = useFacilityThreadPilotCall(activeThread, user?.id, canRead);
   const activeHome = useMemo(() => homes.find((h) => String(h.id) === String(activeThread?.peer?.home_id)) || null, [homes, activeThread]);
 
   const load = useCallback(async () => {
@@ -273,6 +273,8 @@ export default function FacilityMessagesPage() {
       if (stillActive()) setError("Unable to load or mark this conversation as read.");
     }
   }, [canRead]);
+
+  const pilotCall = useFacilityThreadPilotCall(activeThread, user?.id, canRead, loadMessages);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { void loadMessages(activeThreadId); return () => { threadVersion.current++; }; }, [activeThreadId, loadMessages]);
@@ -522,6 +524,13 @@ export default function FacilityMessagesPage() {
                   <div key={group.day} className="space-y-2">
                     <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.08em] text-[var(--fm-muted)]"><span className="h-px flex-1 bg-[var(--fm-panel)]" />{group.day}<span className="h-px flex-1 bg-[var(--fm-panel)]" /></div>
                     {group.items.map((message) => {
+                      if (message.message_type === "system_call" && message.sender_id === null && !message.is_hidden) {
+                        return <div key={message.id} className="mx-auto flex w-fit max-w-full items-center gap-2 rounded-full bg-[var(--fm-panel)] px-3 py-1.5 text-xs text-[var(--fm-ink)]">
+                          <Phone className="h-3.5 w-3.5 shrink-0 text-[var(--fm-muted)]" aria-hidden="true"/>
+                          <span>{message.body || "Voice call"}</span>
+                          <span className="whitespace-nowrap text-[10px] text-[var(--fm-muted)]">{timeLabel(message.created_at)}</span>
+                        </div>;
+                      }
                       const outgoing = String(message.sender_id || "") === String(user?.id || "");
                       const mediaUrl = message.metadata?.media_url || null;
                       return (
