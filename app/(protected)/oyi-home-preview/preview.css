@@ -223,3 +223,7 @@
 .fcp .camera-workspace .camera-quiet-action{background:var(--panel);border-color:var(--line);color:var(--ink)}
 .fcp .camera-workspace .camera-quiet-action:hover{background:var(--sel)}
 .fcp .camera-workspace .camera-player-status{background:var(--panel);color:var(--ink);border-color:var(--line)}
+
+/* Community actions use the same contrast in both Facility appearances. */
+.fcp .community-workspace .community-quiet-action{background:var(--panel);border-color:var(--line);color:var(--ink)}
+.fcp .community-workspace .community-quiet-action:hover{background:var(--sel)}

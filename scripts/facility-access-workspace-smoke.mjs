@@ -45,7 +45,7 @@ console.log("Facility Access workspace smoke passed.");
 const assistant = await readFile(new URL("../components/shell/FacilityAssistantSheet.tsx", import.meta.url), "utf8");
 const shell = await readFile(new URL("../app/(protected)/oyi-home-preview/FacilityHomePreview.tsx", import.meta.url), "utf8");
 for (const pattern of [/SharedOyiComposer/, /controlsLayout="expanded"/, /needsVerifiedScope && !inlineReady/, /if \(dock\) openAssistant\(\)/]) assert.match(assistant, pattern);
-assert.match(shell, /securityWorkspace \? context && <FacilityAssistantSheet dock/);
+assert.match(shell, /sharedComposer \? context && <FacilityAssistantSheet dock/);
 assert.match(visitors, /This does not record entry/);
 assert.match(visitors, /allowedTransitions\(selected\)/);
 assert.doesNotMatch(visitors, /loadOyiCoreExecutionHistory/);
