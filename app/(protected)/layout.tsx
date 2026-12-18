@@ -88,7 +88,7 @@ export default function ProtectedLayout({
   if (pathname === "/oyi-home-preview" || pathname === "/home") return children;
 
   const activeModule = facilityModuleForPath(pathname);
-  const workspace = activeModule?.key === "hardware-devices" ? "assets" : activeModule?.key || "facility-workspace";
+  const workspace = pathname === "/messages" ? "messages" : activeModule?.key === "hardware-devices" ? "assets" : activeModule?.key || "facility-workspace";
   return <FacilityHomePreview workspace={workspace}>
     {children}
     <WorkflowDetailDrawerHost />
