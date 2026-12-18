@@ -40,7 +40,11 @@
 @media(max-width:480px){.fcp-main > header{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px}.fcp-main > header > span:nth-of-type(2){grid-column:2;grid-row:2}.fcp-header-actions{grid-column:3;grid-row:1 / span 2}}
 
 /* Apply shared operational tokens in adopted workspaces without rewriting workflow controls. */
-.fcp-workspace-content{--ois-canvas:var(--bg);--ois-canvas-raised:var(--panel);--ois-surface:var(--card);--ois-surface-raised:var(--panel);--ois-border-default:var(--line);--ois-border-subtle:var(--line);--ois-text-muted:var(--muted)}
+.fcp-workspace:not([data-workspace=facility-workspace]) .fcp-workspace-content
+  :is(.ois-surface,.ois-surface-raised,.ois-evidence-surface,.ois-operational-strip):not(:where([role=dialog] *,[class*="bg-[#"] *,[class*="bg-zinc-9"] *,[class*="bg-gradient"] *)){
+    --ois-surface:var(--card);--ois-surface-raised:var(--panel);--ois-surface-evidence:var(--panel);
+    --ois-border-default:var(--line);--ois-border-subtle:var(--line);--ois-text-muted:var(--muted)
+}
 .fcp-workspace .fcp-icons details>div{max-height:calc(var(--oyi-viewport-height,100dvh) * .58);overflow:auto;overscroll-behavior:contain}
 
 /* Older operator pages use Tailwind neutrals. Translate reading surfaces only:
