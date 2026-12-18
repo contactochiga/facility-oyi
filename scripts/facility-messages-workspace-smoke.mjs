@@ -52,7 +52,7 @@ assert.doesNotMatch(page, /kind:\s*"group"|createGroupThread|createChannel/);
 // permanently disabled with an honest reason, never wired to a fake
 // success path.
 const pilot = await readFile(new URL("../components/messages/useFacilityThreadPilotCall.tsx", import.meta.url), "utf8");
-assert.match(page, /useFacilityThreadPilotCall\(activeThread, user\?\.id, canRead\)/);
+assert.match(page, /useFacilityThreadPilotCall\(activeThread, user\?\.id, canRead, loadMessages\)/);
 assert.match(page, /pilotCall\.button/);
 assert.match(page, /pilotCall\.notice/);
 assert.match(pilot, /<Phone /);
@@ -96,3 +96,5 @@ assert.match(service, /\/messages\/media\/upload/);
 assert.match(service, /\/messages\/thread\/\$\{encodeURIComponent\(threadId\)\}\/archive/);
 
 console.log("Facility Messages workspace smoke passed.");
+assert.match(page, /message\.message_type === "system_call" && message\.sender_id === null && !message\.is_hidden/);
+assert.match(page, /if \(!canRead \|\| !threadId \|\| activeThreadRef\.current !== threadId\) return/);

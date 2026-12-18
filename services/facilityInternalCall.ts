@@ -23,6 +23,7 @@ function publicError(error: unknown) {
 
 export class FacilityInternalCall {
   private socket: Socket | null = null;
+  private verifiedThreadId?: string;
   private callId: string | null = null;
   private peer: RTCPeerConnection | null = null;
   private local: MediaStream | null = null;
@@ -82,7 +83,8 @@ export class FacilityInternalCall {
         if (this.closed) return;
         const session = await this.request("start", { homeId: this.input.homeId, residentId: this.input.residentId, ...(this.input.threadId ? { threadId: this.input.threadId } : {}) });
         if (this.closed) return;
-        if (!session.callId || session.threadId !== this.input.threadId) throw new Error("Invalid call response");
+        if (!session.callId || (this.input.threadId !== undefined && session.threadId !== this.input.threadId)) throw new Error("Invalid call response");
+        this.verifiedThreadId = session.threadId;
         this.callId = session.callId;
         this.deadline(RING_MS);
         this.update("ringing");
@@ -102,10 +104,10 @@ export class FacilityInternalCall {
   }
 
   private async receiveState(state: CallState) {
-    if (!this.matching(state?.callId) || state.homeId !== this.input.homeId || state.threadId !== this.input.threadId) return;
+    if (!this.matching(state?.callId) || state.homeId !== this.input.homeId || state.threadId !== this.verifiedThreadId) return;
     if (state.state === "ended") {
       const message = state.reason === "declined" ? "The resident declined the call."
-        : state.reason === "timeout" || state.reason === "missed" ? "The resident didn’t answer." : "Call ended.";
+        : state.reason === "unanswered" || state.reason === "timeout" || state.reason === "missed" ? "The resident didn’t answer." : "Call ended.";
       this.close();
       this.update("ended", message);
       return;
@@ -157,7 +159,7 @@ export class FacilityInternalCall {
   }
 
   private async receiveSignal(signal: Signal) {
-    if (!this.matching(signal?.callId) || signal.threadId !== this.input.threadId || !this.peer) return;
+    if (!this.matching(signal?.callId) || signal.threadId !== this.verifiedThreadId || !this.peer) return;
     const peer = this.peer;
     try {
       if (signal.kind === "answer" && !this.answering && !peer.remoteDescription) {
