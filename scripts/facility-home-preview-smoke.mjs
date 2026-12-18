@@ -1,0 +1,14 @@
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const dir="app/(protected)/oyi-home-preview";
+const route=fs.readFileSync(dir+"/page.tsx","utf8");
+const shell=fs.readFileSync(dir+"/FacilityHomePreview.tsx","utf8");
+const layout=fs.readFileSync("app/(protected)/layout.tsx","utf8");
+assert.match(route,/VERCEL_ENV !== "preview"/);
+assert.match(route,/redirect\("\/overview"\)/);
+assert.match(layout,/if \(pathname === "\/oyi-home-preview"\) return children;/);
+assert.match(shell,/context.estate_id === user.estate_id/);
+assert.match(shell,/result.thread.estate_id !== context.estate_id/);
+assert.doesNotMatch(shell,/oyiService.chat|selectEstate/);
+assert.match(shell,/Read-only preview/);
+console.log("Facility Home preview route, scope and read-only guards passed.");
