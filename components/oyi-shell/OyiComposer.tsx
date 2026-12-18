@@ -8,11 +8,12 @@ function timer(seconds = 0) {
   return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-export default function OyiComposer({ value, onChange, onSubmit, busy, capabilities = [], onStartVoice, voiceActive, voiceElapsed, voiceError, onStopVoice, onCancelVoice }: {
+export default function OyiComposer({ value, onChange, onSubmit, busy, disabled, capabilities = [], onStartVoice, voiceActive, voiceElapsed, voiceError, onStopVoice, onCancelVoice }: {
   value: string;
   onChange: (value: string) => void;
   onSubmit: () => void;
   busy?: boolean;
+  disabled?: boolean;
   capabilities?: OyiShellCapability[];
   onStartVoice?: () => void;
   voiceActive?: boolean;
@@ -24,7 +25,7 @@ export default function OyiComposer({ value, onChange, onSubmit, busy, capabilit
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
-  const canSend = Boolean(value.trim()) && !busy;
+  const canSend = Boolean(value.trim()) && !busy && !disabled;
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -57,7 +58,7 @@ export default function OyiComposer({ value, onChange, onSubmit, busy, capabilit
   return (
     <div className="oyi-shell-composer-wrap">
       <div className="relative" ref={menuRef}>
-        <button type="button" className="oyi-shell-icon-button" disabled={!capabilities.length} onClick={() => setMenuOpen((current) => !current)} aria-label="Oyi capabilities" aria-expanded={menuOpen} aria-controls="oyi-capability-menu"><Plus /></button>
+        <button type="button" className="oyi-shell-icon-button" disabled={disabled || !capabilities.length} onClick={() => setMenuOpen((current) => !current)} aria-label="Oyi capabilities" aria-expanded={menuOpen} aria-controls="oyi-capability-menu"><Plus /></button>
         {menuOpen ? (
           <div id="oyi-capability-menu" role="menu" className="oyi-shell-capability-menu">
             {capabilities.map((capability) => {
@@ -74,6 +75,7 @@ export default function OyiComposer({ value, onChange, onSubmit, busy, capabilit
       </div>
       <textarea
         ref={textareaRef}
+        disabled={disabled}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => {
@@ -86,7 +88,7 @@ export default function OyiComposer({ value, onChange, onSubmit, busy, capabilit
         placeholder="Ask Oyi anything…"
         aria-label="Message Oyi"
       />
-      {onStartVoice ? <button type="button" className="oyi-shell-icon-button" onClick={onStartVoice} disabled={busy} aria-label="Start voice input"><Mic /></button> : null}
+      {onStartVoice ? <button type="button" className="oyi-shell-icon-button" onClick={onStartVoice} disabled={busy || disabled} aria-label="Start voice input"><Mic /></button> : null}
       <button type="button" className="oyi-shell-send" disabled={!canSend} onClick={onSubmit} aria-label="Send message"><SendHorizontal /></button>
       {voiceError ? <p className="oyi-shell-composer-error">{voiceError}</p> : null}
     </div>

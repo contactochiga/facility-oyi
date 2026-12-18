@@ -11,30 +11,35 @@ import { useViewportDockLayout } from "@/hooks/useViewportDockLayout";
 import { deriveFacilityOperationalObject } from "@/services/operationalObjectContext";
 import { useContextStore } from "@/store/useContextStore";
 import { useFacilityAssistantStore } from "@/store/useFacilityAssistantStore";
-import { useFacilityConversationStore, type FacilityChatMessage } from "@/store/useFacilityConversationStore";
+import { getFacilityConversationScopeKey, useFacilityConversationStore, type FacilityChatMessage } from "@/store/useFacilityConversationStore";
 import { useSessionStore } from "@/store/useSessionStore";
 
-export default function FacilityAssistantSheet() {
+export default function FacilityAssistantSheet({ inline = false }: { inline?: boolean } = {}) {
   const router = useRouter();
-  const pathname = usePathname() || "/overview";
+  const currentPath = usePathname() || "/overview";
+  const pathname = inline ? "/overview" : currentPath;
   const searchParams = useSearchParams();
   const { user } = useSessionStore();
   const { context } = useContextStore();
   const { open, focusHint, source, activeContext, openAssistant, closeAssistant } = useFacilityAssistantStore();
-  const { messages, threads, busy, hydrate, restoreThread, sendMessage } = useFacilityConversationStore();
+  const { messages, threads, busy, loading, hydratedFor, error, hydrate, restoreThread, sendMessage } = useFacilityConversationStore();
+  const shown = inline || open;
+  const scopeKey = getFacilityConversationScopeKey();
+  const inlineReady = Boolean(scopeKey && hydratedFor === scopeKey && !loading);
+  const visibleMessages = !inline || inlineReady ? messages : [];
   const [input, setInput] = useState("");
   const [historyOpen, setHistoryOpen] = useState(false);
-  const [voiceReplyEnabled, setVoiceReplyEnabled] = useState(true);
+  const [voiceReplyEnabled, setVoiceReplyEnabled] = useState(!inline);
   const composerRef = useRef<HTMLFormElement | null>(null);
   const spokenRef = useRef("");
   const voice = useSpeechComposer(setInput);
-  const { viewportHeight, keyboardInset } = useViewportDockLayout({ active: open, dockRef: composerRef, lockDocument: true });
+  const { viewportHeight, keyboardInset } = useViewportDockLayout({ active: shown && !inline, dockRef: composerRef, lockDocument: !inline });
 
   const pageFilters = useMemo(() => Object.fromEntries(Array.from(searchParams.entries()).slice(0, 12)), [searchParams]);
   const moduleContext = useMemo(() => pathname.replace(/^\//, "").split("/")[0] || "overview", [pathname]);
   const operationalObject = useMemo(() => deriveFacilityOperationalObject({ module: moduleContext, pathname, estate_id: context?.estate_id || (user as any)?.estate_id || null, home_id: context?.home_id || null, searchParams }), [context?.estate_id, context?.home_id, moduleContext, pathname, searchParams, user]);
   const activeOperationalObject = useMemo(() => {
-    const object = activeContext?.selected_subobject || activeContext?.primary_object;
+    const object = inline ? null : activeContext?.selected_subobject || activeContext?.primary_object;
     if (!activeContext || !object) return null;
     return {
       object_type: object.object_type, canonical_id: object.canonical_id, label: object.label,
@@ -44,31 +49,31 @@ export default function FacilityAssistantSheet() {
       source_module: activeContext.primary_object?.source_module || activeContext.module,
       metadata: { active_context: { context_id: activeContext.context_id, context_version: activeContext.context_version, source: activeContext.source }, visible_state: activeContext.visible_state },
     };
-  }, [activeContext]);
+  }, [activeContext, inline]);
   const pending = messages.find((message) => message.pending);
 
   useEffect(() => {
-    if (searchParams.get("oyi") === "open" && !open) openAssistant();
-  }, [open, openAssistant, searchParams]);
-  useEffect(() => { if (open) setInput(focusHint || ""); }, [focusHint, open]);
+    if (!inline && searchParams.get("oyi") === "open" && !open) openAssistant();
+  }, [inline, open, openAssistant, searchParams]);
+  useEffect(() => { if (!inline && open) setInput(focusHint || ""); }, [focusHint, open, inline]);
   useEffect(() => {
-    if (!open) return;
+    if (!shown || (inline && !scopeKey)) return;
     void hydrate({ context, estateId: context?.estate_id || (user as any)?.estate_id || null, homeId: context?.home_id || null, userId: (user as any)?.id || null });
-  }, [context, hydrate, open, user]);
+  }, [context, hydrate, shown, user, inline, scopeKey]);
   useEffect(() => {
-    if (!open || !voiceReplyEnabled || typeof window === "undefined" || !("speechSynthesis" in window)) return;
+    if (!shown || (inline && !inlineReady) || !voiceReplyEnabled || typeof window === "undefined" || !("speechSynthesis" in window)) return;
     const latest = [...messages].reverse().find((item) => item.role === "assistant" && !item.pending && item.content.trim());
     if (!latest || spokenRef.current === latest.id) return;
     spokenRef.current = latest.id;
     window.speechSynthesis.cancel();
     window.speechSynthesis.speak(new SpeechSynthesisUtterance(latest.content));
-  }, [messages, open, voiceReplyEnabled]);
+  }, [messages, shown, inline, inlineReady, voiceReplyEnabled]);
 
   async function send(value = input) {
     const message = value.trim();
-    if (!message || busy) return;
+    if (!message || busy || (inline && !inlineReady)) return;
     setInput("");
-    await sendMessage({ message, context, estateId: context?.estate_id || (user as any)?.estate_id || null, homeId: context?.home_id || null, role: user?.role || null, module: moduleContext, page: pathname, route: pathname, filters: pageFilters, focusHint: focusHint || null, operationalObject: activeOperationalObject || operationalObject, activeIntelligenceContext: activeContext });
+    await sendMessage({ message, context, estateId: context?.estate_id || (user as any)?.estate_id || null, homeId: context?.home_id || null, role: user?.role || null, module: moduleContext, page: pathname, route: pathname, filters: pageFilters, focusHint: inline ? null : focusHint || null, operationalObject: activeOperationalObject || operationalObject, activeIntelligenceContext: inline ? null : activeContext });
   }
   function handleAction(action: Record<string, any>) {
     // PHASE 3 (Milestone 1): a Confirm/Cancel tap re-sends a plain reply
@@ -83,19 +88,19 @@ export default function FacilityAssistantSheet() {
   const starter = (user as any)?.estate_id ? `Summarize current operational attention for ${String((user as any)?.estate_name || "this estate")}.` : "Summarize current operational attention.";
 
   return <OyiInteractionShell
-    open={open} title="Oyi" subtitle="Facility Intelligence"
+    open={shown} inline={inline} title="Oyi" subtitle="Facility Intelligence"
     contextLabel={source === "voice" ? "Voice" : undefined}
-    messages={messages} processingLabel={pending?.content || (busy ? "Checking facility records…" : null)}
+    messages={visibleMessages} processingLabel={inline && !inlineReady ? null : pending?.content || (busy ? "Checking facility records…" : null)}
     input={input} onInputChange={setInput} onSubmit={(value) => void send(value)}
-    onClose={() => { voice.cancel(); setHistoryOpen(false); closeAssistant(); }} busy={busy}
-    capabilities={capabilities} onStartVoice={voice.supported ? () => { voice.clearError(); voice.start(); } : undefined}
+    onClose={() => { voice.cancel(); setHistoryOpen(false); closeAssistant(); }} busy={busy || (inline && !inlineReady)} disabled={inline && !inlineReady}
+    capabilities={inline && !inlineReady ? [] : capabilities} onStartVoice={voice.supported && (!inline || inlineReady) ? () => { voice.clearError(); voice.start(); } : undefined}
     voiceActive={voice.recording} voiceElapsed={voice.elapsed} voiceError={voice.error}
     onStopVoice={voice.stop} onCancelVoice={voice.cancel} composerRef={composerRef}
-    panelStyle={{ maxHeight: viewportHeight ? `${Math.max(viewportHeight - 24, 320)}px` : undefined, paddingBottom: `calc(env(safe-area-inset-bottom) + ${keyboardInset}px)` }}
-    onToggleHistory={() => setHistoryOpen((current) => !current)} historyOpen={historyOpen}
+    panelStyle={inline ? undefined : { maxHeight: viewportHeight ? `${Math.max(viewportHeight - 24, 320)}px` : undefined, paddingBottom: `calc(env(safe-area-inset-bottom) + ${keyboardInset}px)` }}
+    onToggleHistory={inline ? undefined : () => setHistoryOpen((current) => !current)} historyOpen={historyOpen}
     headerActions={<button type="button" className="oyi-shell-header-button" onClick={() => setVoiceReplyEnabled((current) => !current)} aria-label={voiceReplyEnabled ? "Disable voice replies" : "Enable voice replies"} aria-pressed={voiceReplyEnabled}>{voiceReplyEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}</button>}
     history={<div className="max-h-44 overflow-y-auto border-b border-white/[0.09] p-2.5"><p className="px-1.5 pb-1.5 text-[10px] uppercase tracking-[0.08em] text-zinc-400">Recent conversations</p>{threads.length ? <div className="space-y-1">{threads.map((thread) => <button key={thread.id} type="button" onClick={() => { void restoreThread(thread.id); setHistoryOpen(false); }} className="block w-full rounded-[4px] px-2 py-1.5 text-left text-[12px] text-zinc-300 hover:bg-white/[0.05]"><span className="block truncate">{thread.title || "Operational conversation"}</span></button>)}</div> : <p className="px-2 py-3 text-[12px] text-zinc-500">No saved conversations yet.</p>}</div>}
-    emptyState={<div className="rounded-[5px] border border-white/[0.09] bg-white/[0.03] p-3.5"><p className="text-[12.5px] text-white">Facility intelligence is ready.</p><p className="mt-1 text-[11.5px] leading-5 text-zinc-400">Ask about this domain, buildings, assets, utilities, security, maintenance, or finance.</p><button type="button" onClick={() => void send(starter)} className="mt-3 rounded-[4px] border border-sky-300/20 bg-sky-400/10 px-2.5 py-1.5 text-[11.5px] text-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/70">Start intelligence brief</button></div>}
+    emptyState={inline ? <div className="fcp-intro"><h1>What needs your attention?</h1><p>{error || (inlineReady ? "Ask about maintenance, access, utilities or other facility operations." : "Verifying facility context…")}</p></div> : <div className="rounded-[5px] border border-white/[0.09] bg-white/[0.03] p-3.5"><p className="text-[12.5px] text-white">Facility intelligence is ready.</p><p className="mt-1 text-[11.5px] leading-5 text-zinc-400">Ask about this domain, buildings, assets, utilities, security, maintenance, or finance.</p><button type="button" onClick={() => void send(starter)} className="mt-3 rounded-[4px] border border-sky-300/20 bg-sky-400/10 px-2.5 py-1.5 text-[11.5px] text-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/70">Start intelligence brief</button></div>}
     renderMessage={(message: OyiShellMessage) => <FacilityConversationFeed key={message.id} messages={[message as FacilityChatMessage]} emptyMessage="" onAction={handleAction} interactive={false} compact />}
   />;
 }

@@ -90,7 +90,7 @@ export default function ProtectedLayout({
     );
   }
 
-  if (pathname === "/oyi-home-preview") return children;
+  if (pathname === "/oyi-home-preview" || pathname === "/home") return children;
 
   return (
     <div className="overflow-hidden bg-zinc-950" style={{ height: "var(--oyi-viewport-height)", width: "100%", maxWidth: "100vw" }}>
