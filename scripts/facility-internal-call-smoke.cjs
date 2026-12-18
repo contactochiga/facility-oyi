@@ -9,7 +9,7 @@ const prefix = "internal-call:";
 const flush = async () => {
   for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve));
 };
-function fixture({ holdMic = false, denyStart = false } = {}) {
+function fixture({ holdMic = false, denyStart = false, reason = "recipient_unavailable" } = {}) {
   const commands = [], phases = [], peers = [], tracks = [];
   const handlers = new Map();
   let micCount = 0, releaseMic, offerAck;
@@ -17,7 +17,7 @@ function fixture({ holdMic = false, denyStart = false } = {}) {
     commands.push([event.slice(prefix.length), payload]);
     if (event.endsWith(":offer")) throw new Error("Wrong event format");
     if (event.endsWith(":start")) {
-      if (denyStart) return ack(null, { ok: false, error: "recipient_unavailable" });
+      if (denyStart) return ack(null, { ok: false, error: reason });
       return ack(null, { ok: true, callId: "call", expiresAt: 30000 });
     }
     if (event.endsWith(":signal") && payload.kind === "offer") { offerAck = () => ack(null, {ok:true}); return; }
@@ -54,9 +54,9 @@ function fixture({ holdMic = false, denyStart = false } = {}) {
     process: {env:{ NEXT_PUBLIC_API_URL:"https://example.invalid" }},
     navigator: {mediaDevices:{getUserMedia(options) {
       assert.equal(options.audio,true); assert.equal(options.video,false); ++micCount;
-      const track = { stopped: false, stop() { this.stopped = true; } };
+      const track = { enabled: true, stopped: false, stop() { this.stopped = true; } };
       tracks.push(track);
-      const stream = { getTracks: () => [track] };
+      const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
       return holdMic ? new Promise(resolve => { releaseMic = () => resolve(stream); }) : Promise.resolve(stream);
     }}},
     RTCPeerConnection: Peer, setTimeout, clearTimeout,
@@ -89,6 +89,13 @@ function fixture({ holdMic = false, denyStart = false } = {}) {
   assert.deepEqual(c.peers[0].candidates.map(p=>p.candidate),["early"]);
   c.peers[0].connectionState="connected"; c.peers[0].onconnectionstatechange();
   assert.equal(c.phases.at(-1)[0],"connected");
+  c.peers[0].connectionState="disconnected"; c.peers[0].onconnectionstatechange();
+  assert.equal(c.phases.at(-1)[0],"reconnecting");
+  c.peers[0].connectionState="connected"; c.peers[0].onconnectionstatechange();
+  assert.equal(c.instance.setMuted(true),true);
+  assert.equal(c.tracks[0].enabled,false);
+  assert.equal(c.instance.setMuted(false),true);
+  assert.equal(c.tracks[0].enabled,true);
   c.instance.hangup();
   assert.equal(c.tracks[0].stopped,true);
   assert.equal(c.peers[0].closed,true);
@@ -102,10 +109,16 @@ function fixture({ holdMic = false, denyStart = false } = {}) {
   assert.equal(late.tracks[0].stopped,true);
   assert.ok(!late.commands.some(([kind])=>kind==="signal"));
 
-  const denied = fixture({denyStart:true});
+  const missed = fixture();
+  await missed.instance.start(); await flush();
+  missed.emit("state",{callId:"call",homeId:"home",state:"ended",reason:"unanswered"});
+  assert.equal(missed.phases.at(-1)[1],"The resident didn’t answer.");
+
+  const denied = fixture({denyStart:true,reason:"resident_not_ready"});
   await denied.instance.start(); await flush();
   assert.equal(denied.micCount,0);
   assert.equal(denied.phases.at(-1)[0],"failed");
+  assert.match(denied.phases.at(-1)[1], /Receive test calls/);
   assert.ok(!denied.commands.some(([kind])=>kind==="signal"));
 
   console.log("Facility internal call pilot: registration, acceptance fence, scoped events, ICE ordering, media state and teardown passed (mocked).");
