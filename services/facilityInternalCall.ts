@@ -2,7 +2,7 @@
 
 import { io, type Socket } from "socket.io-client";
 
-export type FacilityCallPhase = "connecting" | "ringing" | "negotiating" | "connected" | "ended" | "failed";
+export type FacilityCallPhase = "connecting" | "ringing" | "negotiating" | "connected" | "reconnecting" | "ended" | "failed";
 type CallState = { callId: string; homeId: string; state: "accepted" | "ended"; reason?: string; ice?: RTCConfiguration };
 type Signal = { callId: string; kind: "offer" | "answer" | "ice"; data: RTCSessionDescriptionInit | RTCIceCandidateInit };
 type Ack = { ok: boolean; callId?: string; error?: string; expiresAt?: string | number };
@@ -13,8 +13,14 @@ const CONNECT_MS = 35_000;
 
 function publicError(error: unknown) {
   const value = String(error instanceof Error ? error.message : error || "").toLowerCase();
+  if (value === "resident_not_ready") return "Open Oyi on the test iPhone, tap Receive test calls, then wait for Ready and try again.";
+  if (value === "not_available") return "This operator, home or test window is not approved for calling.";
+  if (value === "rtc_unavailable") return "The resident accepted, but audio setup is unavailable. Try again.";
+  if (value === "temporarily_unavailable") return "The call service could not check this request. Try again in a moment.";
+  if (value === "test_session_already_enabled") return "The call pilot is already active in another tab. End that attempt first.";
+  if (value === "retry_later") return "Wait a few seconds before dialing again.";
   if (/notallowed|permission denied|microphone/.test(value)) return "Microphone access is required to connect the call.";
-  if (/offline|unavailable|not_registered|not_online|not_ready/.test(value)) return "The resident’s test phone or the calling pilot is not ready.";
+  if (/offline|unavailable|not_registered|not_online|not_ready/.test(value)) return "The connection to the call service dropped. Check the connection and try again.";
   if (/busy|registered|in_progress/.test(value)) return "A test call or pilot session is already active.";
   if (/forbidden|not_allowed|unauthorized|permission/.test(value)) return "This account or home is not approved for the pilot.";
   if (/timeout|expired/.test(value)) return "The test call timed out.";
@@ -105,7 +111,12 @@ export class FacilityInternalCall {
     if (!this.matching(state?.callId) || state.homeId !== this.input.homeId) return;
     if (state.state === "ended") {
       const message = state.reason === "declined" ? "The resident declined the call."
-        : state.reason === "timeout" || state.reason === "missed" ? "The resident didn’t answer." : "Call ended.";
+        : ["timeout", "missed", "unanswered"].includes(state.reason || "") ? "The resident didn’t answer."
+        : state.reason === "disconnected" ? "The call connection dropped. Open Oyi on the iPhone and make sure it is ready before trying again."
+        : state.reason === "rtc_unavailable" ? "The resident accepted, but audio setup was unavailable."
+        : ["pilot_expired", "pilot_timeout"].includes(state.reason || "") ? "The call test window ended."
+        : state.reason === "no_longer_authorized" ? "This test pair is no longer authorized."
+        : "Call ended.";
       this.close();
       this.update("ended", message);
       return;
@@ -125,7 +136,7 @@ export class FacilityInternalCall {
           clearTimeout(this.timer);
           this.update("connected");
         } else if (peer.connectionState === "failed" || peer.connectionState === "closed") this.fail(new Error("Call setup failed"));
-        else if (peer.connectionState === "disconnected") this.deadline(CONNECT_MS);
+        else if (peer.connectionState === "disconnected") { this.update("reconnecting"); this.deadline(CONNECT_MS); }
       };
       peer.onicecandidate = event => {
         if (!event.candidate || !this.matching(state.callId)) return;
@@ -170,6 +181,12 @@ export class FacilityInternalCall {
         else if (this.remoteCandidates.length < MAX_CANDIDATES) this.remoteCandidates.push(candidate);
       }
     } catch (error) { this.fail(error); }
+  }
+
+  setMuted(muted: boolean) {
+    const tracks = this.local?.getAudioTracks() || [];
+    tracks.forEach(track => { track.enabled = !muted; });
+    return tracks.length > 0;
   }
 
   hangup() {
