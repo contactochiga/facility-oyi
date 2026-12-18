@@ -1,5 +1,7 @@
 "use client";
 
+import { facilityMessageUnread } from "@/lib/facilityMessageUnread";
+
 import { useCallback, useEffect, useId, useState } from "react";
 import { Bell, MessageSquare } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
@@ -41,7 +43,7 @@ export default function ShellTopbar({ actionsOnly = false, scoped = false }: { a
   const pathname = usePathname() || "/overview";
   const [openNotif, setOpenNotif] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
-  const messageCount = useFacilityMessageInbox(canMessages).reduce((sum, item) => sum + Number(item.unread_count || 0), 0);
+  const messageCount = useFacilityMessageInbox(canMessages).reduce((sum, item) => sum + facilityMessageUnread(item).total, 0);
 
   const activeDomain = FACILITY_MODULES.find((item) =>
     pathname === item.href || item.startsWith?.some((prefix) => pathname.startsWith(prefix))

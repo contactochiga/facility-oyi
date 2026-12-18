@@ -1,3 +1,5 @@
+
+import { facilityMessageUnread } from "@/lib/facilityMessageUnread";
 import API from "./api";
 import { communityService } from "./communityService";
 import { messagesService, type ModerationReport, type ThreadLite } from "./messagesService";
@@ -28,7 +30,7 @@ function isResidentThread(thread: ThreadLite) {
 
 function sumUnreadMessages(threads: ThreadLite[]) {
   return (threads || []).reduce(
-    (sum, thread) => sum + Number(thread?.unread_count || 0),
+    (sum, thread) => sum + facilityMessageUnread(thread).total,
     0
   );
 }
@@ -36,7 +38,7 @@ function sumUnreadMessages(threads: ThreadLite[]) {
 function countUnreadResidentThreads(threads: ThreadLite[]) {
   return (threads || []).filter(
     (thread) =>
-      isResidentThread(thread) && Number(thread?.unread_count || 0) > 0
+      isResidentThread(thread) && facilityMessageUnread(thread).total > 0
   ).length;
 }
 

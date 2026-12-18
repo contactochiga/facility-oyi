@@ -1,5 +1,7 @@
 "use client";
 
+import { facilityMessageUnread } from "@/lib/facilityMessageUnread";
+
 import { homeConversation, homeConversationLink } from "@/lib/facilityInboxScope";
 import { useFacilityMessageInbox } from "@/services/useFacilityMessageInbox";
 import type { ThreadLite } from "@/services/messagesService";
@@ -100,8 +102,10 @@ function Metric({ icon, label, value, detail }: { icon: React.ReactNode; label: 
 }
 
 function HomeMessageShortcut({ thread }: { thread: ThreadLite }) {
-  const unread = Number(thread.unread_count || 0);
-  const label = unread > 0 ? `Open resident conversation (${unread} unread)` : "Open resident conversation";
+  const counts = facilityMessageUnread(thread);
+  const unread = counts.total;
+  const label = counts.missed > 0 ? `Open resident conversation (${unread} unread, ${counts.missed} missed ${counts.missed === 1 ? "call" : "calls"})` :
+    unread > 0 ? `Open resident conversation (${unread} unread)` : "Open resident conversation";
   return <Link prefetch={false} href={homeConversationLink(thread)} title={label} aria-label={label} className={`relative ${styles.iconButton}`}>
     <MessageSquare className="size-4"/>
     {unread > 0 ? <span aria-hidden="true" data-home-message-unread className="absolute right-0.5 top-0.5 size-2 rounded-full bg-emerald-500"/> : null}
@@ -358,7 +362,7 @@ export default function FacilityStructureWorkspace() {
           <span className={styles.homeStatus} data-occupied={occupancyReady && occupied(home)}>{occupancyLabel(home, occupancyReady)}</span>
           {expanded ? <ChevronDown className="size-4 shrink-0"/> : <ChevronRight className="size-4 shrink-0"/>}
         </button>
-        {conversation ? <HomeMessageShortcut thread={conversation}/> : null}
+        {conversation && !(expanded && primary?.users?.id === conversation.peer?.id) ? <HomeMessageShortcut thread={conversation}/> : null}
         <div className="relative">
           <button type="button" className={styles.iconButton} onClick={() => setMenuHome(menuOpen ? null : home.id)} aria-label={`More actions for ${home.name || "Home"}`} aria-expanded={menuOpen}><EllipsisVertical className="size-4"/></button>
           {menuOpen ? <div className={styles.homeMenu}>

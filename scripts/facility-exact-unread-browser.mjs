@@ -12,6 +12,9 @@ const jwt = `fixture.${Buffer.from(JSON.stringify({ id: actor, estate_id: estate
 await context.addCookies([{ name: "oyi_facility_token", value: jwt, url: app }]);
 await context.addInitScript(token => localStorage.setItem("oyi_facility_token", token), jwt);
 const counts = { [threadA]: 1, [threadB]: 2 };
+const missedFixture = process.env.FACILITY_FIXTURE_MISSED === "true";
+const missed = { [threadA]: missedFixture ? 1 : 0, [threadB]: 0 };
+const aUnreadLabel = missedFixture ? "Open resident conversation (2 unread, 1 missed call)" : "Open resident conversation (1 unread)";
 const reads = [];
 const names = { [homeA]: "Flat 120", [homeB]: "Flat 121" };
 const threads = { [threadA]: homeA, [threadB]: homeB };
@@ -45,18 +48,24 @@ await context.route("**/*", async route => {
   };
   else if (path === "/me/context") json = { id: actor, user: { id: actor, role: "estate_admin", estate_id: estate }, estate_id: estate, estate: estateRecord };
   else if (path === "/facility/overview") json = { estate: estateRecord };
+  else if (path === `/facility/homes/${homeA}/rooms`) json = { rooms: [] };
+  else if (path === `/facility/homes/${homeA}/users`) json = {
+    home_id:homeA, users:[{user_id:resident,status:"active",role:"owner",users:people}], invites:[], can_manage:false,
+  };
   else if (path.endsWith("/residents")) json = { residents: [people] };
   else if (path === "/messages/inbox") json = { threads: Object.entries(threads).map(([id, home_id]) => ({
-    id, estate_id: estate, home_id, kind: "direct", peer: people, unread_count: counts[id],
+    id, estate_id: estate, home_id, kind: "direct", peer: people, unread_count: counts[id], ...(missedFixture ? { unread_missed_call_count:missed[id] } : {}),
     last_message: { id: messageId(id), sender_id: resident, body: bodies[id], created_at: "2026-12-18T15:00:00Z" },
   })) };
   else if (path.startsWith("/messages/thread/")) {
     const [, , , thread, action] = path.split("/");
-    if (action === "messages") json = { messages: [{ id: messageId(thread), thread_id: thread, sender_id: resident, body: bodies[thread], created_at: "2026-12-18T15:00:00Z" }] };
+    if (action === "messages") json = { messages: [
+      ...(missedFixture && thread===threadA ? [{id:id(39),thread_id:thread,sender_id:null,message_type:"system_call",body:"Missed voice call",metadata:{call:{kind:"voice",mode:"standard",callerId:resident,outcome:"missed"}},created_at:"2026-12-18T14:30:00Z"}] : []),
+      { id: messageId(thread), thread_id: thread, sender_id: resident, body: bodies[thread], created_at: "2026-12-18T15:00:00Z" }] };
     else if (action === "read") {
       const through = request.postDataJSON()?.through_message_id;
       reads.push({ thread, through });
-      if (through === messageId(thread)) { counts[thread] = 0; json = { ok: true }; } else json = { ok: false };
+      if (through === messageId(thread)) { counts[thread] = 0; missed[thread]=0; json = { ok: true }; } else json = { ok: false };
     }
   }
   return route.fulfill({ json, headers });
@@ -67,11 +76,17 @@ try {
   await page.goto(app + "/estate-structure");
   const a = page.locator("[data-home-row]", { hasText: names[homeA] });
   const b = page.locator("[data-home-row]", { hasText: names[homeB] });
-  await a.getByRole("link", { name: "Open resident conversation (1 unread)" }).waitFor();
+  await a.getByRole("link", { name: aUnreadLabel }).waitFor();
   await b.getByRole("link", { name: "Open resident conversation (2 unread)" }).waitFor();
   const header = page.getByRole("button", { name: "Messages", exact: true }).first();
-  await header.getByText("3", { exact: true }).waitFor();
-  await a.getByRole("link", { name: "Open resident conversation (1 unread)" }).click();
+  await header.getByText(missedFixture ? "4" : "3", { exact: true }).waitFor();
+  if(missedFixture){
+    assert.equal(await a.locator("[data-home-message-unread]").count(),1);
+    await a.getByRole("button",{name:/Flat 120/}).first().click();
+    await a.locator("[data-home-detail]").getByRole("link",{name:aUnreadLabel}).waitFor();
+    assert.equal(await a.locator("[data-home-message-unread]").count(),1);
+  }
+  await a.getByRole("link", { name: aUnreadLabel }).click();
   await page.getByText(bodies[threadA], { exact: true }).last().waitFor();
   if (avatarFixture) {
     const images = page.locator(`img[src="${goodAvatar}"]`);
@@ -84,6 +99,11 @@ try {
     console.log("Avatar fixture: broken primary URL falls back to exact peer image in inbox, header and incoming message.");
   }
   await header.getByText("2", { exact: true }).waitFor();
+  if(missedFixture){
+    await page.getByText("Missed",{exact:true}).waitFor();
+    assert.equal(missed[threadA],0);
+    assert.equal(counts[threadB],2);
+  }
   assert.ok(reads.length >= 1 && reads.every(row => row.thread === threadA && row.through === messageId(threadA)));
   assert.equal(counts[threadB], 2);
   await page.goto(app + "/estate-structure");
