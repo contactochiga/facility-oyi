@@ -15,7 +15,7 @@ import { hasPermission } from "@/lib/oyiFoundation";
 import ConsumerIdentityOrb from "@/components/oyi-shell/ConsumerIdentityOrb";
 import FacilityAssistantSheet from "@/components/shell/FacilityAssistantSheet";
 import { getFacilityConversationScopeKey, useFacilityConversationStore } from "@/store/useFacilityConversationStore";
-import { Activity, Building2, ChevronDown, Check, Plus, CircleEllipsis, LogOut, DoorOpen, FlaskConical, House, LayoutGrid, Menu, Settings, ShieldCheck, Users, Wallet, Wrench, X, Zap } from "lucide-react";
+import { Activity, Building2, ChevronDown, Check, Plus, Ellipsis, LogOut, DoorOpen, FlaskConical, House, LayoutGrid, Menu, Settings, ShieldCheck, Users, Wallet, Wrench, X, Zap } from "lucide-react";
 import { FACILITY_MODULES, facilityModuleForPath, visibleModules } from "@/lib/moduleRegistry";
 import { useContextStore } from "@/store/useContextStore";
 import { useSessionStore } from "@/store/useSessionStore";
@@ -36,6 +36,49 @@ export default function FacilityHomePreview({ workspace, children }: { workspace
   const scope = estate && token ? JSON.stringify([user?.id, estate.estate_id, estate.home_id, token]) : null;
   const modules = visibleModules(user, FACILITY_MODULES);
   return <Preview key={scope ?? "no-scope"} context={estate} modules={modules} workspace={workspace}>{children}</Preview>;
+}
+
+function DesktopMore({ modules, active }: { modules: typeof FACILITY_MODULES; active?: string }) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const pathname = usePathname();
+  const [position, setPosition] = useState<{ left: number; top: number } | null>(null);
+  useEffect(() => setPosition(null), [pathname]);
+  useEffect(() => {
+    if (!position) return;
+    const outside = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!trigger.current?.contains(target) && !panel.current?.contains(target)) setPosition(null);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") { setPosition(null); trigger.current?.focus(); }
+    };
+    const resize = () => setPosition(null);
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    window.addEventListener("resize", resize);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+      window.removeEventListener("resize", resize);
+    };
+  }, [position]);
+  useEffect(() => { if (position) panel.current?.querySelector("a")?.focus(); }, [position]);
+  return <>
+    <button ref={trigger} className="fcp-more-trigger" type="button" title="More" aria-label="More workspaces" aria-expanded={Boolean(position)} aria-controls="facility-more-panel" onClick={() => {
+      if (position) { setPosition(null); return; }
+      const rect = trigger.current?.getBoundingClientRect();
+      if (!rect) return;
+      const height = Math.min(modules.length * 44 + 12, Math.max(0, window.innerHeight - 16), 396);
+      setPosition({ left: Math.min(rect.right + 9, window.innerWidth - 224), top: Math.max(8, Math.min(rect.top, window.innerHeight - height - 8)) });
+    }}><Ellipsis size={20}/></button>
+    {position && <div ref={panel} id="facility-more-panel" aria-label="Additional workspaces" className="fcp-more-panel" style={position} onBlur={event => {
+      if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== trigger.current) setPosition(null);
+    }}>{modules.map(item => {
+      const Icon = icons[item.key as keyof typeof icons] ?? Activity;
+      return <Link key={item.key} href={item.href} aria-current={active === item.key ? "page" : undefined} onClick={() => { setPosition(null); trigger.current?.focus(); }}><Icon size={18}/><span>{item.label}</span></Link>;
+    })}</div>}
+  </>;
 }
 
 function Preview({ context, modules, workspace, children }: {
@@ -107,7 +150,7 @@ function Preview({ context, modules, workspace, children }: {
       const Icon = icons[item.key as keyof typeof icons] ?? Activity;
       return <Link key={item.key} href={item.href} onClick={() => setNavOpen(false)} title={item.label} aria-label={item.label} aria-current={currentModule?.key === item.key ? "page" : undefined}><Icon size={20}/>{!compact && item.label}</Link>;
     })}
-    <details><summary title="More workspaces"><CircleEllipsis size={20}/>{!compact && "More"}</summary><div>{modules.filter(item => !prime.includes(item.key)).map(item => <Link key={item.key} href={item.href} onClick={() => setNavOpen(false)} aria-current={currentModule?.key === item.key ? "page" : undefined}>{item.label}</Link>)}</div></details>
+    {modules.some(item => !prime.includes(item.key)) && (compact ? <DesktopMore modules={modules.filter(item => !prime.includes(item.key))} active={currentModule?.key} /> : <details><summary title="More workspaces"><Ellipsis size={20}/> More</summary><div>{modules.filter(item => !prime.includes(item.key)).map(item => <Link key={item.key} href={item.href} onClick={() => setNavOpen(false)} aria-current={currentModule?.key === item.key ? "page" : undefined}>{item.label}</Link>)}</div></details>)}
   </nav>;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -130,6 +173,17 @@ function Preview({ context, modules, workspace, children }: {
   const avatar = [user?.avatar_url, user?.profile_image_url].find(value => value && /^https:\/\//i.test(value)) || "";
   const [failedAvatar, setFailedAvatar] = useState("");
   const [confirmLogout, setConfirmLogout] = useState(false);
+  const shellRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const dismiss = (event: PointerEvent) => {
+      const target = event.target as Node;
+      shellRef.current?.querySelectorAll<HTMLDetailsElement>("details.fcp-account[open]").forEach(menu => {
+        if (!menu.contains(target)) { menu.open = false; setConfirmLogout(false); }
+      });
+    };
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
+  }, []);
   const estateName = context?.estate?.name?.trim() || (context ? "Verified facility" : "Facility unavailable");
   const closeDisclosure = (element: HTMLDetailsElement) => {
     element.open = false;
@@ -166,11 +220,11 @@ function Preview({ context, modules, workspace, children }: {
       {alternate && <Link href={alternate[0]} onClick={() => setNavOpen(false)} aria-current={pathname === alternate[0] ? "page" : undefined}>{alternate[1]}</Link>}</nav>}
     <div ref={setSectionHost} />
   </div>;
-  return <section data-theme={theme} data-home={workspace ? undefined : "true"} data-workspace={workspace} className={workspace ? "fcp fcp-workspace" : "fcp"} onKeyDown={event => { if (event.key === "Escape") setNavOpen(false); }}>
+  return <section ref={shellRef} data-theme={theme} data-home={workspace ? undefined : "true"} data-workspace={workspace} className={workspace ? "fcp fcp-workspace" : "fcp"} onKeyDown={event => { if (event.key === "Escape") setNavOpen(false); }}>
     <aside className="fcp-rail"><ConsumerIdentityOrb /><button type="button" aria-label={workspace ? "Toggle workspace sections" : "Toggle conversations"} aria-expanded={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16" style={{transform: historyOpen ? undefined : "translateX(6px)"}}/></svg></button>{workspaceLinks(true)}{accountMenu}</aside>
     {historyOpen && (!workspace || !mobile) && <aside className="fcp-history" aria-label={workspace ? "Workspace sections" : "Conversation history"}>{workspace ? sections : <div className="fcp-history-stack">{historyPanel}{context && <p className="fcp-history-location">{estateName}</p>}</div>}</aside>}
     <div className="fcp-main" inert={navOpen}>
-      <header><button ref={menuRef} className="fcp-menu" type="button" aria-label="Open menu" aria-expanded={navOpen} onClick={() => setNavOpen(true)}><Menu size={21}/></button><span className="fcp-brand"><strong>Oyi</strong><small>Facility Operations</small></span>{estatePicker}
+      <header><button ref={menuRef} className="fcp-menu" type="button" aria-label="Open menu" aria-expanded={navOpen} onClick={() => setNavOpen(true)}><Menu size={21}/></button><span className="fcp-brand"><strong>Oyi</strong><small className="sr-only">Facility Operations</small></span>{estatePicker}
       <div className="fcp-header-actions">{(workspace || context) && <ShellTopbar actionsOnly scoped={!workspace} />}{!workspace && !historyOpen && !mobile && <button className="fcp-header-new" type="button" aria-label="New conversation" disabled={!ready || busy} onClick={() => open(null)}><Plus size={20}/></button>}</div></header>
       {workspace ? <FacilityShellProvider openMenu={() => setNavOpen(true)}>
         <main className="fcp-workspace-content"><FacilitySectionTarget.Provider value={{ host: sectionHost, mobile, closeMenu: () => setNavOpen(false) }}>{children}</FacilitySectionTarget.Provider></main>
