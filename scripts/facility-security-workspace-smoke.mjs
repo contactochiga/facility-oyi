@@ -1,36 +1,45 @@
 #!/usr/bin/env node
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { runInNewContext } from "node:vm";
+import ts from "typescript";
 
-const page = await readFile(new URL("../app/(protected)/security-access/page.tsx", import.meta.url), "utf8");
-const compatibility = await readFile(new URL("../app/(protected)/security/page.tsx", import.meta.url), "utf8");
-const attention = await readFile(new URL("../services/facilityAttentionService.ts", import.meta.url), "utf8");
-const camera = await readFile(new URL("../services/cameraService.ts", import.meta.url), "utf8");
-const visitor = await readFile(new URL("../services/visitorService.ts", import.meta.url), "utf8");
-const shellTopbar = await readFile(new URL("../components/shell/ShellTopbar.tsx", import.meta.url), "utf8");
-const contextualOyi = await readFile(new URL("../components/shell/FacilityContextualOyiButton.tsx", import.meta.url), "utf8");
+const read = path => readFile(new URL("../" + path, import.meta.url), "utf8");
+const [page, compatibility, shell, source, visitor, camera, chat] = await Promise.all([
+  "app/(protected)/security-access/page.tsx", "app/(protected)/security/page.tsx",
+  "app/(protected)/oyi-home-preview/FacilityHomePreview.tsx", "lib/moduleRegistry.ts",
+  "services/visitorService.ts", "services/cameraService.ts", "components/shell/FacilityContextualOyiButton.tsx",
+].map(read));
 
+const registry = {};
+runInNewContext(ts.transpile(source, { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.CommonJS }), {
+  exports: registry, require: () => ({ hasPermission: (actor, name) => actor?.permissions?.includes(name) ?? false }),
+});
+for (const path of ["/security-access", "/security", "/traffic", "/visitors", "/environment", "/cameras", "/cameras/feed"]) {
+  assert.equal(registry.facilityModuleForPath(path)?.key, "security-access", path);
+}
+for (const path of ["/security-accessories", "/traffic-other", "/environmental", "/cameras-other"]) {
+  assert.equal(registry.facilityModuleForPath(path), undefined, path);
+}
+assert.equal(registry.facilityModuleForPath("/hardware-devices")?.key, "hardware-devices");
+assert.equal(registry.facilityModuleForPath("/estate-structure")?.key, "estate-structure");
+for (const permission of ["cameras.view", "visitors.manage", "devices.read", "estates.read"]) {
+  assert.ok(registry.visibleModules({ permissions: [permission] }, registry.FACILITY_MODULES).some(module => module.key === "security-access"));
+}
+assert.ok(!registry.visibleModules({ permissions: ["wallets.read"] }, registry.FACILITY_MODULES).some(module => module.key === "security-access"));
 assert.match(compatibility, /redirect\("\/security-access"\)/);
-for (const section of ["Security Attention", "Camera Health & Events", "Security Incidents", "Emergency Actions", "Quick Actions", "Attention Lane"]) assert.match(page, new RegExp(section));
-for (const source of ["platformIncidents", "notificationService.unread", "loadFacilityAttention", "cameraService.listByEstate", "cameraService.listEvents"]) assert.match(page, new RegExp(source.replace(".", "\\.")));
+assert.match(shell, /aria-label="Security & Access sections"/);
+assert.match(shell, /!securityWorkspace \|\| context/);
+assert.match(page, /context\.estate_id === user\.estate_id/);
+assert.match(page, /notificationService\.unread\(true\)/);
+assert.match(page, /value \?\? "Unavailable"/);
+assert.match(page, /FacilityContextualOyiButton/);
+assert.match(chat, /Summarize security conditions and response priorities/);
 assert.match(page, /visitorService\.lockdown\("emergency"\)/);
 assert.match(visitor, /\/facility\/visitors\/actions\/lockdown/);
 assert.match(page, /Confirm emergency lockdown/);
+assert.match(page, /requestInFlight\.current/);
 assert.match(page, /aria-modal="true"/);
-assert.match(page, /href="\/cameras"/);
-assert.match(page, /href="\/alerts"/);
-assert.match(page, /facility-intelligence\?module=attention/);
-assert.doesNotMatch(page, /Verify visitor|View gate flow|Visitor verification queue|Open visitor queue/);
-assert.doesNotMatch(page, /visitorService\.listToday|visitorService\.list\(/);
-assert.match(page, /facility:realtime-event/);
-assert.match(page, /FacilityMetricCard/);
-assert.doesNotMatch(page, /<Topbar[^>]+strip=/);
-assert.match(attention, /security_exception/);
-assert.match(attention, /href: "\/cameras"/);
 assert.match(camera, /createCameraMediaReadClient/);
-assert.doesNotMatch(page, /rtsp:\/\/|storage_key|access_token|password/);
-assert.doesNotMatch(page, /const\s+(?:cameras|incidents|attention)\s*=\s*\[[^\]]+\]/s);
-assert.match(shellTopbar, /"security-access": "Cameras, incidents and emergency operations"/);
-assert.match(contextualOyi, /Summarize security conditions and response priorities/);
-
-console.log("Facility Security workspace smoke passed.");
+assert.doesNotMatch(page, /rtsp:\/\/|storage_key|access_token|password|All clear/);
+console.log("Unified Facility Security & Access smoke passed.");

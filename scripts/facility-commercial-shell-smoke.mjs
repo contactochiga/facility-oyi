@@ -17,8 +17,8 @@ const legacyRoute = await readFile(new URL("../app/(protected)/facility-intellig
 
 const expected = [
   ["Overview", "/overview"], ["Buildings", "/estate-structure"],
-  ["Assets", "/hardware-devices"], ["Security", "/security-access"], ["Utilities", "/services"],
-  ["Environment", "/environment"], ["Access", "/traffic"], ["Maintenance", "/maintenance"],
+  ["Assets", "/hardware-devices"], ["Security & Access", "/security-access"], ["Utilities", "/services"],
+  ["Maintenance", "/maintenance"],
   ["Community", "/community"], ["Finance", "/wallets"],
 ];
 
