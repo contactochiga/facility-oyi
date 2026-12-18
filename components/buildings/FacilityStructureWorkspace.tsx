@@ -139,7 +139,7 @@ function HomeSummary({ home, rooms, members, roomRead, memberRead, sources, canV
       </div> : null}
       <button type="button" onClick={onManageAccess} className={styles.quiet}>Manage Access</button>
     </div>
-    <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-semibold">Utilities & meters</h4>{canViewUtilities ? <Link href="/services" className={styles.textLink}>Open Utilities</Link> : null}</div>
+    <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-sm font-semibold">Utilities & meters</h4>{canViewUtilities ? <Link href={`/services?home_id=${encodeURIComponent(home.id)}`} className={styles.textLink}>Open Utilities</Link> : null}</div>
     <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
       {services.map(([Icon, label, key, legacy]) => <UtilityState key={key} icon={Icon} label={label} binding={home.service_bindings?.[key]} legacy={legacy} sourceReady={sources.service_accounts === "available"}/>)}
     </div>
