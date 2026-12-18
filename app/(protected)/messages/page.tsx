@@ -45,6 +45,7 @@ import {
   Radio,
   Search,
   Send,
+  ShieldAlert,
   Smile,
   Wifi,
   Wrench,
