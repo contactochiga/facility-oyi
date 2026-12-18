@@ -42,3 +42,27 @@
 /* Apply shared operational tokens in adopted workspaces without rewriting workflow controls. */
 .fcp-workspace-content{--ois-canvas:var(--bg);--ois-canvas-raised:var(--panel);--ois-surface:var(--card);--ois-surface-raised:var(--panel);--ois-border-default:var(--line);--ois-border-subtle:var(--line);--ois-text-muted:var(--muted)}
 .fcp-workspace .fcp-icons details>div{max-height:calc(var(--oyi-viewport-height,100dvh) * .58);overflow:auto;overscroll-behavior:contain}
+
+/* Older operator pages use Tailwind neutrals. Translate reading surfaces only:
+   leave filled buttons, dialog surfaces, media, and the Twin/standalone tools alone. */
+.fcp-workspace[data-theme=light]{--legacy-reading-ink:var(--ink);--legacy-reading-muted:var(--muted);--legacy-reading-line:var(--line);--legacy-reading-card:var(--card)}
+@media(prefers-color-scheme:light){.fcp-workspace[data-theme=system]{--legacy-reading-ink:var(--ink);--legacy-reading-muted:var(--muted);--legacy-reading-line:var(--line);--legacy-reading-card:var(--card)}}
+.fcp-workspace[data-theme=light]:not([data-workspace=assets],[data-workspace=maintenance],[data-workspace=facility-workspace]) .fcp-workspace-content
+  :is(h1,h2,h3,h4,p,span,b,strong,small,dt,dd,th,td,label,input,textarea,div):is(.text-white,.text-zinc-100,.text-zinc-200,.text-zinc-300):not(:where([role=dialog],[role=dialog] *,[class*="bg-[#"],[class*="bg-[#"] *,[class*="bg-zinc-9"],[class*="bg-zinc-9"] *,[class*="bg-black/5"],[class*="bg-black/5"] *,[class*="bg-black/6"],[class*="bg-black/6"] *,[class*="bg-gradient"],[class*="bg-gradient"] *,[class*="bg-blue-"],[class*="bg-blue-"] *,[class*="bg-sky-"],[class*="bg-sky-"] *,[class*="bg-emerald-"],[class*="bg-emerald-"] *,[class*="bg-rose-"],[class*="bg-rose-"] *,[class*="bg-red-"],[class*="bg-red-"] *)){
+    color:var(--legacy-reading-ink)
+}
+.fcp-workspace[data-theme=light]:not([data-workspace=assets],[data-workspace=maintenance],[data-workspace=facility-workspace]) .fcp-workspace-content
+  :is(.text-zinc-400,.text-zinc-500,.text-zinc-600):not(:where([role=dialog],[role=dialog] *,[class*="bg-[#"],[class*="bg-[#"] *,[class*="bg-zinc-9"],[class*="bg-zinc-9"] *,[class*="bg-black/6"],[class*="bg-black/6"] *,[class*="bg-gradient"],[class*="bg-gradient"] *)){
+    color:var(--legacy-reading-muted)
+}
+
+@media(prefers-color-scheme:light){
+.fcp-workspace[data-theme=system]:not([data-workspace=assets],[data-workspace=maintenance],[data-workspace=facility-workspace]) .fcp-workspace-content
+  :is(h1,h2,h3,h4,p,span,b,strong,small,dt,dd,th,td,label,input,textarea,div):is(.text-white,.text-zinc-100,.text-zinc-200,.text-zinc-300):not(:where([role=dialog],[role=dialog] *,[class*="bg-[#"],[class*="bg-[#"] *,[class*="bg-zinc-9"],[class*="bg-zinc-9"] *,[class*="bg-black/5"],[class*="bg-black/5"] *,[class*="bg-black/6"],[class*="bg-black/6"] *,[class*="bg-gradient"],[class*="bg-gradient"] *,[class*="bg-blue-"],[class*="bg-blue-"] *,[class*="bg-sky-"],[class*="bg-sky-"] *,[class*="bg-emerald-"],[class*="bg-emerald-"] *,[class*="bg-rose-"],[class*="bg-rose-"] *,[class*="bg-red-"],[class*="bg-red-"] *)){
+    color:var(--legacy-reading-ink)
+}
+.fcp-workspace[data-theme=system]:not([data-workspace=assets],[data-workspace=maintenance],[data-workspace=facility-workspace]) .fcp-workspace-content
+  :is(.text-zinc-400,.text-zinc-500,.text-zinc-600):not(:where([role=dialog],[role=dialog] *,[class*="bg-[#"],[class*="bg-[#"] *,[class*="bg-zinc-9"],[class*="bg-zinc-9"] *,[class*="bg-black/6"],[class*="bg-black/6"] *,[class*="bg-gradient"],[class*="bg-gradient"] *)){
+    color:var(--legacy-reading-muted)
+}
+}
