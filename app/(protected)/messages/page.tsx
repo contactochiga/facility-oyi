@@ -428,7 +428,10 @@ export default function FacilityMessagesPage() {
                     key={item.key}
                     type="button"
                     aria-pressed={category === item.key}
-                    onClick={() => setCategory(item.key)}
+                    onClick={() => {
+                      setCategory(item.key);
+                      if (!window.matchMedia("(min-width:1180px)").matches) selectThread(null);
+                    }}
                     className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition ${category === item.key ? "border-sky-400/35 bg-sky-500/10 text-[var(--fm-link)]" : "border-[var(--fm-line)] bg-[var(--fm-panel)] text-[var(--fm-muted)] hover:text-[var(--fm-ink)]"}`}
                   >
                     {item.label}<span className="text-[10px] text-[var(--fm-muted)]">{count}</span>
