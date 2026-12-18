@@ -1,4 +1,5 @@
 import API from "./api";
+import type { FacilityMessageCallTarget } from "@/lib/facilityMessageCall";
 
 function pickError(err: any, fallback: string) {
   return (
@@ -23,6 +24,8 @@ export type ResidentLite = {
 export type ThreadLite = {
   id: string;
   kind: "direct" | "group";
+  home_id?: string | null;
+  call_target?: FacilityMessageCallTarget;
   peer?: ResidentLite | null;
   last_message?: {
     id: string;

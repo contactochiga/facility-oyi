@@ -51,8 +51,13 @@ assert.doesNotMatch(page, /kind:\s*"group"|createGroupThread|createChannel/);
 // just missing credentials) -- the control stays visible but is
 // permanently disabled with an honest reason, never wired to a fake
 // success path.
-assert.match(page, /<Phone /);
-assert.match(page, /disabled title="Voice calling isn't available yet/);
+const pilot = await readFile(new URL("../components/messages/useFacilityThreadPilotCall.tsx", import.meta.url), "utf8");
+assert.match(page, /useFacilityThreadPilotCall\(activeThread, user\?\.id, canRead\)/);
+assert.match(page, /pilotCall\.button/);
+assert.match(page, /pilotCall\.notice/);
+assert.match(pilot, /<Phone /);
+assert.match(pilot, /disabled=\{!available \|\| Boolean\(active\)\}/);
+assert.match(pilot, /NEXT_PUBLIC_OYI_INTERNAL_CALL_PILOT === "true"/);
 assert.doesNotMatch(page, /communicationRuntime|TwilioVoiceAdapter|\/calls["'`]|placeCall\(/);
 
 // Conversation assignment has no backing field on dm_threads and must
