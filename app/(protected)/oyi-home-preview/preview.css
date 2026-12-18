@@ -172,3 +172,14 @@
   .fcp-main>header>.fcp-estate-picker{grid-column:2}
   .fcp-main>header>.fcp-header-actions{grid-column:3}
 }
+
+/* Security & Access: one navigation level per contextual panel. */
+.fcp-security-back{display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 8px;color:var(--muted);font-size:12px;text-decoration:none;border-radius:8px}
+.fcp-security-back:hover{color:var(--ink);background:var(--sel)}
+.fcp-security-back svg,.fcp-contextual[data-security-level=overview] nav a svg{flex-shrink:0}
+.fcp-contextual[data-security-level=overview] nav a svg{margin-inline-start:auto}
+.fcp .fcp-contextual[data-security-level=section] h2{margin-top:5px;padding-top:11px;border-top:1px solid var(--line)}
+.fcp-security-back-mobile{display:none}
+@media(max-width:1023px){
+  .fcp-security-back-mobile{display:inline-flex;min-height:44px;margin:0 0 6px;padding-inline:6px}
+}

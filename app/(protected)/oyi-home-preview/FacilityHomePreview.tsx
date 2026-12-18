@@ -17,7 +17,7 @@ import { hasPermission } from "@/lib/oyiFoundation";
 import ConsumerIdentityOrb from "@/components/oyi-shell/ConsumerIdentityOrb";
 import FacilityAssistantSheet from "@/components/shell/FacilityAssistantSheet";
 import { getFacilityConversationScopeKey, useFacilityConversationStore } from "@/store/useFacilityConversationStore";
-import { Activity, Building2, ChevronDown, Check, Plus, Ellipsis, LogOut, DoorOpen, FlaskConical, House, LayoutGrid, Menu, Settings, ShieldCheck, Users, Wallet, Wrench, X, Zap } from "lucide-react";
+import { Activity, ArrowLeft, Building2, ChevronDown, ChevronRight, Check, Plus, Ellipsis, LogOut, DoorOpen, FlaskConical, House, LayoutGrid, Menu, Settings, ShieldCheck, Users, Wallet, Wrench, X, Zap } from "lucide-react";
 import { FACILITY_MODULES, facilityModuleForPath, visibleModules } from "@/lib/moduleRegistry";
 import { useContextStore } from "@/store/useContextStore";
 import { useSessionStore } from "@/store/useSessionStore";
@@ -212,17 +212,26 @@ function Preview({ context, modules, workspace, children }: {
     <div><strong>Facility location</strong>{context ? <><p className="fcp-estate-selected"><Building2 size={17}/>{estateName}<Check size={15} aria-label="Current facility"/></p><small>Only your verified facility is available. Switching is not enabled.</small></> : <p>No verified facility available.</p>}</div>
   </details>;
   const securityWorkspace = workspace === "security-access";
+  const securityChild = securityWorkspace
+    ? pathname === "/traffic" ? "Visitors & gates"
+      : pathname === "/environment" ? "Environment"
+        : pathname === "/cameras" || pathname.startsWith("/cameras/") ? "Cameras" : null
+    : null;
+  const securityBack = (mobileBar = false) => <Link href="/security-access" className={mobileBar ? "fcp-security-back fcp-security-back-mobile" : "fcp-security-back"} aria-label="Back to Security & Access" onClick={() => setNavOpen(false)}>
+    <ArrowLeft size={16} aria-hidden="true" /><span>Security &amp; Access</span>
+  </Link>;
   const hasSections = securityWorkspace || workspace === "messages" || ["assets", "maintenance", "traffic-mobility", "wallets", "environment-sensors", "community", "automation", "facility-administration"].includes(workspace || "") && pathname === currentModule?.href;
   const sectionLabel = workspace === "messages" ? "Messages" : currentModule && modules.some(item => item.key === currentModule.key) ? (currentModule.key === "security-access" ? "Security & Access" : currentModule.key === "facility-administration" ? "Facility Administration" : currentModule.label) : "Workspace";
   const alternate = currentModule?.key === "utilities" && hasPermission(user, "devices.read") ? ["/water", "Water"] :
     currentModule?.key === "estate-structure" && modules.some(item => item.key === "estate-structure") ? ["/estate-structure?panel=occupancy", "Occupancy"] : null;
-  const sections = <div className="fcp-contextual">
-    <h2>{sectionLabel}</h2>
-    {securityWorkspace && context && modules.some(item => item.key === "security-access") && <nav aria-label="Security & Access sections">
+  const sections = <div className="fcp-contextual" data-security-level={securityWorkspace ? securityChild ? "section" : "overview" : undefined}>
+    {securityChild && securityBack()}
+    <h2>{securityChild || sectionLabel}</h2>
+    {securityWorkspace && !securityChild && context && modules.some(item => item.key === "security-access") && <nav aria-label="Security & Access sections">
       <Link href="/security-access" aria-current={pathname === "/security-access" ? "page" : undefined} onClick={() => setNavOpen(false)}>Overview</Link>
-      {(hasPermission(user, "visitors.manage") || hasPermission(user, "estates.read")) && <Link href="/traffic" aria-current={pathname === "/traffic" ? "page" : undefined} onClick={() => setNavOpen(false)}>Visitors & gates</Link>}
-      {hasPermission(user, "cameras.view") && <Link href="/cameras" aria-current={pathname === "/cameras" ? "page" : undefined} onClick={() => setNavOpen(false)}>Cameras</Link>}
-      {hasPermission(user, "devices.read") && <Link href="/environment" aria-current={pathname === "/environment" ? "page" : undefined} onClick={() => setNavOpen(false)}>Environment</Link>}
+      {(hasPermission(user, "visitors.manage") || hasPermission(user, "estates.read")) && <Link href="/traffic" aria-current={pathname === "/traffic" ? "page" : undefined} onClick={() => setNavOpen(false)}>Visitors &amp; gates <ChevronRight size={14} aria-hidden="true" /></Link>}
+      {hasPermission(user, "cameras.view") && <Link href="/cameras" aria-current={pathname === "/cameras" ? "page" : undefined} onClick={() => setNavOpen(false)}>Cameras <ChevronRight size={14} aria-hidden="true" /></Link>}
+      {hasPermission(user, "devices.read") && <Link href="/environment" aria-current={pathname === "/environment" ? "page" : undefined} onClick={() => setNavOpen(false)}>Environment <ChevronRight size={14} aria-hidden="true" /></Link>}
     </nav>}
     {!hasSections && currentModule && modules.some(item => item.key === currentModule.key) && <nav aria-label={sectionLabel + " sections"}><Link href={currentModule.href} onClick={() => setNavOpen(false)} aria-current={pathname === currentModule.href && !alternate?.[0].includes("?") ? "page" : undefined}>Overview</Link>
       {alternate && <Link href={alternate[0]} onClick={() => setNavOpen(false)} aria-current={pathname === alternate[0] ? "page" : undefined}>{alternate[1]}</Link>}</nav>}
@@ -235,7 +244,7 @@ function Preview({ context, modules, workspace, children }: {
       <header><button ref={menuRef} className="fcp-menu" type="button" aria-label="Open menu" aria-expanded={navOpen} onClick={() => setNavOpen(true)}><Menu size={21}/></button><span className="fcp-brand"><strong>Oyi</strong><small className="sr-only">Facility Operations</small></span>{estatePicker}
       <div className="fcp-header-actions">{(workspace || context) && <ShellTopbar actionsOnly scoped={!workspace} />}{!workspace && !historyOpen && !mobile && <button className="fcp-header-new" type="button" aria-label="New conversation" disabled={!ready || busy} onClick={() => open(null)}><Plus size={20}/></button>}</div></header>
       {workspace ? <FacilityShellProvider openMenu={() => setNavOpen(true)}>
-        <main className="fcp-workspace-content"><FacilitySectionTarget.Provider value={{ host: sectionHost, mobile, closeMenu: () => setNavOpen(false) }}>{children}</FacilitySectionTarget.Provider></main>
+        <main className="fcp-workspace-content">{securityChild && securityBack(true)}<FacilitySectionTarget.Provider value={{ host: sectionHost, mobile, closeMenu: () => setNavOpen(false) }}>{children}</FacilitySectionTarget.Provider></main>
         {(!securityWorkspace || context) && <><FacilityOyiHubLauncher /><FacilityAssistantSheet /></>}
       </FacilityShellProvider> : context ? <FacilityAssistantSheet inline /> : <div className="fcp-intro" role="status"><p>Facility chat requires verified facility context.</p><Link href="/overview">Open Facility Overview</Link></div>}
     </div>

@@ -30,6 +30,16 @@ assert.ok(!registry.visibleModules({ permissions: ["wallets.read"] }, registry.F
 assert.match(compatibility, /redirect\("\/security-access"\)/);
 assert.match(shell, /aria-label="Security & Access sections"/);
 assert.match(shell, /!securityWorkspace \|\| context/);
+assert.match(shell, /securityWorkspace && !securityChild && context/);
+assert.match(shell, /securityChild && securityBack\(\)/);
+assert.match(shell, /securityChild && securityBack\(true\)/);
+assert.match(shell, /aria-label="Back to Security & Access"/);
+assert.match(shell, /securityChild \|\| sectionLabel/);
+assert.match(shell, /<div ref=\{setSectionHost\} \/>/);
+const traffic = await read("app/(protected)/traffic/page.tsx");
+const environment = await read("app/(protected)/environment/page.tsx");
+assert.match(traffic, /<FacilitySectionSlot><nav aria-label="Visitors & gates sections"/);
+assert.match(environment, /<FacilitySectionSlot><nav aria-label="Environment workspace"/);
 assert.match(page, /context\.estate_id === user\.estate_id/);
 assert.match(page, /notificationService\.unread\(true\)/);
 assert.match(page, /value \?\? "Unavailable"/);
