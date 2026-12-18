@@ -86,7 +86,7 @@ for (const key of ["gate_code", "electricity_kct", "electricity_kctn"]) assert.m
 const messages = await readFile(new URL("../app/(protected)/messages/page.tsx", import.meta.url), "utf8");
 assert.match(workspace, /memberRead === "available" \? primaryMember/);
 assert.match(workspace, /primary\.users\.id !== actorId/);
-assert.match(workspace, /messages\?resident=/);
+assert.match(workspace, /homeConversationLink\(thread\)/);
 assert.match(workspace, /disabled title="Calling is not available yet"/);
 assert.doesNotMatch(workspace, /tel:|sms:|openDirect\(|sendMessage\(/);
 assert.match(messages, /residentFocus \? threads\.filter\(thread => thread\.kind === "direct" && thread\.peer\?\.id\?\.toLowerCase\(\) === residentFocus\)/);

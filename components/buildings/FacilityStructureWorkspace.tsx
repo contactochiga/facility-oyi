@@ -1,5 +1,9 @@
 "use client";
 
+import { homeConversation, homeConversationLink } from "@/lib/facilityInboxScope";
+import { useFacilityMessageInbox } from "@/services/useFacilityMessageInbox";
+import type { ThreadLite } from "@/services/messagesService";
+
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -95,9 +99,18 @@ function Metric({ icon, label, value, detail }: { icon: React.ReactNode; label: 
   return <div className={styles.metric}><p>{icon}{label}</p><b>{value}</b><small>{detail}</small></div>;
 }
 
-function HomeSummary({ home, rooms, members, roomRead, memberRead, sources, canViewUtilities, canReadMessages, actorId, onManageAccess, onManageRooms }: {
+function HomeMessageShortcut({ thread }: { thread: ThreadLite }) {
+  const unread = Number(thread.unread_count || 0);
+  const label = unread > 0 ? `Open resident conversation (${unread} unread)` : "Open resident conversation";
+  return <Link prefetch={false} href={homeConversationLink(thread)} title={label} aria-label={label} className={`relative ${styles.iconButton}`}>
+    <MessageSquare className="size-4"/>
+    {unread > 0 ? <span aria-hidden="true" data-home-message-unread className="absolute right-0.5 top-0.5 size-2 rounded-full bg-emerald-500"/> : null}
+  </Link>;
+}
+
+function HomeSummary({ home, rooms, members, roomRead, memberRead, sources, canViewUtilities, canReadMessages, actorId, conversation, onManageAccess, onManageRooms }: {
   home: HomeRecord; rooms: RoomRecord[]; members: HomeMembershipRow[]; roomRead?: ContextRead; memberRead?: ContextRead;
-  sources: Record<string, string>; canViewUtilities: boolean; canReadMessages: boolean; actorId?: string; onManageAccess: () => void; onManageRooms: () => void;
+  sources: Record<string, string>; canViewUtilities: boolean; canReadMessages: boolean; actorId?: string; conversation?: ThreadLite | null; onManageAccess: () => void; onManageRooms: () => void;
 }) {
   const primary = memberRead === "available" ? primaryMember(members, home.resident_id) : undefined;
   const resident = primary?.users?.full_name || primary?.users?.username || home.primary_resident_name || home.resident_name;
@@ -117,7 +130,7 @@ function HomeSummary({ home, rooms, members, roomRead, memberRead, sources, canV
       <Identity key={photo || resident || home.id} photo={photo} name={resident}/>
       <div className="min-w-0 flex-1"><p className="text-sm font-medium">{resident || (memberRead === "available" && !memberCount ? "No active resident" : "Resident details unavailable")}</p><p className="text-xs text-[var(--muted)]">{memberCount == null ? "Membership count unavailable" : `${memberCount} active member${memberCount === 1 ? "" : "s"}`}{primary?.role ? ` · ${primary.role}` : ""}</p></div>
       {contact ? <div className="flex items-center gap-1" aria-label="Resident communication">
-        <Link prefetch={false} href={`/messages?resident=${encodeURIComponent(contact)}`} title="Find messages with this resident" aria-label="Find messages with this resident" className={styles.iconButton}><MessageSquare className="size-4"/></Link>
+        {conversation?.peer?.id === contact ? <HomeMessageShortcut thread={conversation}/> : <Link href="/messages" title="Open Messages" aria-label="Open Messages" className={styles.iconButton}><MessageSquare className="size-4"/></Link>}
         <button type="button" disabled title="Calling is not available yet" aria-label="Call resident (unavailable)" className={`${styles.iconButton} cursor-not-allowed opacity-50`}><Phone className="size-4"/></button>
       </div> : null}
       <button type="button" onClick={onManageAccess} className={styles.quiet}>Manage Access</button>
@@ -234,6 +247,7 @@ function HomeEditor({ home, buildings, residents, canAssign, form, saving, error
 export default function FacilityStructureWorkspace() {
   const searchParams = useSearchParams();
   const user = useSessionStore(state => state.user);
+  const inbox = useFacilityMessageInbox(hasPermission(user, "community.read"));
   const canRegister = hasPermission(user, "homes.write");
   const canAssign = hasPermission(user, "staff.manage");
   const canViewUtilities = hasPermission(user, "estates.read") || hasPermission(user, "devices.read");
@@ -326,6 +340,9 @@ export default function FacilityStructureWorkspace() {
     const menuOpen = menuHome === home.id;
     const resident = residents.find(item => item.id === home.resident_id);
     const primary = contextRead[home.id]?.members === "available" ? primaryMember(membersByHome[home.id] || [], home.resident_id) : undefined;
+    const residentId = primary?.users?.id || home.resident_id;
+    const conversation = residentId !== user?.id && data?.estate?.id === user?.estate_id
+      ? homeConversation(inbox, data?.estate?.id, home.id, residentId) : null;
     const photo = primary?.users?.profile_image_url || primary?.users?.avatar_url || resident?.photo;
     const name = primary?.users?.full_name || primary?.users?.username || resident?.label || home.primary_resident_name || home.resident_name;
     const toggleHome = () => { setOpenHome(expanded ? null : home.id); setMenuHome(null); if (!expanded) void loadHomeContext(home); };
@@ -341,6 +358,7 @@ export default function FacilityStructureWorkspace() {
           <span className={styles.homeStatus} data-occupied={occupancyReady && occupied(home)}>{occupancyLabel(home, occupancyReady)}</span>
           {expanded ? <ChevronDown className="size-4 shrink-0"/> : <ChevronRight className="size-4 shrink-0"/>}
         </button>
+        {conversation ? <HomeMessageShortcut thread={conversation}/> : null}
         <div className="relative">
           <button type="button" className={styles.iconButton} onClick={() => setMenuHome(menuOpen ? null : home.id)} aria-label={`More actions for ${home.name || "Home"}`} aria-expanded={menuOpen}><EllipsisVertical className="size-4"/></button>
           {menuOpen ? <div className={styles.homeMenu}>
@@ -351,7 +369,7 @@ export default function FacilityStructureWorkspace() {
           </div> : null}
         </div>
       </div>
-      {expanded ? <HomeSummary home={home} rooms={rooms[home.id] || []} members={membersByHome[home.id] || []} roomRead={contextRead[home.id]?.rooms} memberRead={contextRead[home.id]?.members} sources={sources} canViewUtilities={canViewUtilities} canReadMessages={hasPermission(user, "community.read")} actorId={user?.id} onManageAccess={() => openPanel({ kind: "access", home })} onManageRooms={() => openPanel({ kind: "rooms", home })}/> : null}
+      {expanded ? <HomeSummary home={home} rooms={rooms[home.id] || []} members={membersByHome[home.id] || []} roomRead={contextRead[home.id]?.rooms} memberRead={contextRead[home.id]?.members} sources={sources} canViewUtilities={canViewUtilities} canReadMessages={hasPermission(user, "community.read")} actorId={user?.id} conversation={conversation} onManageAccess={() => openPanel({ kind: "access", home })} onManageRooms={() => openPanel({ kind: "rooms", home })}/> : null}
     </div>;
   };
 

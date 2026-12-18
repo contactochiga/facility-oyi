@@ -117,6 +117,7 @@ export function connectFacilityRealtime(input: { token: string; estateId?: strin
 
   socket.on("connect", () => {
     useFacilityRealtimeStore.getState().connected();
+    window.dispatchEvent(new Event("facility:realtime-connected"));
     if (input.estateId) socket?.emit("subscribe:estate", input.estateId);
     if (input.userId) socket?.emit("subscribe:user", input.userId);
   });

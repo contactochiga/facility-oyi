@@ -23,6 +23,8 @@ export type ResidentLite = {
 export type ThreadLite = {
   id: string;
   kind: "direct" | "group";
+  estate_id?: string;
+  home_id?: string | null;
   peer?: ResidentLite | null;
   last_message?: {
     id: string;
@@ -71,12 +73,9 @@ export const messagesService = {
   },
 
   async listInbox(): Promise<ThreadLite[]> {
-    try {
-      const res = await API.get("/messages/inbox");
-      return res.data?.threads ?? [];
-    } catch {
-      return [];
-    }
+    const res = await API.get("/messages/inbox");
+    if (!Array.isArray(res.data?.threads)) throw new Error("Inbox unavailable");
+    return res.data.threads;
   },
 
   async openDirect(peer_user_id: string) {
@@ -89,14 +88,9 @@ export const messagesService = {
   },
 
   async listMessages(threadId: string): Promise<MessageLite[]> {
-    try {
-      const res = await API.get(`/messages/thread/${encodeURIComponent(threadId)}/messages`, {
-        params: { limit: 100 },
-      });
-      return res.data?.messages ?? [];
-    } catch {
-      return [];
-    }
+    const res = await API.get(`/messages/thread/${encodeURIComponent(threadId)}/messages`, { params: { limit: 100 } });
+    if (!Array.isArray(res.data?.messages)) throw new Error("Conversation unavailable");
+    return res.data.messages;
   },
 
   async sendMessage(threadId: string, body: string) {
@@ -108,9 +102,9 @@ export const messagesService = {
     }
   },
 
-  async markRead(threadId: string) {
+  async markRead(threadId: string, throughMessageId: string) {
     try {
-      const res = await API.post(`/messages/thread/${encodeURIComponent(threadId)}/read`);
+      const res = await API.post(`/messages/thread/${encodeURIComponent(threadId)}/read`, { through_message_id: throughMessageId });
       return res.data as { ok?: boolean };
     } catch (err: any) {
       return { error: pickError(err, "Failed to mark thread read") } as any;
