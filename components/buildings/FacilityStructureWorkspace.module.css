@@ -250,3 +250,23 @@
   .homeStatus{display:none}
   .homeStatus + svg{margin-left:auto}
 }
+
+.formField{display:grid;min-width:0;gap:4px;font-size:13px;font-weight:500;color:var(--ink)}
+.formField input,.formField select{width:100%;min-width:0;min-height:38px;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);font-size:14px;font-weight:400}
+.formField :is(input,select):focus-visible,.editorSection summary:focus-visible{outline:2px solid var(--fcp-accent);outline-offset:1px}
+.editorSection{border:1px solid var(--line);border-radius:10px;background:var(--card)}
+.editorSection summary{display:flex;align-items:center;gap:9px;padding:10px 12px;cursor:pointer;list-style:none}
+.editorSection summary::-webkit-details-marker{display:none}
+.editorSection summary span{flex:1;min-width:0}
+.editorSection summary b{display:block;font-size:13px}
+.editorSection summary small{display:block;margin-top:2px;font-size:12px;color:var(--muted)}
+.editorSection summary svg{flex:none;color:var(--fcp-link)}
+.editorSection[open] summary{border-bottom:1px solid var(--line);background:var(--panel)}
+.editorSection[open] summary svg:last-child{transform:rotate(180deg)}
+.occupancyList{overflow:hidden;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.occupancyList:empty{display:none}
+.occupancyList li{display:flex;align-items:center;gap:10px;padding:11px 12px}
+.occupancyList li + li{border-top:1px solid var(--line)}
+.occupancyStatus{border-radius:999px;background:var(--panel);color:var(--muted);padding:2px 7px;font-size:11px}
+.occupancyStatus[data-occupied=true]{color:var(--ois-status-stable)}
+@media(max-width:420px){.occupancyList li{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start}.occupancyList li>button{grid-column:2;justify-self:start}}

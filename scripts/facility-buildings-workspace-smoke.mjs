@@ -75,3 +75,10 @@ assert.match(workspace, /openEditor\(null, building\.id\)/);
 assert.match(workspace, /Power \/ electricity/);
 assert.match(workspace, /row\.status === "active" \? row\.users\.avatar_url/);
 assert.match(workspaceStyles, /\.surface\{[^}]*background:var\(--card\)/);
+
+assert.match(workspace, /data-home-editor/);
+assert.match(workspace, /<OisDrawer appearance="workspace"/);
+assert.match(workspace, /data-occupancy-list/);
+assert.doesNotMatch(workspace, /min-w-\[620px\]/);
+assert.equal((workspace.match(/<details className=\{styles.editorSection\}>/g) || []).length, 3);
+for (const key of ["gate_code", "electricity_kct", "electricity_kctn"]) assert.match(workspace, new RegExp('field\\("' + key + '", "[^"]+", true\\)'));
