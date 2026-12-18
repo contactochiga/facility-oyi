@@ -65,7 +65,7 @@ export default function FinancePage() {
     setError(null);
     try {
       const overview = await facilityService.overview();
-      const estateId = text(overview?.estate?.id || (overview as any)?.estate_id);
+      const estateId = text(overview?.estate_id);
       if (!estateId) throw new Error("Facility scope is unavailable");
       const [mine, paymentResult, transactionResult, accountResult, configResult, recs] = await Promise.all([
         walletsService.getMyWallet().catch(() => ({})),
