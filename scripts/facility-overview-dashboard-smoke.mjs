@@ -28,7 +28,7 @@ assert.doesNotMatch(view,/\"\/(buildings|access|assets|utilities)\"/);
 assert.match(view,/focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/);
 assert.doesNotMatch(view,/border-white\/(?:10|20|25|30|40|50|60|70|80|90|100)|border-dashed/);
 assert.match(registry,/label: "Buildings", href: "\/estate-structure"/);
-assert.match(registry,/label: "Access", href: "\/traffic"/);
+assert.match(registry,/label: "Security & Access", href: "\/security-access"[^\n]*"\/traffic"/);
 assert.match(page,/getContextualGreeting\(\)/);
 assert.match(page,/Here’s what needs your attention across the facility today\./);
 assert.doesNotMatch(page,/facilityName\?`\$\{data\.facilityName\} operations`|Estate operations are stable|Green Smart Estate/i);
