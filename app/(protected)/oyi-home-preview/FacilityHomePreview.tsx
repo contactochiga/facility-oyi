@@ -5,6 +5,8 @@ import { usePathname } from "next/navigation";
 import { FacilityShellProvider } from "@/components/shell/FacilityShellContext";
 import FacilityOyiHubLauncher from "@/components/shell/FacilityOyiHubLauncher";
 import ShellTopbar from "@/components/shell/ShellTopbar";
+import { WorkflowDetailDrawerHost } from "@/components/modules/WorkflowDetailDrawer";
+import { InfrastructureDetailDrawerHost } from "@/components/modules/InfrastructureDetailDrawer";
 import { cleanupFacilityPushRegistration } from "@/services/pushRegistrationService";
 import { useFacilityAssistantStore } from "@/store/useFacilityAssistantStore";
 import "./preview.css";
@@ -232,6 +234,7 @@ function Preview({ context, modules, workspace, children }: {
         <FacilityAssistantSheet />
       </FacilityShellProvider> : context ? <FacilityAssistantSheet inline /> : <div className="fcp-intro" role="status"><p>Facility chat requires verified facility context.</p><Link href="/overview">Open Facility Overview</Link></div>}
     </div>
+    {!workspace && context && <><WorkflowDetailDrawerHost /><InfrastructureDetailDrawerHost /></>}
     {navOpen && <div className="fcp-drawer-wrap"><button className="fcp-backdrop" aria-label="Close menu" onClick={() => setNavOpen(false)}/><aside ref={drawerRef} className="fcp-drawer" role="dialog" aria-modal="true" aria-label="Facility navigation" onKeyDown={(event) => {
       if (event.key !== "Tab") return;
       const items = [...event.currentTarget.querySelectorAll<HTMLElement>("button:not([disabled]), a[href], input, summary")].filter(item => item.getClientRects().length);
