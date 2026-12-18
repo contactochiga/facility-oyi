@@ -47,8 +47,13 @@ expect(
 );
 expect(
   "app/(protected)/hardware-devices/page.tsx",
-  /No registered assets match this view[\s\S]*No bounded telemetry is available[\s\S]*No bounded audit history is available/,
+  /Asset registry is unavailable[\s\S]*No assets are registered for this facility and role[\s\S]*No assets match these filters[\s\S]*No bounded telemetry is available[\s\S]*No bounded audit history is available/,
   "Assets must provide truthful registry, telemetry, and history empty states",
+);
+expect(
+  "app/(protected)/hardware-devices/page.tsx",
+  /scope\.estate\?\.id !== estateId[\s\S]*sources\?\.devices\?\.available === true/,
+  "Asset counts require a verified estate and available registry",
 );
 expect(
   "services/facilityService.ts",
