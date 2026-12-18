@@ -70,3 +70,20 @@
     color:var(--legacy-reading-muted)
 }
 }
+
+/* The contextual section list is distinct from Home's conversation history. */
+.fcp-contextual{padding:4px 0 10px}
+.fcp .fcp-contextual h2{margin:0 0 12px;padding:7px 8px 0;color:var(--ink);font-size:14px;font-weight:650}
+.fcp-contextual nav,.fcp-contextual .fcp-section-controls :is(nav,[role=group]),.fcp-contextual .fcp-section-controls nav>div{
+  display:grid!important;min-width:0!important;gap:3px;overflow:visible;border:0;background:none;padding:0;
+}
+.fcp-contextual .fcp-section-controls button,.fcp-contextual nav a{
+  display:flex;align-items:center;gap:8px;justify-content:flex-start;min-height:36px;width:100%;height:auto;
+  border:1px solid transparent;border-radius:8px;background:transparent;color:var(--muted);font-size:12px;
+  line-height:1.35;padding:8px;text-align:left;white-space:normal;
+}
+.fcp-contextual .fcp-section-controls button:not(:disabled):hover,.fcp-contextual .fcp-section-controls button[aria-pressed=true],.fcp-contextual nav a[aria-current=page]{
+  color:var(--ink);background:var(--sel);border-color:var(--line);
+}
+.fcp-contextual .fcp-section-controls button>span.absolute{display:none}
+.fcp-drawer .fcp-contextual{margin-top:12px;border-top:1px solid var(--line);padding-top:8px}
