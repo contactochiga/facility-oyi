@@ -64,6 +64,7 @@ import { facilityService } from "@/services/facilityService";
 import { maintenanceService, type MaintenanceItem } from "@/services/maintenanceService";
 import { communityService, type CommunityPost } from "@/services/communityService";
 import { hasPermission } from "@/lib/oyiFoundation";
+import { messageAvatarUrls } from "@/lib/messageAvatar";
 import { useSessionStore } from "@/store/useSessionStore";
 
 type Category = "all" | "residents" | "facility_team" | "maintenance" | "security";
@@ -149,11 +150,14 @@ function readFileAsBase64(file: File): Promise<string> {
 
 const QUICK_EMOJI = ["👍", "🙏", "✅", "⚠️", "🔧", "💧", "⚡", "🙌"];
 
-function Avatar({ name, online }: { name: string; online?: boolean }) {
+function Avatar({ peer, compact = false }: { peer?: ResidentLite | null; compact?: boolean }) {
+  const [failed, setFailed] = useState<string[]>([]);
+  const src = messageAvatarUrls(peer).find(url => !failed.includes(url));
   return (
-    <span className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[var(--fm-line)] bg-sky-500/15 text-[11px] font-semibold text-[var(--fm-link)]">
-      {initials(name)}
-      {online ? <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[#0a0f16] bg-emerald-400" /> : null}
+    <span aria-hidden="true" className={`relative inline-flex shrink-0 items-center justify-center rounded-full border border-[var(--fm-line)] bg-sky-500/15 text-[11px] font-semibold text-[var(--fm-link)] ${compact ? "h-7 w-7" : "h-9 w-9"}`}>
+      {initials(nameOf(peer))}
+      {src ? <img src={src} alt="" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full rounded-full object-cover" onError={() => setFailed(current => current.includes(src) ? current : [...current, src])}/> : null}
+      {!compact && peer?.is_online ? <span className="absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--fm-card)] bg-emerald-400" /> : null}
     </span>
   );
 }
@@ -482,7 +486,7 @@ export default function FacilityMessagesPage() {
                   onClick={() => selectThread(String(thread.id))}
                   className={`flex w-full items-start gap-2.5 border-b border-[var(--fm-line)] px-3 py-2.5 text-left transition hover:bg-[var(--fm-panel)] ${activeThreadId === thread.id ? "bg-sky-500/[0.06]" : ""}`}
                 >
-                  <Avatar name={nameOf(thread.peer)} online={thread.peer?.is_online} />
+                  <Avatar key={thread.peer?.id} peer={thread.peer} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center justify-between gap-2">
                       <b className="truncate text-[12.5px] font-medium text-[var(--fm-ink)]">{nameOf(thread.peer)}</b>
@@ -507,7 +511,7 @@ export default function FacilityMessagesPage() {
             <>
               <header className="flex items-center gap-2.5 border-b border-[var(--fm-line)] px-3.5 py-3">
                 <button type="button" onClick={() => selectThread(null)} className="fm-back grid h-8 w-8 shrink-0 place-items-center rounded-md text-[var(--fm-muted)] hover:bg-[var(--fm-panel)]" aria-label="Back to conversations"><ArrowLeft className="h-4 w-4" /></button>
-                <Avatar name={nameOf(activeThread.peer)} online={activeThread.peer?.is_online} />
+                <Avatar key={activeThread.peer?.id} peer={activeThread.peer} />
                 <div className="min-w-0 flex-1">
                   <b className="block truncate text-[13px] font-semibold text-[var(--fm-ink)]">{nameOf(activeThread.peer)}</b>
                   <p className="truncate text-[10.5px] text-[var(--fm-muted)]">{activeHome ? `${activeHome.name || activeHome.unit || "Home"} · ` : ""}{activeThread.peer?.role ? String(activeThread.peer.role).replace(/_/g, " ") : "Resident"}</p>
@@ -536,9 +540,12 @@ export default function FacilityMessagesPage() {
                     <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.08em] text-[var(--fm-muted)]"><span className="h-px flex-1 bg-[var(--fm-panel)]" />{group.day}<span className="h-px flex-1 bg-[var(--fm-panel)]" /></div>
                     {group.items.map((message) => {
                       const outgoing = String(message.sender_id || "") === String(user?.id || "");
+                      const peer = activeThread.peer;
+                      const isDirectPeer = !outgoing && activeThread.kind === "direct" && Boolean(peer?.id) && message.sender_id === peer?.id;
                       const mediaUrl = message.metadata?.media_url || null;
                       return (
-                        <div key={message.id} className={`flex ${outgoing ? "justify-end" : "justify-start"}`}>
+                        <div key={message.id} className={`flex items-end gap-2 ${outgoing ? "justify-end" : "justify-start"}`}>
+                          {isDirectPeer ? <Avatar key={peer?.id} peer={peer} compact /> : null}
                           <div className={`max-w-[75%] rounded-xl px-3 py-2 text-[12.5px] leading-5 ${outgoing ? "bg-sky-700 text-white" : "bg-[var(--fm-panel)] text-[var(--fm-ink)]"}`}>
                             {mediaUrl && message.message_type === "image" ? <img src={mediaUrl} alt={message.metadata?.filename || "attachment"} className="mb-1.5 max-h-56 rounded-lg object-cover" /> : null}
                             {mediaUrl && message.message_type === "file" ? <a href={mediaUrl} target="_blank" rel="noreferrer" className="mb-1.5 flex items-center gap-2 rounded-lg border border-[var(--fm-line)] bg-[var(--fm-panel)] px-2.5 py-2 text-[11px] underline"><FileText className="h-3.5 w-3.5 shrink-0" />{message.metadata?.filename || "Attachment"}</a> : null}
@@ -661,7 +668,7 @@ export default function FacilityMessagesPage() {
               <div className="mt-2 space-y-1">
                 {(list as ResidentLite[]).map((person) => (
                   <button key={person.id} type="button" onClick={() => void startDirect(String(person.id))} disabled={!canWrite} className="flex w-full items-center gap-2.5 rounded-lg border border-[var(--fm-line)] px-2.5 py-2 text-left hover:bg-[var(--fm-panel)] disabled:opacity-40">
-                    <Avatar name={nameOf(person)} online={person.is_online} />
+                    <Avatar key={person.id} peer={person} />
                     <span className="min-w-0 flex-1"><b className="block truncate text-[12px] text-[var(--fm-ink)]">{nameOf(person)}</b><span className="block truncate text-[10.5px] text-[var(--fm-muted)]">{person.role ? String(person.role).replace(/_/g, " ") : "Resident"}</span></span>
                     <ChevronRight className="h-3.5 w-3.5 text-[var(--fm-muted)]" />
                   </button>
