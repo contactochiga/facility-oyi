@@ -9,7 +9,7 @@ const prefix = "internal-call:";
 const flush = async () => {
   for (let i = 0; i < 4; i++) await new Promise(resolve => setImmediate(resolve));
 };
-function fixture({ holdMic = false, denyStart = false } = {}) {
+function fixture({ holdMic = false, denyStart = false, threadId } = {}) {
   const commands = [], phases = [], peers = [], tracks = [];
   const handlers = new Map();
   let micCount = 0, releaseMic, offerAck;
@@ -18,7 +18,7 @@ function fixture({ holdMic = false, denyStart = false } = {}) {
     if (event.endsWith(":offer")) throw new Error("Wrong event format");
     if (event.endsWith(":start")) {
       if (denyStart) return ack(null, { ok: false, error: "recipient_unavailable" });
-      return ack(null, { ok: true, callId: "call", expiresAt: 30000 });
+      return ack(null, { ok: true, callId: "call", expiresAt: 30000, ...(threadId ? {threadId} : {}) });
     }
     if (event.endsWith(":signal") && payload.kind === "offer") { offerAck = () => ack(null, {ok:true}); return; }
     ack?.(null, { ok: true });
@@ -61,7 +61,7 @@ function fixture({ holdMic = false, denyStart = false } = {}) {
     }}},
     RTCPeerConnection: Peer, setTimeout, clearTimeout,
   });
-  const instance = new output.exports.FacilityInternalCall({token:"fake-token", homeId:"home",residentId:"resident"}, (phase, detail) => phases.push([phase, detail]), () => {});
+  const instance = new output.exports.FacilityInternalCall({token:"fake-token", homeId:"home",residentId:"resident",...(threadId ? {threadId} : {})}, (phase, detail) => phases.push([phase, detail]), () => {});
   return {instance, commands, phases, tracks, peers, get micCount() { return micCount; }, offerAck:()=>offerAck(), releaseMic:()=>releaseMic(), emit:(event,payload)=>handlers.get(prefix+event)?.(payload)};
 }
 
@@ -107,6 +107,46 @@ function fixture({ holdMic = false, denyStart = false } = {}) {
   assert.equal(denied.micCount,0);
   assert.equal(denied.phases.at(-1)[0],"failed");
   assert.ok(!denied.commands.some(([kind])=>kind==="signal"));
+
+  const threaded = fixture({threadId:"thread-a"});
+  await threaded.instance.start(); await flush();
+  assert.equal(threaded.commands.find(([kind]) => kind==="start")[1].threadId, "thread-a");
+  threaded.emit("state",{callId:"call",homeId:"home",threadId:"thread-b",state:"accepted"});
+  threaded.emit("state",{callId:"call",homeId:"home",state:"accepted"});
+  assert.equal(threaded.micCount,0);
+  threaded.emit("state",{callId:"call",homeId:"home",threadId:"thread-a",state:"accepted"});
+  await flush();
+  assert.equal(threaded.micCount,1);
+  assert.equal(threaded.phases.at(-1)[0],"negotiating");
+  threaded.emit("state",{callId:"call",homeId:"home",threadId:"thread-b",state:"ended"});
+  assert.equal(threaded.tracks[0].stopped,false);
+  threaded.instance.close();
+  assert.equal(threaded.tracks[0].stopped,true);
+
+  const callLib = ts.transpileModule(fs.readFileSync("lib/facilityMessageCall.ts", "utf8"), {
+    compilerOptions: { module: ts.ModuleKind.CommonJS },
+  }).outputText;
+  const exports = {};
+  vm.runInNewContext(callLib, { exports });
+  const source = { id:"thread-a", home_id:"home",kind:"direct",peer:{id:"resident"},call_target:{threadId:"thread-a",homeId:"home",residentId:"resident"} };
+  function verify(thread, enabled = true) {
+    return exports.allowedMessageCallTarget({actorId:"operator",enabled,thread});
+  }
+  assert.equal(verify(source), source.call_target);
+  assert.equal(verify(source,false), null);
+  assert.equal(verify({...source, home_id:null}), null);
+  assert.equal(verify({...source, kind:"group"}), null);
+  assert.equal(verify({...source, id:"thread-b"}), null);
+  assert.equal(verify({...source, peer:{id:"other"}}), null);
+  const scope = exports.messageCallScope("operator", source.call_target);
+  const view = {scope,phase:"ended"};
+  assert.equal(exports.scopedMessageCallView(scope,view), view);
+  for (const other of [
+    exports.messageCallScope("operator",{...source.call_target,threadId:"thread-b"}),
+    exports.messageCallScope("operator",{...source.call_target,homeId:"other-home"}),
+    exports.messageCallScope("other-operator",source.call_target),
+    null,
+  ]) assert.equal(exports.scopedMessageCallView(other,view), null);
 
   console.log("Facility internal call pilot: registration, acceptance fence, scoped events, ICE ordering, media state and teardown passed (mocked).");
 })().catch(error => { console.error(error); process.exitCode=1; });

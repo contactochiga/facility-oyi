@@ -20,12 +20,13 @@
 //    full: Twilio has zero configured credentials, and more fundamentally
 //    there is no HTTP route a frontend can call to place a resident call
 //    at all (Backend's internal voice-dispatch pipeline is only invoked by
-//    internal Oyi AI/automation/goal machinery). The call control stays
-//    visible (matching the approved reference) but permanently disabled
-//    with an honest tooltip -- never wired to a fake success path.
+//    internal Oyi AI/automation/goal machinery). The Messages call control
+//    remains disabled outside the explicitly gated, server-targeted internal
+//    WebRTC pilot. This is not a phone/telephony call.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import FacilitySectionSlot from "@/components/shell/FacilitySectionSlot";
+import { useFacilityThreadPilotCall } from "@/components/messages/useFacilityThreadPilotCall";
 import "./inbox.css";
 import {
   AlertTriangle,
@@ -40,7 +41,6 @@ import {
   MessageSquare,
   MoreVertical,
   Paperclip,
-  Phone,
   Plus,
   Radio,
   Search,
@@ -213,6 +213,7 @@ export default function FacilityMessagesPage() {
   const canAnnounce = hasPermission(user, "community.manage_announcements") || hasPermission(user, "community.broadcast");
 
   const activeThread = useMemo(() => threads.find((t) => t.id === activeThreadId) || null, [threads, activeThreadId]);
+  const pilotCall = useFacilityThreadPilotCall(activeThread, user?.id, canRead);
   const activeHome = useMemo(() => homes.find((h) => String(h.id) === String(activeThread?.peer?.home_id)) || null, [homes, activeThread]);
 
   const load = useCallback(async () => {
@@ -499,7 +500,7 @@ export default function FacilityMessagesPage() {
                   <p className="truncate text-[10.5px] text-[var(--fm-muted)]">{activeHome ? `${activeHome.name || activeHome.unit || "Home"} · ` : ""}{activeThread.peer?.role ? String(activeThread.peer.role).replace(/_/g, " ") : "Resident"}</p>
                 </div>
                 <div className="flex items-center gap-1">
-                  <button type="button" disabled title="Voice calling isn't available yet -- no telephony route exists for resident/team calls" className="grid h-8 w-8 cursor-not-allowed place-items-center rounded-md text-[var(--fm-muted)]" aria-label="Call (unavailable)"><Phone className="h-4 w-4" /></button>
+                  {pilotCall.button}
                   {activeThread.peer?.home_id ? (
                     <Link href="/estate-structure" title="View home" className="grid h-8 w-8 place-items-center rounded-md text-[var(--fm-muted)] hover:bg-[var(--fm-panel)] hover:text-[var(--fm-ink)]" aria-label="View home"><Building2 className="h-4 w-4" /></Link>
                   ) : null}
@@ -536,6 +537,7 @@ export default function FacilityMessagesPage() {
                     })}
                   </div>
                 ))}
+                {pilotCall.notice}
                 {!messages.length ? <p className="py-10 text-center text-xs text-[var(--fm-muted)]">No messages in this conversation yet.</p> : null}
               </div>
 
