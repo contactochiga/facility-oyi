@@ -213,7 +213,7 @@ function Preview({ context, modules, workspace, children }: {
     <div><strong>Facility location</strong>{context ? <><p className="fcp-estate-selected"><Building2 size={17}/>{estateName}<Check size={15} aria-label="Current facility"/></p><small>Only your verified facility is available. Switching is not enabled.</small></> : <p>No verified facility available.</p>}</div>
   </details>;
   const securityWorkspace = workspace === "security-access";
-  const sharedComposer = securityWorkspace || workspace === "community";
+  const sharedComposer = securityWorkspace || workspace === "community" || workspace === "wallets";
   const securityChild = securityWorkspace
     ? pathname === "/traffic" ? "Visitors & gates"
       : pathname === "/environment" ? "Environment"
