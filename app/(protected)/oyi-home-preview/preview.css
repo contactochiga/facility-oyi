@@ -227,3 +227,7 @@
 /* Community actions use the same contrast in both Facility appearances. */
 .fcp .community-workspace .community-quiet-action{background:var(--panel);border-color:var(--line);color:var(--ink)}
 .fcp .community-workspace .community-quiet-action:hover{background:var(--sel)}
+
+/* Finance uses the same semantic surfaces as the Facility workspace. */
+.fcp .finance-metrics{background:var(--line)}
+.fcp .finance-metrics > div{background:var(--card)}
