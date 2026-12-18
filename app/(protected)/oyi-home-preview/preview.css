@@ -218,3 +218,8 @@
 .fcp [data-drawer-appearance=workspace] button[aria-label="Close drawer"]{background:var(--panel)}
 .fcp [data-drawer-appearance=workspace] button[aria-label="Close drawer"]:hover{background:var(--sel)}
 .visitor-registry th,.visitor-registry td{padding-inline-end:.625rem}
+
+/* Camera utility controls follow the workspace, not the legacy dark palette. */
+.fcp .camera-workspace .camera-quiet-action{background:var(--panel);border-color:var(--line);color:var(--ink)}
+.fcp .camera-workspace .camera-quiet-action:hover{background:var(--sel)}
+.fcp .camera-workspace .camera-player-status{background:var(--panel);color:var(--ink);border-color:var(--line)}

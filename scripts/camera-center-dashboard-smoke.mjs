@@ -5,6 +5,8 @@ const dashboard = fs.readFileSync("components/cameras/CameraCenterDashboard.tsx"
 const service = fs.readFileSync("services/cameraService.ts", "utf8");
 
 const checks = [
+  [dashboard.includes("data-camera-surface") && dashboard.includes("bg-[var(--card)]") && !dashboard.includes("OisCard"), "camera panels directly use the Facility theme rather than legacy dark card backgrounds"],
+  [page.includes("CameraSurface") && !page.includes("OisCard"), "camera detail drawers use the same themed panels"],
   [page.includes("FacilitySectionSlot") && page.includes("Cameras sections"), "camera navigation follows the shared workspace"],
   [page.includes("context.actor_id === user.id") && page.includes("context.estate_id === user.estate_id") && !page.includes("myEstates()"), "only a verified Facility estate is queried"],
   [dashboard.includes("Camera inventory unavailable") && dashboard.includes("Camera events are unavailable") && dashboard.includes("Edge node data unavailable"), "unavailable feeds do not appear empty"],

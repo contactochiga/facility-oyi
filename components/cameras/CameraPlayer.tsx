@@ -33,7 +33,7 @@ export default function CameraPlayer({
   return (
     <div
       className={[
-        "overflow-hidden border border-white/10 bg-black",
+        "overflow-hidden border border-[var(--line)]",
         variant === "hero" ? "rounded-2xl" : "rounded-xl",
       ].join(" ")}
     >
@@ -48,13 +48,13 @@ export default function CameraPlayer({
       />
 
       {err && (
-        <div className="px-3 py-2 text-xs text-red-200 bg-red-500/10 border-t border-red-500/20">
+        <div className="camera-player-status px-3 py-2 text-xs text-red-200 bg-red-500/10 border-t border-red-500/20">
           {err}
         </div>
       )}
 
       {!err && status !== "ready" && (
-        <div className="px-3 py-2 text-xs text-zinc-300 bg-white/5 border-t border-white/10">
+        <div className="camera-player-status px-3 py-2 text-xs text-zinc-300 bg-white/5 border-t border-white/10">
           {status === "refreshing" ? "Refreshing stream…" : "Loading stream…"}
         </div>
       )}
