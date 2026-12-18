@@ -19,7 +19,7 @@ assert.match(page, />Announcements</);
 
 // KPI strip -- every value must trace to a real source, not a literal.
 assert.match(page, /totalUnread/);
-assert.match(page, /threads\.reduce\(\(sum, t\) => sum \+ Number\(t\.unread_count \|\| 0\)/);
+assert.match(page, /threads\.reduce\(\(sum, t\) => sum \+ facilityMessageUnread\(t\)\.total/);
 assert.match(page, /\{threads.length\} conversations/);
 assert.match(page, /\{totalUnread\} unread/);
 assert.match(page, /canModerate && reportsAvailable && reports.length > 0/);

@@ -35,6 +35,7 @@ export type ThreadLite = {
     created_at?: string | null;
   } | null;
   unread_count?: number;
+  unread_missed_call_count?: number;
   last_message_at?: string | null;
 };
 

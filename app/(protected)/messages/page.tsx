@@ -23,6 +23,8 @@
 //    internal Oyi AI/automation/goal machinery). The call control stays
 //    visible (matching the approved reference) but permanently disabled
 //    with an honest tooltip -- never wired to a fake success path.
+import { facilityMessageUnread } from "@/lib/facilityMessageUnread";
+
 import { useFacilityStandardVoice } from "@/components/messages/useFacilityStandardVoice";
 import { homeConversation } from "@/lib/facilityInboxScope";
 import { FACILITY_INBOX_CHANGED, useFacilityMessageInbox } from "@/services/useFacilityMessageInbox";
@@ -338,7 +340,7 @@ export default function FacilityMessagesPage() {
     return rows;
   }, [threads, category, search, residentFocus]);
 
-  const totalUnread = useMemo(() => threads.reduce((sum, t) => sum + Number(t.unread_count || 0), 0), [threads]);
+  const totalUnread = useMemo(() => threads.reduce((sum, t) => sum + facilityMessageUnread(t).total, 0), [threads]);
   const homeMaintenance = useMemo(() => {
     if (!activeThread?.home_id) return [];
     return maintenanceItems.filter((item) => String(item.home_id || "") === String(activeThread.home_id)).slice(0, 3);
@@ -492,7 +494,8 @@ export default function FacilityMessagesPage() {
           </div>
           <div className="fm-list" aria-label="Conversations">
             {filteredThreads.map((thread) => {
-              const unread = Number(thread.unread_count || 0) > 0;
+              const unreadCount = facilityMessageUnread(thread);
+              const unread = unreadCount.total > 0;
               return (
                 <button
                   key={thread.id}
@@ -508,7 +511,7 @@ export default function FacilityMessagesPage() {
                     </span>
                     <span className="mt-0.5 flex items-center justify-between gap-2">
                       <span className="truncate text-[11px] text-[var(--fm-muted)]">{thread.last_message?.body || "No messages yet"}</span>
-                      {unread ? <span className="grid h-4 min-w-4 shrink-0 place-items-center rounded-full bg-sky-700 px-1 text-[9px] font-semibold text-white">{thread.unread_count}</span> : null}
+                      {unread ? <span className="grid h-4 min-w-4 shrink-0 place-items-center rounded-full bg-sky-700 px-1 text-[9px] font-semibold text-white">{unreadCount.total}</span> : null}
                     </span>
                     <span className="mt-0.5 block truncate text-[9.5px] uppercase tracking-[0.06em] text-[var(--fm-muted)]">{thread.peer?.role ? String(thread.peer.role).replace(/_/g, " ") : "Facility"}</span>
                   </span>
