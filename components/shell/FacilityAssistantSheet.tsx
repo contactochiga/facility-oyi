@@ -14,6 +14,11 @@ import { useFacilityAssistantStore } from "@/store/useFacilityAssistantStore";
 import { getFacilityConversationScopeKey, useFacilityConversationStore, type FacilityChatMessage } from "@/store/useFacilityConversationStore";
 import { useSessionStore } from "@/store/useSessionStore";
 
+function facilityGreeting() {
+  const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
+  return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+}
+
 export default function FacilityAssistantSheet({ inline = false }: { inline?: boolean } = {}) {
   const router = useRouter();
   const currentPath = usePathname() || "/overview";
@@ -100,7 +105,7 @@ export default function FacilityAssistantSheet({ inline = false }: { inline?: bo
     onToggleHistory={inline ? undefined : () => setHistoryOpen((current) => !current)} historyOpen={historyOpen}
     headerActions={<button type="button" className="oyi-shell-header-button" onClick={() => setVoiceReplyEnabled((current) => !current)} aria-label={voiceReplyEnabled ? "Disable voice replies" : "Enable voice replies"} aria-pressed={voiceReplyEnabled}>{voiceReplyEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}</button>}
     history={<div className="max-h-44 overflow-y-auto border-b border-white/[0.09] p-2.5"><p className="px-1.5 pb-1.5 text-[10px] uppercase tracking-[0.08em] text-zinc-400">Recent conversations</p>{threads.length ? <div className="space-y-1">{threads.map((thread) => <button key={thread.id} type="button" onClick={() => { void restoreThread(thread.id); setHistoryOpen(false); }} className="block w-full rounded-[4px] px-2 py-1.5 text-left text-[12px] text-zinc-300 hover:bg-white/[0.05]"><span className="block truncate">{thread.title || "Operational conversation"}</span></button>)}</div> : <p className="px-2 py-3 text-[12px] text-zinc-500">No saved conversations yet.</p>}</div>}
-    emptyState={inline ? <div className="fcp-intro"><h1>What needs your attention?</h1><p>{error || (inlineReady ? "Ask about maintenance, access, utilities or other facility operations." : "Verifying facility context…")}</p></div> : <div className="rounded-[5px] border border-white/[0.09] bg-white/[0.03] p-3.5"><p className="text-[12.5px] text-white">Facility intelligence is ready.</p><p className="mt-1 text-[11.5px] leading-5 text-zinc-400">Ask about this domain, buildings, assets, utilities, security, maintenance, or finance.</p><button type="button" onClick={() => void send(starter)} className="mt-3 rounded-[4px] border border-sky-300/20 bg-sky-400/10 px-2.5 py-1.5 text-[11.5px] text-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/70">Start intelligence brief</button></div>}
+    emptyState={inline ? <div className="fcp-intro fcp-welcome"><span>Oyi Facility Operations</span><h1>{inlineReady ? `${facilityGreeting()}${context?.estate?.name ? `, ${context.estate.name}` : ""}` : "What needs your attention?"}</h1><p>{error || (inlineReady ? "What would you like to manage today?" : "Verifying facility context…")}</p></div> : <div className="rounded-[5px] border border-white/[0.09] bg-white/[0.03] p-3.5"><p className="text-[12.5px] text-white">Facility intelligence is ready.</p><p className="mt-1 text-[11.5px] leading-5 text-zinc-400">Ask about this domain, buildings, assets, utilities, security, maintenance, or finance.</p><button type="button" onClick={() => void send(starter)} className="mt-3 rounded-[4px] border border-sky-300/20 bg-sky-400/10 px-2.5 py-1.5 text-[11.5px] text-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/70">Start intelligence brief</button></div>}
     renderMessage={(message: OyiShellMessage) => <FacilityConversationFeed key={message.id} messages={[message as FacilityChatMessage]} emptyMessage="" onAction={handleAction} interactive={false} compact />}
   />;
 }
