@@ -11,6 +11,19 @@ const { outputText, diagnostics } = ts.transpileModule(source, {
 });
 assert.equal(diagnostics.length, 0);
 
+const registry = { exports: {} };
+const registryBuild = ts.transpileModule(fs.readFileSync("lib/moduleRegistry.ts", "utf8"), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  reportDiagnostics: true,
+});
+assert.equal(registryBuild.diagnostics.length, 0);
+runInNewContext(registryBuild.outputText, { exports: registry.exports, require: id => {
+  assert.equal(id, "./oyiFoundation");
+  return { hasPermission: () => true };
+}});
+assert.equal(registry.exports.facilityModuleForPath("/homes/fixture/rooms")?.key, "estate-structure");
+assert.equal(registry.exports.facilityModuleForPath("/overview-not-a-route"), undefined);
+
 let slot = 0;
 const effects = [];
 const noop = () => {};
@@ -30,6 +43,7 @@ const useSessionStore = Object.assign(() => session,{getState:()=>session});
 const mocks = {
   react:{useEffect},
   "react/jsx-runtime":{jsx:noop,jsxs:noop,Fragment:"fragment"},
+  "@/lib/moduleRegistry":registry.exports,
   "@/lib/auth":{isExpired:()=>false},
   "@/store/useSessionStore":{useSessionStore},
   "@/store/useContextStore":{useContextStore:()=>context},
