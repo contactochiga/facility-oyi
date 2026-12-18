@@ -1,0 +1,15 @@
+import fs from "node:fs";
+import assert from "node:assert/strict";
+const read = (path) => fs.readFileSync(path, "utf8");
+const page = read("app/(protected)/oyi-home-preview/FacilityHomePreview.tsx");
+const assistant = read("components/shell/FacilityAssistantSheet.tsx");
+const view = read("components/oyi-shell/OyiInteractionShell.tsx");
+assert.match(read("app/page.tsx"), /redirect\("\/home"\)/);
+assert.match(read("middleware.ts"), /"\/home\/:path\*"/);
+assert.match(page, /context.estate_id === user.estate_id/);
+assert.match(page, /<FacilityAssistantSheet inline \/>/);
+assert.doesNotMatch(page, /oyiService|selectEstate/);
+assert.match(assistant, /getFacilityConversationScopeKey/);
+assert.match(assistant, /confirm_reply/);
+assert.match(view, /if \(!props.open \|\| props.inline\) return;/);
+console.log("Facility Home guarded inline integration smoke passed.");

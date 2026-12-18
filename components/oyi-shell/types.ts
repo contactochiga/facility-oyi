@@ -18,6 +18,7 @@ export type OyiShellMessage = {
 
 export type OyiInteractionShellProps = {
   open: boolean;
+  inline?: boolean;
   title: string;
   subtitle: string;
   contextLabel?: string;
@@ -34,6 +35,7 @@ export type OyiInteractionShellProps = {
   input: string;
   onInputChange: (value: string) => void;
   busy?: boolean;
+  disabled?: boolean;
   capabilities?: OyiShellCapability[];
   onStartVoice?: () => void;
   voiceActive?: boolean;

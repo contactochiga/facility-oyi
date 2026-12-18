@@ -8,7 +8,7 @@ function SidebarBrand({ onClick }: { onClick?: () => void }) {
   return (
     <div className="border-b border-white/[0.07] px-5 py-4">
       <Link
-        href="/overview"
+        href="/home"
         onClick={onClick}
         className="group flex items-center gap-2.5 rounded-[4px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/70"
       >

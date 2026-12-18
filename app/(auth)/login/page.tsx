@@ -13,7 +13,7 @@ import { AuthLink, AuthShell } from "@/components/auth/AuthShell";
 function LoginInner() {
   const router = useRouter();
   const params = useSearchParams();
-  const next = useMemo(() => params.get("next") || "/overview", [params]);
+  const next = useMemo(() => params.get("next") || "/home", [params]);
   const { setToken } = useSessionStore();
 
   const [mounted, setMounted] = useState(false);

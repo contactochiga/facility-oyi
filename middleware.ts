@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 
 const PROTECTED = [
+  "/home",
+  "/oyi-home-preview",
   "/overview",
   "/live-infrastructure",
   "/estate-structure",
@@ -65,6 +67,8 @@ export function middleware(req: NextRequest) {
 
 export const config = {
   matcher: [
+    "/home/:path*",
+    "/oyi-home-preview/:path*",
     "/overview/:path*",
     "/live-infrastructure/:path*",
     "/estate-structure/:path*",

@@ -1,0 +1,91 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { createRequire } from "node:module";
+import { runInNewContext } from "node:vm";
+import ts from "typescript";
+import { create } from "zustand";
+
+function scopeStore(initial) {
+  let state = initial;
+  const callbacks = new Set();
+  return { getState: () => state, subscribe: (cb) => callbacks.add(cb), set(next) { state = next; callbacks.forEach(cb => cb()); } };
+}
+function context(estate = "estate-a", actor = "actor-a") {
+  return {context:{actor_id:actor,estate_id:estate,home_id:null,surface:"facility",role:"owner"},error:null,switching:false};
+}
+const session = scopeStore({token:"session-a",user:{id:"actor-a",estate_id:"estate-a"}});
+const ctx = scopeStore(context());
+let list, read, chat;
+const module = {exports:{}};
+const require = createRequire(import.meta.url);
+const mocks = {
+  zustand:{create},
+  "@/lib/auth":{isExpired:()=>false},
+  "@/store/useSessionStore":{useSessionStore:session},
+  "@/store/useContextStore":{useContextStore:ctx},
+  "@/services/oyiService":{oyiService:{listThreads:(...a)=>list(...a),getThreadMessages:(...a)=>read(...a),chat:(...a)=>chat(...a)}},
+};
+const {outputText,diagnostics} = ts.transpileModule(fs.readFileSync("store/useFacilityConversationStore.ts","utf8"),{
+  compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true},reportDiagnostics:true,
+});
+assert.equal(diagnostics.length,0);
+runInNewContext(outputText,{exports:module.exports,require:id=>mocks[id]??require(id)});
+const state = module.exports.useFacilityConversationStore.getState;
+const key = module.exports.getFacilityConversationScopeKey;
+const deferred = () => {let resolve; const promise=new Promise(r=>resolve=r);return {promise,resolve};};
+const row = (id, estate="estate-a") => ({id,surface:"facility",estate_id:estate,home_id:null});
+const history = (id, estate="estate-a") => ({ok:true,thread:row(id,estate),messages:[{id:id+"-msg",thread_id:id,role:"assistant",content:id}]});
+
+list=async()=>({ok:true,threads:[row("old"),row("other"),row("foreign","estate-b")]});
+read=async id=>history(id);
+await state().hydrate({});
+assert.equal(state().threadId,"old");
+assert.equal(state().threads.length,2);
+assert.equal(state().messages[0].content,"old");
+const oldRestore=deferred(), newRestore=deferred();
+read=id=>id==="old"?oldRestore.promise:newRestore.promise;
+const a=state().restoreThread("old");
+const b=state().restoreThread("other");
+newRestore.resolve(history("other"));
+await b;
+oldRestore.resolve(history("old"));
+await a;
+assert.equal(state().threadId,"other");
+read=async()=>history("old","estate-b");
+await state().restoreThread("old");
+assert.equal(state().messages.length,0);
+assert.equal(state().threadId,null);
+read=async id=>history(id);
+await state().hydrate({force:true});
+const late=deferred();
+const calls=[];
+chat=(args)=>{calls.push(args); return late.promise;};
+const send=state().sendMessage({message:"confirm"});
+assert.equal(calls.length,1);
+assert.equal(calls[0].thread_id,"old");
+assert.equal(await state().sendMessage({message:"confirm"}),null);
+assert.equal(calls.length,1);
+session.set({token:"session-b",user:{id:"actor-a",estate_id:"estate-a"}});
+assert.equal(state().messages.length,0);
+late.resolve({thread_id:"old",reply:"stale reply"});
+assert.equal(await send,null);
+assert.equal(state().messages.length,0);
+const wrongHydrate=deferred();
+list=()=>wrongHydrate.promise;
+const h=state().hydrate({});
+ctx.set(context("estate-b"));
+assert.equal(key(),null);
+assert.equal(state().hydratedFor,null);
+wrongHydrate.resolve({ok:true,threads:[row("old")]});
+await h;
+assert.equal(state().messages.length,0);
+assert.equal(await state().sendMessage({message:"confirm"}),null);
+session.set({token:"session-c",user:{id:"actor-a",estate_id:"estate-b"}});
+list=async()=>({ok:true,threads:[]});
+await state().hydrate({});
+assert.equal(state().hydratedFor,key());
+assert.equal(state().messages.length,0);
+assert.equal(state().threads.length,0);
+assert.equal(await state().sendMessage({message:"test",operationalObject:{estate_id:"estate-a"}}),null);
+assert.equal(calls.length,1);
+console.log("Facility chat scope: wrong-scope threads, late hydration, rapid thread selection, session rollover, and duplicate Send all guarded.");
