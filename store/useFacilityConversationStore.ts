@@ -1,6 +1,10 @@
+"use client";
+
 import { create } from "zustand";
-import { createJSONStorage, persist } from "zustand/middleware";
-import { oyiService, type OperationalObject, type OyiChatResponse, type OyiThreadMessage } from "@/services/oyiService";
+import { isExpired } from "@/lib/auth";
+import { useContextStore } from "@/store/useContextStore";
+import { useSessionStore } from "@/store/useSessionStore";
+import { oyiService, type OperationalObject, type OyiChatResponse, type OyiThread, type OyiThreadMessage } from "@/services/oyiService";
 import type { OisContext } from "@/store/useContextStore";
 import type { FacilityActiveIntelligenceContext } from "@/store/useFacilityAssistantStore";
 
@@ -87,14 +91,6 @@ function facilityProcessingLabel(module?: string | null) {
   return labels[String(module || "")] || "Checking facility records…";
 }
 
-function initialAssistantMessage() {
-  return {
-    id: id(),
-    role: "assistant" as const,
-    content: "Operational intelligence is ready. Ask Oyi about attention, verification, ownership, or continuity.",
-  };
-}
-
 function messageFromThread(row: OyiThreadMessage): FacilityChatMessage {
   const metadata = row.metadata || {};
   return {
@@ -111,102 +107,133 @@ function messageFromThread(row: OyiThreadMessage): FacilityChatMessage {
   };
 }
 
-export const useFacilityConversationStore = create<ConversationState>()(persist((set, get) => ({
-  messages: [],
-  threads: [],
-  threadId: null,
-  busy: false,
-  loading: false,
-  hydratedFor: null,
-  error: null,
+type ActiveScope = { token: string; key: string; estateId: string; homeId: string | null; context: OisContext };
+
+function getActiveScope(): ActiveScope | null {
+  const { token, user } = useSessionStore.getState();
+  const { context, error, switching } = useContextStore.getState();
+  if (!token || !user?.id || isExpired(user) || !context?.estate_id || switching || error ||
+      context.surface !== "facility" || context.actor_id !== user.id ||
+      context.estate_id !== user.estate_id) return null;
+  const homeId = context.home_id ?? null;
+  return { token, context, estateId: context.estate_id, homeId, key: JSON.stringify([user.id, context.estate_id, homeId]) };
+}
+
+export function getFacilityConversationScopeKey(): string | null {
+  return getActiveScope()?.key ?? null;
+}
+
+function sameScope(a: ActiveScope | null, b: ActiveScope | null) {
+  return a?.key === b?.key && a?.token === b?.token;
+}
+
+function matchesThread(thread: OyiThread | undefined, scope: ActiveScope, threadId?: string) {
+  return Boolean(thread?.id && (!threadId || thread.id === threadId) &&
+    thread.surface === "facility" && thread.estate_id === scope.estateId &&
+    (thread.home_id ?? null) === scope.homeId);
+}
+
+const initialState = (): Pick<ConversationState, "threadId" | "threads" | "messages" | "busy" | "loading" | "error" | "hydratedFor"> => ({
+  threadId: null, threads: [], messages: [], busy: false, loading: false, error: null, hydratedFor: null,
+});
+
+let adoptedScope: ActiveScope | null = null;
+let epoch = 0;
+function isCurrent(scope: ActiveScope, request: number) {
+  return epoch === request && sameScope(scope, getActiveScope());
+}
+function syncScope() {
+  const scope = getActiveScope();
+  if (!sameScope(adoptedScope, scope)) {
+    adoptedScope = scope;
+    epoch++;
+    useFacilityConversationStore.setState(initialState());
+  }
+  return scope;
+}
+
+function requestAgrees(args: { context?: OisContext | null; estateId?: string | null; homeId?: string | null; userId?: string | null }, scope: ActiveScope) {
+  return (!args.userId || args.userId === scope.context.actor_id) &&
+    (!args.estateId || args.estateId === scope.estateId) &&
+    (args.homeId == null || args.homeId === scope.homeId) &&
+    (!args.context || (args.context.actor_id === scope.context.actor_id &&
+      args.context.estate_id === scope.estateId && (args.context.home_id ?? null) === scope.homeId));
+}
+
+export const useFacilityConversationStore = create<ConversationState>()((set, get) => ({
+  ...initialState(),
   async hydrate(args) {
-    const key = `${args.userId || "anon"}:${args.context?.estate_id || args.estateId || "none"}:${args.context?.home_id || args.homeId || "none"}`;
+    const scope = syncScope();
+    if (!scope || !requestAgrees(args, scope)) return;
     const state = get();
-    if (!args.force && state.hydratedFor === key && (state.messages.length || state.loading)) return;
-    if (!args.force && state.messages.some((message) => message.pending)) {
-      set({ hydratedFor: key });
-      return;
-    }
+    if (state.busy || state.loading || (!args.force && state.hydratedFor === scope.key)) return;
+    const request = ++epoch;
     set({ loading: true, error: null });
     try {
-      const result = await oyiService.listThreads({
-        context: args.context,
-        estate_id: args.context?.estate_id || args.estateId || null,
-        home_id: args.context?.home_id || args.homeId || null,
-        limit: 24,
-      });
-      const threads = result.threads || [];
+      const result = await oyiService.listThreads({ context: scope.context, estate_id: scope.estateId, home_id: scope.homeId, limit: 24 });
+      if (!isCurrent(scope, request)) return;
+      if (result.ok === false || !Array.isArray(result.threads)) throw new Error("Facility history unavailable");
+      const threads = result.threads.filter(row => matchesThread(row, scope));
+      const summaries = threads.map(row => ({ id: row.id, title: row.title, updated_at: row.updated_at }));
       if (!threads.length) {
-        set((current) => ({
-          threads: current.threads,
-          threadId: current.threadId,
-          messages: current.messages.length ? current.messages : [initialAssistantMessage()],
-          hydratedFor: key,
-          loading: false,
-        }));
+        set({ threads: [], threadId: null, messages: [], hydratedFor: scope.key, loading: false });
         return;
       }
-      const preferredThread = threads.find((row) => row.id === get().threadId) || threads[0];
-      if (!args.force && get().threadId === preferredThread.id && get().messages.length) {
-        set({
-          threads: threads.map((row) => ({ id: row.id, title: row.title, updated_at: row.updated_at })),
-          hydratedFor: key,
-          loading: false,
-        });
-        return;
+      const threadId = (threads.find(row => row.id === get().threadId) || threads[0]).id;
+      const history = await oyiService.getThreadMessages(threadId);
+      if (!isCurrent(scope, request)) return;
+      if (history.ok === false || !matchesThread(history.thread, scope, threadId) || !Array.isArray(history.messages)) {
+        throw new Error("Facility history unavailable");
       }
-      const thread = await oyiService.getThreadMessages(preferredThread.id);
-      set({
-        threads: threads.map((row) => ({ id: row.id, title: row.title, updated_at: row.updated_at })),
-        threadId: preferredThread.id,
-        messages: (thread.messages || []).length ? (thread.messages || []).map(messageFromThread) : (get().messages.length ? get().messages : [initialAssistantMessage()]),
-        hydratedFor: key,
-        loading: false,
-      });
+      set({ threads: summaries, threadId,
+        messages: history.messages.filter(row => row.thread_id === threadId).map(messageFromThread),
+        hydratedFor: scope.key, loading: false });
     } catch {
-      set((current) => ({
-        messages: current.messages.length ? current.messages : [initialAssistantMessage()],
-        hydratedFor: key,
-        loading: false,
-      }));
+      if (!isCurrent(scope, request)) return;
+      set({ threads: [], threadId: null, messages: [], hydratedFor: scope.key, loading: false, error: "Facility conversation history is unavailable." });
     }
   },
   async restoreThread(nextThreadId) {
+    const scope = syncScope();
+    if (!scope || get().busy || get().hydratedFor !== scope.key ||
+      !get().threads.some(row => row.id === nextThreadId)) return;
+    const request = ++epoch;
+    set({ threadId: null, messages: [], loading: true, error: null });
     try {
       const result = await oyiService.getThreadMessages(nextThreadId);
-      set({
-        threadId: nextThreadId,
-        messages: (result.messages || []).map(messageFromThread),
-        error: null,
-      });
+      if (!isCurrent(scope, request)) return;
+      if (result.ok === false || !matchesThread(result.thread, scope, nextThreadId) || !Array.isArray(result.messages)) {
+        throw new Error("Conversation unavailable");
+      }
+      set({ threadId: nextThreadId, messages: result.messages.filter(row => row.thread_id === nextThreadId).map(messageFromThread), loading: false });
     } catch {
-      set({ error: "That conversation is no longer available." });
+      if (isCurrent(scope, request)) set({ loading: false, error: "That conversation is no longer available." });
     }
   },
   async sendMessage(args) {
+    const scope = syncScope();
     const message = String(args.message || "").trim();
-    if (!message || get().busy) return null;
+    if (!scope || !requestAgrees(args, scope) || !message || get().busy || get().loading || get().hydratedFor !== scope.key) return null;
+    if ([args.operationalObject?.estate_id, args.activeIntelligenceContext?.scope.estate_id].some(estate => estate && estate !== scope.estateId)) {
+      set({ error: "This selection belongs to another estate. Open the record again before sending." });
+      return null;
+    }
+    const request = ++epoch;
+    const requestedThread = get().threadId;
     const pendingId = id();
-    const key = `active:${args.context?.estate_id || args.estateId || "none"}:${args.context?.home_id || args.homeId || "none"}`;
-    set((state) => ({
-      busy: true,
-      error: null,
-      hydratedFor: state.hydratedFor || key,
-      messages: [
-        ...state.messages,
-        { id: id(), role: "user", content: message },
-        { id: pendingId, role: "assistant", content: facilityProcessingLabel(args.module), pending: true },
-      ],
-    }));
+    set((state) => ({ busy: true, error: null, messages: [
+      ...state.messages, { id: id(), role: "user", content: message },
+      { id: pendingId, role: "assistant", content: facilityProcessingLabel(args.module), pending: true },
+    ] }));
     try {
       const response = await oyiService.chat({
         message,
-        estate_id: args.context?.estate_id || args.estateId || null,
-        home_id: args.context?.home_id || args.homeId || null,
+        estate_id: scope.estateId,
+        home_id: scope.homeId,
         module: args.module || null,
-        role: args.role || null,
-        thread_id: get().threadId,
-        context: args.context,
+        role: scope.context.role || null,
+        thread_id: requestedThread,
+        context: scope.context,
         page: args.page,
         route: args.route,
         filters: args.filters,
@@ -215,13 +242,17 @@ export const useFacilityConversationStore = create<ConversationState>()(persist(
           focus_hint: args.focusHint || null,
           page: args.page || null,
           module: args.module || null,
-          estate_name: args.context?.estate?.name || null,
-          home_id: args.context?.home_id || null,
+          estate_name: scope.context.estate?.name || null,
+          home_id: scope.homeId,
           filters: args.filters || {},
           active_context: args.activeIntelligenceContext || null,
         },
       });
-      const threadId = response.thread_id || get().threadId;
+      if (!isCurrent(scope, request)) return null;
+      if (requestedThread && response.thread_id && response.thread_id !== requestedThread) {
+        throw new Error("Conversation changed while sending");
+      }
+      const threadId = response.thread_id || requestedThread;
       set((state) => ({
         busy: false,
         threadId,
@@ -249,13 +280,15 @@ export const useFacilityConversationStore = create<ConversationState>()(persist(
         ),
       }));
       return response;
-    } catch (error: any) {
+    } catch {
+      if (!isCurrent(scope, request)) return null;
+      const failure = "Oyi couldn’t verify the reply. Check the conversation before retrying.";
       set((state) => ({
         busy: false,
-        error: error?.response?.data?.error || "Oyi could not reach the operational runtime right now.",
+        error: failure,
         messages: state.messages.map((item) =>
           item.id === pendingId
-            ? { ...item, pending: false, content: error?.response?.data?.error || "Oyi could not reach the operational runtime right now." }
+            ? { ...item, pending: false, content: failure }
             : item
         ),
       }));
@@ -263,26 +296,15 @@ export const useFacilityConversationStore = create<ConversationState>()(persist(
     }
   },
   resetConversation() {
-    set({
-      threadId: null,
-      threads: [],
-      messages: [],
-      busy: false,
-      loading: false,
-      error: null,
-      hydratedFor: null,
-    });
+    const scope = syncScope();
+    if (!scope || get().busy) return;
+    epoch++;
+    set({ threadId: null, messages: [], busy: false, loading: false, error: null });
   },
-  clearError() {
-    set({ error: null });
-  },
-}), {
-  name: "facility-oyi-conversation",
-  storage: createJSONStorage(() => sessionStorage),
-  partialize: (state) => ({
-    messages: state.messages,
-    threads: state.threads,
-    threadId: state.threadId,
-    hydratedFor: state.hydratedFor,
-  }),
+  clearError() { set({ error: null }); },
 }));
+
+// Server history is canonical. Never render a transcript restored from another
+// session's browser storage; fence every in-flight read and reply at its scope.
+useSessionStore.subscribe(syncScope);
+useContextStore.subscribe(syncScope);
