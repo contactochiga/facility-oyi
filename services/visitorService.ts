@@ -72,26 +72,21 @@ export const visitorService = {
    * Expected backend response:
    *  - { visitors: [...] } OR { items: [...] } OR [...]
    */
-  async list(params?: { today?: boolean; status?: string }): Promise<VisitorItem[]> {
+  async list(params?: { today?: boolean; status?: string }, strict = false): Promise<VisitorItem[]> {
     try {
       const res = await API.get("/facility/visitors", { params });
 
-      const raw =
-        res.data?.visitors ||
-        res.data?.items ||
-        res.data ||
-        [];
-
-      if (res.data?.error) return [];
-
-      return (Array.isArray(raw) ? raw : []).map(normalizeItem);
-    } catch {
+      const raw = res.data?.visitors ?? res.data?.items ?? res.data;
+      if (res.data?.error || !Array.isArray(raw)) throw new Error("Visitor data unavailable");
+      return raw.map(normalizeItem);
+    } catch (error) {
+      if (strict) throw error;
       return [];
     }
   },
 
-  async listToday(): Promise<VisitorItem[]> {
-    return this.list({ today: true });
+  async listToday(strict = false): Promise<VisitorItem[]> {
+    return this.list({ today: true }, strict);
   },
 
   /**

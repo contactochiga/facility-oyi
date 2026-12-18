@@ -62,10 +62,13 @@ function EstateOverview({ estateId, facilityName }: { estateId: string; facility
           read("homes", () => facilityService.listHomes(estateId).then(x => x.homes || []), []),
           read("buildings", () => facilityService.listBuildings(estateId).then(x => x.buildings || []), []),
           read("infrastructure", () => facilityService.infrastructureOperations(), null),
-          read("utilities", () => utilityService.summary(), null),
+          read("utilities", () => utilityService.summary(true).then(result => {
+            if (result.estateId !== estateId) throw new Error("Utility estate unavailable");
+            return result;
+          }), null),
           read("maintenance", () => maintenanceService.list(), []),
-          read("visitors", () => visitorService.listToday(), []),
-          read("notifications", () => notificationService.unread(), []),
+          read("visitors", () => visitorService.listToday(true), []),
+          read("notifications", () => notificationService.unread(true), []),
           read("attention", () => loadFacilityAttentionSnapshot(), { items: [], partial: true }),
           read("twin", () => facilityService.platformTwin(), null),
           read("awareness", () => oyiService.awareness({ estate_id: estateId }), null),

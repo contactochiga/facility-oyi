@@ -41,4 +41,7 @@ assert.match(page, /if \(!active\) return;/);
 assert.match(page, /if \(running\) \{ queued = true; return; \}/);
 assert.doesNotMatch(page, /estates\?\.\[0\]/);
 assert.doesNotMatch(view, /Nothing requires immediate attention/);
+assert.match(page, /visitorService\.listToday\(true\)/);
+assert.match(page, /notificationService\.unread\(true\)/);
+assert.match(page, /utilityService\.summary\(true\)/);
 console.log("Facility Overview dashboard smoke passed.");
