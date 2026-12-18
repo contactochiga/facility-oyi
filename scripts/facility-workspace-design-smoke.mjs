@@ -16,7 +16,15 @@ assert.match(chrome, /<ShellTopbar actionsOnly \/>/);
 assert.match(chrome, /visibleModules\(user, FACILITY_MODULES\)/);
 assert.match(chrome, /<FacilityAssistantSheet \/>[\s\S]*?<\/FacilityShellProvider> : context \? <FacilityAssistantSheet inline/);
 assert.match(chrome, /localStorage\.setItem\(appearanceKey/);
-assert.match(chrome, /\.setState\(\{ activeContext: null, contextVersion: 0 \}\)/);
+assert.match(chrome, /workspace \? sections : historyPanel/);
+assert.match(chrome, /workspace \? mobile && sections : historyPanel/);
+assert.match(chrome, /role="dialog" aria-modal="true" aria-label="Facility navigation"/);
+const slot = read("components/shell/FacilitySectionSlot.tsx");
+assert.match(slot, /createPortal\(/);
+assert.match(slot, /if \(!target\?\.host\) return children/);
+for (const domain of ["hardware-devices","traffic","maintenance","wallets","environment","community","facility-administration","automation"]) {
+  assert.match(read(`app/(protected)/${domain}/page.tsx`), /<FacilitySectionSlot>[\s\S]+<\/FacilitySectionSlot>/);
+}
 assert.match(css, /\.fcp-workspace\[data-theme=light\]/);
 assert.match(css, /prefers-color-scheme:dark/);
 assert.match(assets, /aria-label="Assets sections"/);

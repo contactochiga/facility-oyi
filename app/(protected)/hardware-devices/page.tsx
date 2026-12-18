@@ -1,5 +1,7 @@
 "use client";
 
+
+import FacilitySectionSlot from "@/components/shell/FacilitySectionSlot";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -325,13 +327,13 @@ export default function HardwareDevicesPage() {
       {error ? <div role="alert" className="rounded-xl border border-rose-500/20 bg-rose-500/10 px-4 py-3 text-sm text-[var(--asset-critical)]">{error}</div> : null}
       {notice ? <div role="status" className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-[var(--asset-stable)]">{notice}</div> : null}
 
-      <nav aria-label="Assets sections" className={styles.tabs}>
+      <FacilitySectionSlot><nav aria-label="Assets sections" className={styles.tabs}>
         {TABS.map(({ key, label, icon: Icon }) => (
           <button key={key} type="button" onClick={() => setTab(key)} aria-pressed={tab === key} className={styles.tab}>
             <Icon className="h-3.5 w-3.5" /> {label}{key === "discovery" && onboardingCandidates.length ? <span className="rounded-full bg-sky-500/15 px-1.5 text-[11px] text-[var(--asset-accent)]">{onboardingCandidates.length}</span> : null}{key === "edge" && data?.edge_nodes?.length ? <span className="rounded-full bg-emerald-500/15 px-1.5 text-[11px] text-[var(--asset-stable)]">{data.edge_nodes.length}</span> : null}
           </button>
         ))}
-      </nav>
+      </nav></FacilitySectionSlot>
 
       {tab === "registry" ? (
         <section className="overflow-hidden rounded-[10px] border border-[var(--asset-line)] bg-[var(--asset-card)]">
