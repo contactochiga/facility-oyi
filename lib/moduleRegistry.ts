@@ -78,3 +78,7 @@ export const FACILITY_TABS: Record<string, TabDefinition[]> = {
     { key: "edge", label: "Edge Agents", anyOf: ["devices.read"] },
   ],
 };
+
+export function facilityModuleForPath(pathname: string) {
+  return FACILITY_MODULES.find(item => [item.href, ...(item.startsWith ?? [])].some(route => pathname === route || pathname.startsWith(route + "/")));
+}
