@@ -9,8 +9,14 @@ const registry = await readFile(new URL("../lib/moduleRegistry.ts", import.meta.
 const mobile = await readFile(new URL("../components/navigation/mobileNavConfig.ts", import.meta.url), "utf8");
 
 for (const source of ["visitorService.listToday", "visitorService.list", "facilityService.infrastructureOperations", "facility:realtime-event"]) assert.match(page, new RegExp(source.replaceAll(".", "\\.")));
-for (const label of ["Visitors today", "Active visitors", "Pre-approved", "Access points", "Access events", "Attention", "Live Access Overview", "Upcoming Visits", "Gate Status", "Access Methods", "Gate Control", "Access Logs"]) assert.match(page, new RegExp(label));
-for (const truthfulState of ["No access activity recorded.", "No upcoming visits.", "No access points configured.", "Access-method aggregation unavailable", "no canonical remote gate command is exposed"]) assert.match(page, new RegExp(truthfulState.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"));
+for (const label of ["Passes created today", "Recorded inside", "Awaiting approval", "Access Points", "Live Access Overview", "Gate Control", "Access Logs", "Unavailable"]) assert.ok(page.includes(label));
+assert.match(page, /Not a hardware swipe or gate event log/);
+assert.match(page, /does not send remote gate commands/);
+assert.match(page, /visitorService\.listToday\(true\)/);
+assert.match(page, /row\.estate_id === estateId/);
+assert.match(page, /infra\?\.sources\.devices\?\.available === true/);
+assert.match(page, /context\.actor_id === user\.id/);
+assert.doesNotMatch(page, /todayVisitors\.length.*Access events|online\|active\|healthy\|connected/);
 const securityRegistryLine = registry.split("\n").find((line) => line.includes('key: "security-access"')) || "";
 const securityMobileLine = mobile.split("\n").find((line) => line.includes('key: "security-access"')) || "";
 for (const alias of ["/traffic", "/visitors"]) {
@@ -25,7 +31,7 @@ assert.doesNotMatch(page, /Calorie Block|Main Gate|Pedestrian Gate|RFID Card/);
 assert.match(page, /AccessVisitorsView/);
 assert.match(page, /activateTab\("visitors"\)/);
 assert.match(page, /setVerifyOpen\(true\)/);
-assert.match(page, /view=visitors/);
+assert.match(page, /query\.get\("view"\)/);
 assert.doesNotMatch(page, /href="\/visitors"/);
 assert.doesNotMatch(page, /RefreshCw|>Refresh</);
 assert.match(compatibility, /redirect\("\/traffic\?view=visitors"\)/);
@@ -35,3 +41,11 @@ assert.match(visitors, /OisDrawer/);
 assert.match(visitors, /aria-modal="true"/);
 assert.doesNotMatch(visitors, /Lockdown|visitorService\.lockdown/);
 console.log("Facility Access workspace smoke passed.");
+
+const assistant = await readFile(new URL("../components/shell/FacilityAssistantSheet.tsx", import.meta.url), "utf8");
+const shell = await readFile(new URL("../app/(protected)/oyi-home-preview/FacilityHomePreview.tsx", import.meta.url), "utf8");
+for (const pattern of [/SharedOyiComposer/, /controlsLayout="expanded"/, /needsVerifiedScope && !inlineReady/, /if \(dock\) openAssistant\(\)/]) assert.match(assistant, pattern);
+assert.match(shell, /securityWorkspace \? context && <FacilityAssistantSheet dock/);
+assert.match(visitors, /This does not record entry/);
+assert.match(visitors, /allowedTransitions\(selected\)/);
+assert.doesNotMatch(visitors, /loadOyiCoreExecutionHistory/);

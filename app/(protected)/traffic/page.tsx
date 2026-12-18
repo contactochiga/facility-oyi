@@ -1,86 +1,172 @@
 "use client";
 
-
-import FacilitySectionSlot from "@/components/shell/FacilitySectionSlot";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Activity, AlertTriangle, CheckCircle2, Clock3, DoorOpen, KeyRound, ListChecks, ShieldCheck, Users } from "lucide-react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
+import { ChevronRight, DoorOpen, ShieldCheck } from "lucide-react";
 import AccessVisitorsView from "@/components/access/AccessVisitorsView";
-import FacilityMetricCard from "@/components/ois/FacilityMetricCard";
-import OisCard from "@/components/ois/OisCard";
+import FacilitySectionSlot from "@/components/shell/FacilitySectionSlot";
 import OisStatusBadge from "@/components/ois/OisStatusBadge";
-import Topbar from "@/components/shell/Topbar";
+import { hasPermission } from "@/lib/oyiFoundation";
+import { useSessionStore } from "@/store/useSessionStore";
+import { useContextStore } from "@/store/useContextStore";
 import { visitorService, type VisitorItem } from "@/services/visitorService";
-import { facilityService, type InfrastructureDevice } from "@/services/facilityService";
+import { facilityService, type InfrastructureDevice, type InfrastructureOperations } from "@/services/facilityService";
 
 type Tab = "dashboard" | "visitors" | "access-points" | "gate-control" | "access-logs";
 const tabs: Array<{ key: Tab; label: string }> = [
   { key: "dashboard", label: "Access overview" }, { key: "visitors", label: "Visitors" },
   { key: "access-points", label: "Access Points" }, { key: "gate-control", label: "Gate Control" }, { key: "access-logs", label: "Access Logs" },
 ];
+const statuses = (value: unknown) => String(value ?? "").toLowerCase().trim();
+const dateValue = (value?: string | null) => value ? Date.parse(value) || 0 : 0;
+const when = (value?: string | null) => dateValue(value) ? new Date(value!).toLocaleString("en-GB", { timeZone: "Africa/Lagos", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "Not recorded";
 
-function lower(value: unknown) { return String(value ?? "").toLowerCase(); }
-function status(visitor: VisitorItem) { return lower(visitor.status || "pending"); }
-function dateValue(value?: string | null) { const time = value ? new Date(value).getTime() : Number.NaN; return Number.isFinite(time) ? time : 0; }
-function when(value?: string | null) { if (!value) return "Timestamp unavailable"; const date = new Date(value); return Number.isNaN(date.getTime()) ? "Timestamp unavailable" : date.toLocaleString([], { month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit" }); }
-function isAccessDevice(device: InfrastructureDevice) { return /gate|access|lock|barrier|door|reader|credential/.test(`${lower(device.name)} ${lower(device.type)} ${lower(device.category)} ${lower(device.device_family)}`); }
-function deviceState(device: InfrastructureDevice) { return lower(device.primary_state || device.health_status || device.status || "unknown"); }
-function tone(value: string) { if (/denied|expired|offline|failed|error/.test(value)) return "critical"; if (/pending|unknown|degraded/.test(value)) return "pending"; if (/exited|completed/.test(value)) return "completed"; return "stable"; }
-function activeVisitor(visitor: VisitorItem) { return ["entered", "active"].includes(status(visitor)); }
-function attentionVisitor(visitor: VisitorItem) { return ["pending", "denied", "expired"].includes(status(visitor)) || Boolean(visitor.expires_at && dateValue(visitor.expires_at) < Date.now() && status(visitor) !== "exited"); }
-
-function Panel({ title, caption, children }: { title: string; caption: string; children: React.ReactNode }) {
-  return <OisCard className="p-4"><h2 className="text-[14px] font-semibold text-white">{title}</h2><p className="mt-0.5 text-[10.5px] text-zinc-500">{caption}</p>{children}</OisCard>;
+function isAccessDevice(device: InfrastructureDevice) {
+  return [device.type, device.category, device.device_type, device.device_family, ...(device.capabilities || [])].some(value =>
+    /(?:^|[ ._-])(?:gate|access|lock|barrier|door|reader|credential)(?:$|[ ._-])/.test(statuses(value)));
 }
 
-function VisitorRows({ rows, homeLabels, onReview }: { rows: VisitorItem[]; homeLabels: Map<string, string>; onReview: (visitor: VisitorItem) => void }) {
-  return <><div className="mt-3 hidden overflow-x-auto md:block"><table className="w-full min-w-[760px] text-left"><thead className="text-[8.5px] uppercase tracking-[.09em] text-zinc-600"><tr><th className="pb-2.5">Person</th><th>Access point</th><th>Method</th><th>Time</th><th>Status</th><th>Action</th></tr></thead><tbody className="divide-y divide-[var(--ois-border-subtle)]">{rows.map(visitor => <tr key={visitor.id} className="text-[10px] text-zinc-400"><td className="py-2.5 pr-3"><b className="block font-medium text-zinc-100">{visitor.visitor_name}</b><small className="text-[8.5px] text-zinc-600">Visitor · {visitor.home_id ? homeLabels.get(visitor.home_id) || "Home assigned" : visitor.purpose || "No host recorded"}</small></td><td>Not recorded</td><td>{visitor.access_code && visitor.access_code !== "—" ? "Access code" : "Unavailable"}</td><td>{when(visitor.created_at)}</td><td><OisStatusBadge status={tone(status(visitor)) as any} label={status(visitor)} /></td><td><button type="button" onClick={() => onReview(visitor)} className="text-sky-300">Review</button></td></tr>)}</tbody></table></div><div className="mt-3 divide-y divide-[var(--ois-border-subtle)] md:hidden">{rows.map(visitor => <button type="button" onClick={() => onReview(visitor)} key={visitor.id} className="flex w-full items-center gap-3 py-3 text-left"><span className="grid h-8 w-8 place-items-center rounded-md bg-white/[.035] text-sky-300"><Users className="h-3.5 w-3.5"/></span><span className="min-w-0 flex-1"><b className="block truncate text-[10.5px] text-zinc-100">{visitor.visitor_name}</b><small className="block truncate text-[8.5px] text-zinc-600">{visitor.purpose || "Visitor"} · {when(visitor.created_at)}</small></span><OisStatusBadge status={tone(status(visitor)) as any} label={status(visitor)} /></button>)}</div>{!rows.length ? <p className="py-10 text-center text-[10.5px] text-zinc-600">No access activity recorded.</p> : null}</>;
+function isGateController(device: InfrastructureDevice) {
+  return [device.type, device.category, device.device_type, device.device_family].some(value =>
+    /(?:^|[ ._-])(?:gate|barrier)(?:$|[ ._-])/.test(statuses(value)));
+}
+
+function deviceState(device: InfrastructureDevice) {
+  const state = statuses(device.status);
+  if (["offline", "disconnected", "provider_disconnected", "error", "degraded", "pending_assignment"].includes(state)) return state.replaceAll("_", " ");
+  if (device.online === false) return "offline";
+  if (device.online === true || state === "online") return "online";
+  return "unverified";
+}
+
+function statusTone(state: string) {
+  if (["denied", "expired", "offline", "disconnected", "provider disconnected", "error"].includes(state)) return "critical";
+  if (["approved", "entered", "online"].includes(state)) return "verified";
+  if (["exited", "completed"].includes(state)) return "completed";
+  return "pending";
+}
+
+function Panel({ title, caption, children }: { title: string; caption: string; children: React.ReactNode }) {
+  return <section className="rounded-xl border border-[var(--line)] bg-[var(--card)] p-4">
+    <h2 className="font-semibold text-[var(--ink)]">{title}</h2>
+    <p className="mt-1 text-sm text-[var(--muted)]">{caption}</p>{children}
+  </section>;
+}
+
+function VisitorRows({ rows, homeLabels, onReview, empty }: { rows: VisitorItem[]; homeLabels: Map<string, string>; onReview: (visitor: VisitorItem) => void; empty: string }) {
+  return rows.length ? <ul className="mt-2 divide-y divide-[var(--line)]">{rows.map(visitor => {
+    const state = statuses(visitor.status) || "Not recorded";
+    return <li key={visitor.id}><button type="button" className="flex min-h-12 w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-[var(--sel)]" onClick={() => onReview(visitor)}>
+      <span className="min-w-0 flex-1"><strong className="block truncate font-medium text-[var(--ink)]">{visitor.visitor_name}</strong>
+      <small className="block truncate text-[var(--muted)]">{visitor.home_id ? homeLabels.get(visitor.home_id) || "Home assigned" : "No home recorded"} · Created {when(visitor.created_at)}</small></span>
+      <OisStatusBadge status={statusTone(state)} label={state}/><ChevronRight size={15} aria-hidden="true" />
+    </button></li>;
+  })}</ul> : <p className="py-4 text-sm text-[var(--muted)]">{empty}</p>;
+}
+
+function DeviceRows({ rows, empty }: { rows: InfrastructureDevice[]; empty: string }) {
+  return rows.length ? <ul className="mt-2 divide-y divide-[var(--line)]">{rows.map(device => {
+    const state = deviceState(device);
+    return <li key={device.id} className="flex min-h-12 items-center gap-3 py-2">
+      <DoorOpen size={17} className="shrink-0 text-[var(--fcp-accent)]" aria-hidden="true" />
+      <span className="min-w-0 flex-1"><strong className="block truncate font-medium text-[var(--ink)]">{device.name}</strong>
+      <small className="block truncate text-[var(--muted)]">{device.room?.name || device.home?.name || "No location recorded"} · Last seen {when(device.last_seen_at)}</small></span>
+      <OisStatusBadge status={statusTone(state)} label={state}/></li>;
+  })}</ul> : <p className="py-4 text-sm text-[var(--muted)]">{empty}</p>;
 }
 
 export default function TrafficPage() {
-  const [todayVisitors, setTodayVisitors] = useState<VisitorItem[]>([]);
-  const [allVisitors, setAllVisitors] = useState<VisitorItem[]>([]);
-  const [devices, setDevices] = useState<InfrastructureDevice[]>([]);
-  const [homes, setHomes] = useState<Array<Record<string, any>>>([]);
-  const [tab, setTab] = useState<Tab>("dashboard");
+  return <Suspense fallback={<p role="status">Loading Visitors &amp; gates…</p>}><TrafficWorkspace /></Suspense>;
+}
+
+function TrafficWorkspace() {
+  const query = useSearchParams();
+  const rawView = query.get("view");
+  const tab = tabs.find(item => item.key === rawView)?.key ?? "dashboard";
+  const { user, token } = useSessionStore();
+  const { context, switching, error: scopeError } = useContextStore();
+  const estateId = token && user?.id && !switching && !scopeError && context?.surface === "facility" &&
+    context.actor_id === user.id && context.estate_id === user.estate_id ? context.estate_id : null;
+  const canManage = hasPermission(user, "visitors.manage");
+  const canDevices = hasPermission(user, "devices.read");
+  const [today, setToday] = useState<VisitorItem[] | null>(null);
+  const [visitors, setVisitors] = useState<VisitorItem[] | null>(null);
+  const [infra, setInfra] = useState<InfrastructureOperations | null>(null);
   const [verifyOpen, setVerifyOpen] = useState(false);
   const [focusVisitorId, setFocusVisitorId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const request = useRef(0);
 
   const load = useCallback(async () => {
-    setLoading(true); setError(null);
-    try {
-      const [today, visitors, infrastructure] = await Promise.all([visitorService.listToday(), visitorService.list({ today: false }), facilityService.infrastructureOperations().catch(() => null)]);
-      setTodayVisitors(today); setAllVisitors(visitors); setDevices(infrastructure?.registry || []); setHomes(infrastructure?.homes || []);
-    } catch (requestError: any) { setError(requestError?.response?.data?.error || requestError?.message || "Unable to load Access operations."); }
-    finally { setLoading(false); }
-  }, []);
+    if (!estateId) return;
+    const key = ++request.current;
+    setLoading(true);
+    const scoped = (rows: VisitorItem[]) => rows.every(row => row.estate_id === estateId) ? rows : null;
+    const [day, all, assets] = await Promise.allSettled([
+      canManage ? visitorService.listToday(true) : Promise.resolve(null),
+      canManage ? visitorService.list({ today: false }, true) : Promise.resolve(null),
+      canDevices ? facilityService.infrastructureOperations() : Promise.resolve(null),
+    ]);
+    if (key !== request.current) return;
+    setToday(day.status === "fulfilled" && day.value ? scoped(day.value) : null);
+    setVisitors(all.status === "fulfilled" && all.value ? scoped(all.value) : null);
+    setInfra(assets.status === "fulfilled" && assets.value?.estate?.id === estateId ? assets.value : null);
+    setLoading(false);
+  }, [estateId, canManage, canDevices]);
 
-  useEffect(() => { void load(); const listener = (event: Event) => { const name = String((event as CustomEvent)?.detail?.event || ""); if (/visitor|gate|access|device|edge/.test(name)) void load(); }; window.addEventListener("facility:realtime-event", listener); return () => window.removeEventListener("facility:realtime-event", listener); }, [load]);
-  useEffect(() => { const applyLocation = () => { const view = new URLSearchParams(window.location.search).get("view"); setTab(tabs.some(item => item.key === view) ? view as Tab : "dashboard"); }; applyLocation(); window.addEventListener("popstate", applyLocation); return () => window.removeEventListener("popstate", applyLocation); }, []);
+  useEffect(() => {
+    void load();
+    let timeout: number | undefined;
+    const listener = (event: Event) => {
+      if (!/visitor|gate|access|device|edge/.test(String((event as CustomEvent)?.detail?.event || ""))) return;
+      window.clearTimeout(timeout);
+      timeout = window.setTimeout(() => void load(), 250);
+    };
+    window.addEventListener("facility:realtime-event", listener);
+    return () => { ++request.current; window.clearTimeout(timeout); window.removeEventListener("facility:realtime-event", listener); };
+  }, [load]);
 
-  function activateTab(next: Tab) { setTab(next); setFocusVisitorId(null); const url = next === "dashboard" ? "/traffic" : `/traffic?view=${next}`; window.history.pushState({}, "", url); }
-  function openVisitor(visitor: VisitorItem) { setFocusVisitorId(visitor.id); setTab("visitors"); window.history.pushState({}, "", "/traffic?view=visitors"); }
+  function activateTab(next: Tab) {
+    setFocusVisitorId(null); setVerifyOpen(false);
+    if (next !== tab) window.history.pushState({}, "", next === "dashboard" ? "/traffic" : `/traffic?view=${next}`);
+  }
+  function openVisitor(visitor: VisitorItem) { activateTab("visitors"); setFocusVisitorId(visitor.id); }
+  const homeLabels = useMemo(() => new Map((infra?.homes || []).map(home => [String(home.id), String(home.name || [home.block, home.unit].filter(Boolean).join(" / ") || "Home assigned")])), [infra]);
+  const accessPoints = infra?.sources.devices?.available === true && Array.isArray(infra.registry) ? infra.registry.filter(isAccessDevice) : null;
+  const recent = (visitors || []).slice().sort((a, b) => dateValue(b.created_at) - dateValue(a.created_at));
+  const active = visitors?.filter(item => statuses(item.status) === "entered").length ?? null;
+  const pending = visitors?.filter(item => statuses(item.status) === "pending" && (!item.expires_at || dateValue(item.expires_at) > Date.now())).length ?? null;
+  const visitorEmpty = loading ? "Checking visitor records…" : !canManage ? "Your role cannot view visitor records." : "Visitor records are unavailable.";
+  const deviceEmpty = loading ? "Checking the Assets registry…" : !canDevices ? "Your role cannot view the Assets registry." : "The Assets registry is unavailable.";
 
-  const accessPoints = useMemo(() => devices.filter(isAccessDevice), [devices]);
-  const homeLabels = useMemo(() => new Map(homes.map(home => [String(home.id), String(home.name || [home.block, home.unit].filter(Boolean).join(" / ") || "Home assigned")])), [homes]);
-  const active = todayVisitors.filter(activeVisitor);
-  const preApproved = allVisitors.filter(visitor => status(visitor) === "approved" && (!visitor.expires_at || dateValue(visitor.expires_at) >= Date.now()));
-  const attention = todayVisitors.filter(attentionVisitor);
-  const recent = todayVisitors.slice().sort((a, b) => dateValue(b.created_at) - dateValue(a.created_at)).slice(0, 8);
-  const upcoming = allVisitors.filter(visitor => ["approved", "pending"].includes(status(visitor)) && (!visitor.expires_at || dateValue(visitor.expires_at) >= Date.now())).sort((a, b) => dateValue(a.expires_at) - dateValue(b.expires_at)).slice(0, 6);
-  const onlinePoints = accessPoints.filter(device => /online|active|healthy|connected/.test(deviceState(device))).length;
-
-  return <div className="space-y-3.5 pb-6">
-    <Topbar title="Access" subtitle="Access control, visitors, gates and entry management" />
-    <section className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6"><FacilityMetricCard icon={<Users/>} label="Visitors today" value={loading ? "—" : todayVisitors.length} detail="Recorded activity" accent="text-sky-400"/><FacilityMetricCard icon={<CheckCircle2/>} label="Active visitors" value={loading ? "—" : active.length} detail="Currently entered" accent="text-emerald-400"/><FacilityMetricCard icon={<Clock3/>} label="Pre-approved" value={loading ? "—" : preApproved.length} detail="Scheduled access" accent="text-amber-400"/><FacilityMetricCard icon={<DoorOpen/>} label="Access points" value={loading ? "—" : accessPoints.length} detail={`${onlinePoints} operational`} accent="text-emerald-400"/><FacilityMetricCard icon={<Activity/>} label="Access events" value={loading ? "—" : todayVisitors.length} detail="Today’s records" accent="text-violet-400"/><FacilityMetricCard icon={<AlertTriangle/>} label="Attention" value={loading ? "—" : attention.length} detail="Requires review" accent={attention.length ? "text-rose-400" : "text-zinc-400"}/></section>
-    {error ? <div role="alert" className="rounded-lg border border-rose-500/20 bg-rose-500/10 px-3 py-2 text-xs text-rose-200">{error}</div> : null}
-    <FacilitySectionSlot><nav aria-label="Visitors & gates sections" className="flex gap-5 overflow-x-auto border-b border-[var(--ois-border-subtle)] px-1">{tabs.map(item => <button key={item.key} type="button" aria-pressed={tab === item.key} onClick={() => activateTab(item.key)} className={`relative shrink-0 pb-2.5 text-[10px] ${tab === item.key ? "text-sky-200 after:absolute after:inset-x-0 after:bottom-0 after:h-px after:bg-sky-400" : "text-zinc-500 hover:text-white"}`}>{item.label}</button>)}</nav></FacilitySectionSlot>
-
-    {tab === "dashboard" ? <section className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_300px]"><main className="grid gap-4"><Panel title="Live Access Overview" caption="Real-time access activity across the facility"><VisitorRows rows={recent} homeLabels={homeLabels} onReview={openVisitor}/></Panel><Panel title="Upcoming Visits" caption="Scheduled and pre-approved visits"><div className="mt-3 hidden overflow-x-auto md:block"><table className="w-full min-w-[760px] text-left"><thead className="text-[8.5px] uppercase tracking-[.09em] text-zinc-600"><tr><th className="pb-2.5">Visitor</th><th>Purpose</th><th>Host / unit</th><th>Schedule</th><th>Access point</th><th>Status</th><th>Action</th></tr></thead><tbody className="divide-y divide-[var(--ois-border-subtle)]">{upcoming.map(visitor => <tr key={visitor.id} className="text-[10px] text-zinc-400"><td className="py-2.5 font-medium text-zinc-100">{visitor.visitor_name}</td><td>{visitor.purpose || "Not recorded"}</td><td>{visitor.home_id ? homeLabels.get(visitor.home_id) || "Home assigned" : "Not assigned"}</td><td>{when(visitor.expires_at)}</td><td>Not assigned</td><td><OisStatusBadge status={tone(status(visitor)) as any} label={status(visitor)}/></td><td><button type="button" onClick={() => openVisitor(visitor)} className="text-sky-300">Review</button></td></tr>)}</tbody></table></div><div className="mt-3 divide-y divide-[var(--ois-border-subtle)] md:hidden">{upcoming.map(visitor => <button type="button" onClick={() => openVisitor(visitor)} key={visitor.id} className="block w-full py-3 text-left"><b className="text-[10.5px] text-zinc-100">{visitor.visitor_name}</b><small className="block text-[8.5px] text-zinc-600">{visitor.purpose || "Visit"} · {when(visitor.expires_at)}</small></button>)}</div>{!upcoming.length ? <p className="py-10 text-center text-[10.5px] text-zinc-600">No upcoming visits.</p> : null}</Panel></main><aside className="grid gap-4"><Panel title="Gate Status" caption="All access points and their current status"><div className="mt-3 space-y-1.5">{accessPoints.slice(0, 8).map(device => <div key={device.id} className="flex items-center gap-2 rounded-lg border border-[var(--ois-border-subtle)] px-3 py-2.5"><DoorOpen className="h-3.5 w-3.5 text-sky-300"/><span className="min-w-0 flex-1"><b className="block truncate text-[10.5px] font-medium text-zinc-200">{device.name}</b><small className="text-[8.5px] text-zinc-600">{device.device_type || device.category || "Access point"}</small></span><OisStatusBadge status={tone(deviceState(device)) as any} label={deviceState(device)}/></div>)}{!accessPoints.length ? <p className="py-8 text-center text-[10.5px] text-zinc-600">No access points configured.</p> : null}</div></Panel><Panel title="Access Methods" caption="Credential usage from canonical access records"><div className="py-8 text-center"><KeyRound className="mx-auto h-5 w-5 text-zinc-700"/><p className="mt-2 text-[10.5px] text-zinc-500">Access-method aggregation unavailable</p><small className="text-[8.5px] text-zinc-600">Visitor records do not expose a method field.</small></div></Panel><Panel title="Quick Actions" caption="Common access operations"><div className="mt-3 grid grid-cols-2 gap-1.5"><button type="button" onClick={() => { activateTab("visitors"); setVerifyOpen(true); }} className="flex h-10 items-center gap-2 rounded-lg border border-[var(--ois-border-subtle)] px-2.5 text-[9.5px] text-zinc-300"><KeyRound className="h-3.5 w-3.5 text-sky-300"/>Verify visitor</button><button type="button" onClick={() => activateTab("visitors")} className="flex h-10 items-center gap-2 rounded-lg border border-[var(--ois-border-subtle)] px-2.5 text-[9.5px] text-zinc-300"><Users className="h-3.5 w-3.5 text-sky-300"/>All visitors</button><button type="button" onClick={() => activateTab("access-logs")} className="flex h-10 items-center gap-2 rounded-lg border border-[var(--ois-border-subtle)] px-2.5 text-[9.5px] text-zinc-300"><ListChecks className="h-3.5 w-3.5 text-sky-300"/>Access logs</button><button type="button" onClick={() => activateTab("access-points")} className="flex h-10 items-center gap-2 rounded-lg border border-[var(--ois-border-subtle)] px-2.5 text-[9.5px] text-zinc-300"><DoorOpen className="h-3.5 w-3.5 text-sky-300"/>Access points</button></div></Panel></aside></section> : null}
-    {tab === "visitors" ? <AccessVisitorsView homeLabels={homeLabels} verifyOpen={verifyOpen} onVerifyOpenChange={setVerifyOpen} focusVisitorId={focusVisitorId} onChanged={() => void load()}/> : null}
-    {tab === "access-points" ? <Panel title="Access Points" caption="Access-relevant hardware projected from the canonical Assets registry"><div className="mt-3 grid gap-2 md:grid-cols-2 xl:grid-cols-3">{accessPoints.map(device => <div key={device.id} className="rounded-lg border border-[var(--ois-border-subtle)] p-3"><div className="flex items-center justify-between gap-3"><b className="text-[11px] text-zinc-100">{device.name}</b><OisStatusBadge status={tone(deviceState(device)) as any} label={deviceState(device)}/></div><p className="mt-2 text-[9px] text-zinc-500">{device.home?.name || device.room?.name || "Facility-level assignment"}</p><p className="mt-1 text-[9px] text-zinc-600">{device.provider || "Provider unavailable"} · Last activity {when(device.last_event_at || device.last_seen_at)}</p></div>)}{!accessPoints.length ? <p className="py-12 text-center text-[10.5px] text-zinc-600 md:col-span-2 xl:col-span-3">No access points configured.</p> : null}</div></Panel> : null}
-    {tab === "gate-control" ? <Panel title="Gate Control" caption="Read-only gate posture; no canonical remote gate command is exposed"><div className="mt-3 space-y-2">{accessPoints.map(device => <div key={device.id} className="flex items-center gap-3 rounded-lg border border-[var(--ois-border-subtle)] p-3"><ShieldCheck className="h-4 w-4 text-sky-300"/><span className="min-w-0 flex-1"><b className="block truncate text-[11px] text-zinc-100">{device.name}</b><small className="text-[9px] text-zinc-600">Controller health · {when(device.last_seen_at)}</small></span><OisStatusBadge status={tone(deviceState(device)) as any} label={deviceState(device)}/></div>)}{!accessPoints.length ? <p className="py-12 text-center text-[10.5px] text-zinc-600">No gate controllers configured.</p> : null}</div></Panel> : null}
-    {tab === "access-logs" ? <Panel title="Access Logs" caption="Bounded canonical visitor lifecycle records"><VisitorRows rows={allVisitors.slice().sort((a,b)=>dateValue(b.created_at)-dateValue(a.created_at)).slice(0,40)} homeLabels={homeLabels} onReview={openVisitor}/></Panel> : null}
+  return <div className="mx-auto max-w-5xl space-y-4 pb-2">
+    <header><h1 className="text-xl font-semibold text-[var(--ink)]">Visitors &amp; gates</h1><p className="mt-1 text-sm text-[var(--muted)]">Review resident passes, visitor history and registered access hardware.</p></header>
+    <FacilitySectionSlot><nav aria-label="Visitors & gates sections" className="flex gap-3 overflow-x-auto border-b border-[var(--line)] py-1">{tabs.filter(item => item.key !== "visitors" && item.key !== "access-logs" || canManage).map(item =>
+      <button key={item.key} type="button" aria-pressed={tab === item.key} onClick={() => activateTab(item.key)} className="shrink-0 rounded-lg px-3 py-2 text-sm text-[var(--ink)] aria-pressed:bg-[var(--sel)]">{item.label}</button>)}</nav></FacilitySectionSlot>
+    {!estateId ? <p role="status">Waiting for verified Facility context.</p> : <>
+      {tab === "dashboard" && <>
+        <dl className="grid grid-cols-2 gap-2 rounded-xl border border-[var(--line)] bg-[var(--card)] p-3 sm:grid-cols-4">
+          {([["Passes created today", today?.length], ["Recorded inside", active], ["Awaiting approval", pending], ["Access points", accessPoints?.length]] as const).map(([label, value]) =>
+            <div key={label} className="min-w-0 px-1 py-1"><dt className="text-xs text-[var(--muted)]">{label}</dt><dd className="mt-1 text-base font-semibold text-[var(--ink)]">{value ?? (loading ? "Checking…" : "Unavailable")}</dd></div>)}
+        </dl>
+        {canManage && <div className="flex flex-wrap gap-2"><button type="button" className="rounded-lg border border-[var(--line)] px-3 py-2 font-medium hover:bg-[var(--sel)]" onClick={() => { activateTab("visitors"); setVerifyOpen(true); }}>Verify visitor</button></div>}
+        <Panel title="Live Access Overview" caption="Recent visitor passes. A pass or approval is not a gate event.">
+          <VisitorRows rows={recent.slice(0, 6)} homeLabels={homeLabels} onReview={openVisitor} empty={visitors ? "No visitor passes recorded." : visitorEmpty} />
+        </Panel>
+        <Panel title="Gate status" caption="Connectivity reported by registered gate hardware.">
+          <DeviceRows rows={(accessPoints || []).filter(isGateController).slice(0, 5)} empty={accessPoints ? "No gate controllers registered." : deviceEmpty}/>
+        </Panel>
+      </>}
+      {tab === "visitors" && (canManage ? <AccessVisitorsView estateId={estateId} homeLabels={homeLabels} verifyOpen={verifyOpen} onVerifyOpenChange={setVerifyOpen} focusVisitorId={focusVisitorId} onChanged={() => void load()} /> : <p role="status">{visitorEmpty}</p>)}
+      {tab === "access-points" && <Panel title="Access Points" caption="Doors, readers, and other access hardware listed in Assets.">
+        <DeviceRows rows={accessPoints || []} empty={accessPoints ? "No access points configured." : deviceEmpty} />
+      </Panel>}
+      {tab === "gate-control" && <Panel title="Gate Control" caption="Read-only. This workspace does not send remote gate commands.">
+        <DeviceRows rows={(accessPoints || []).filter(isGateController)} empty={accessPoints ? "No gate controllers registered." : deviceEmpty} />
+      </Panel>}
+      {tab === "access-logs" && <Panel title="Access Logs" caption="Up to 40 recent visitor records and their last recorded status. Not a hardware swipe or gate event log.">
+        <VisitorRows rows={recent.slice(0, 40)} homeLabels={homeLabels} onReview={openVisitor} empty={visitors ? "No access activity recorded." : visitorEmpty} />
+      </Panel>}
+    </>}
   </div>;
 }
