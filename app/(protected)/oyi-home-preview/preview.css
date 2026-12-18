@@ -196,3 +196,25 @@
 .fcp-shared-oyi-replies{max-height:min(40dvh,365px);overflow:auto;overscroll-behavior:contain;padding:12px;margin-bottom:5px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
 .fcp-oyi-error{padding:4px 10px;color:var(--muted)}
 @media(max-width:480px){.fcp-shared-oyi-row .oyi-icon-button,.fcp-shared-oyi-row .oyi-send-button{width:34px;min-width:34px}.fcp-oyi-expand{min-width:32px}}
+
+/* Only the opted-in Visitor review drawer follows the Facility appearance. */
+.fcp [data-drawer-appearance=workspace] {
+  --ois-canvas-overlay:var(--card);
+  --ois-border-default:var(--line);
+  --ois-border-subtle:var(--line);
+  --ois-text-primary:var(--ink);
+  --ois-text-secondary:var(--muted);
+  --ois-text-muted:var(--muted);
+  --ois-surface:var(--card);
+  --ois-surface-evidence:var(--panel);
+  --ois-type-section-title:1rem;
+  --ois-type-meta:.8125rem;
+  color:var(--ink);
+}
+.fcp [data-drawer-appearance=workspace] .ois-evidence-surface {
+  border-color:var(--line);
+  background:var(--card);
+}
+.fcp [data-drawer-appearance=workspace] button[aria-label="Close drawer"]{background:var(--panel)}
+.fcp [data-drawer-appearance=workspace] button[aria-label="Close drawer"]:hover{background:var(--sel)}
+.visitor-registry th,.visitor-registry td{padding-inline-end:.625rem}
