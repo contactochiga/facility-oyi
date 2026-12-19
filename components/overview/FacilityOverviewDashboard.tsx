@@ -1,9 +1,9 @@
 "use client";
-import { useMemo,useState } from "react";
+import { useState, type ReactNode } from "react";
+import styles from "./FacilityOverviewDashboard.module.css";
 import Link from "next/link";
 import { Activity,AlertTriangle,Building2,Camera,Cpu,DoorOpen,Droplets,Gauge,Home,Layers3,ShieldAlert,ShieldCheck,Users,Wrench,Zap } from "lucide-react";
 import { Cell,Pie,PieChart,ResponsiveContainer } from "recharts";
-import OisCard from "@/components/ois/OisCard";
 import OisStatusBadge from "@/components/ois/OisStatusBadge";
 import type { BoundCamera,CameraEvent } from "@/services/cameraService";
 import type { FacilityAttentionItem } from "@/services/facilityAttentionService";
@@ -15,13 +15,198 @@ const isUnavailable = (d: OverviewData, ...feeds: OverviewFeed[]) => feeds.some(
 const count = (d: OverviewData, value: number, ...feeds: OverviewFeed[]) => isUnavailable(d, ...feeds) ? "Unavailable" : value;
 export type OverviewData={loading:boolean;facilityName:string;homes:any[];buildings:any[];devices:any[];maintenance:any[];visitors:any[];cameras:BoundCamera[];cameraEvents:Array<CameraEvent&{camera_name?:string;camera_location?:string}>;notifications:any[];attention:FacilityAttentionItem[];infrastructure:any|null;utilities:any[];twin:any|null;awareness?:string|null;visualMode?:string;unavailable?:OverviewFeed[]};
 const low=(v:unknown)=>String(v??"").toLowerCase();
-const online=(x:any)=>/online|active|healthy|live|ready/.test(low(x?.runtimeState||x?.status||x?.health?.status));
+const online=(x:any)=>/^(online|active|healthy|live|ready)$/.test(low(x?.runtimeState||x?.status||x?.health?.status));
 const offline=(x:any)=>/offline|failed|error|unavailable|disconnected/.test(low(x?.runtimeState||x?.status||x?.health?.status));
 const closed=(x:any)=>/closed|completed|resolved|cancelled|verified/.test(low(x?.status));
 function when(v?:string|null){if(!v||!Number.isFinite(Date.parse(v)))return"Time unavailable";const m=Math.floor((Date.now()-Date.parse(v))/60000);return m<1?"Just now":m<60?`${m} min ago`:m<1440?`${Math.floor(m/60)} hr ago`:new Date(v).toLocaleDateString()}
-function Panel({title,meta,children,className=""}:{title:string;meta?:React.ReactNode;children:React.ReactNode;className?:string}){return <OisCard className={`min-w-0 p-3.5 ${className}`}><div className="flex items-center justify-between gap-3"><h2 className="text-[13px] font-semibold text-white">{title}</h2>{meta}</div>{children}</OisCard>}
-function Metric({icon,label,value,detail,colour}:{icon:React.ReactNode;label:string;value:React.ReactNode;detail:string;colour:string}){return <OisCard className="flex min-h-[84px] items-center gap-3 px-3.5 py-3"><span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-[var(--ois-border-subtle)] bg-white/[.035]" style={{color:colour}}>{icon}</span><span className="min-w-0"><span className="block truncate text-[10px] text-zinc-400">{label}</span><strong className="block truncate text-[19px] leading-6 text-white">{value}</strong><small className="block truncate text-[9px] text-zinc-600">{detail}</small></span></OisCard>}
-function Empty({icon,title,detail,href}:{icon:React.ReactNode;title:string;detail:string;href?:string}){return <div className="grid min-h-[180px] place-items-center rounded-lg border border-[var(--ois-border-subtle)] bg-black/10 p-5 text-center"><div><span className="mx-auto grid h-10 w-10 place-items-center rounded-lg border border-[var(--ois-border-subtle)] text-zinc-600">{icon}</span><p className="mt-3 text-xs text-zinc-200">{title}</p><p className="mx-auto mt-1 max-w-sm text-[10px] leading-4 text-zinc-500">{detail}</p>{href?<Link href={href} className="mt-3 inline-block text-[10px] text-sky-400">Open workspace →</Link>:null}</div></div>}
-function Operations({d}:{d:OverviewData}){const places=[...d.buildings,...d.homes].slice(0,6);return <div className="relative min-h-[310px] overflow-hidden rounded-lg border border-[var(--ois-border-subtle)] bg-[radial-gradient(ellipse_at_center,rgba(16,74,109,.28),rgba(3,10,16,.96)_70%)]"><div className="absolute inset-0 opacity-25 [background-image:linear-gradient(rgba(56,189,248,.08)_1px,transparent_1px),linear-gradient(90deg,rgba(56,189,248,.08)_1px,transparent_1px)] [background-size:28px_28px]"/><div className="relative grid min-h-[260px] grid-cols-2 content-center gap-3 p-5 sm:grid-cols-3">{places.map((p,i)=><article key={String(p.id||i)} className="rounded-lg border border-sky-400/10 bg-[#07131d]/90 p-3"><Building2 className="h-4 w-4 text-sky-400"/><p className="mt-3 truncate text-[11px] text-white">{p.name||`Area ${i+1}`}</p><p className="text-[9px] text-zinc-600">{isUnavailable(d,"infrastructure")?"System mapping unavailable":d.devices.filter(x=>String(x.building_id||x.home_id||"")===String(p.id)).length+" mapped systems"}</p></article>)}{!places.length?<div className="col-span-full"><Empty icon={<Layers3 className="h-4 w-4"/>} title={isUnavailable(d,"buildings","homes")?"Building or unit data unavailable":"Facility structure is ready to be mapped"} detail="Open the building workspace to see its current state." href="/estate-structure"/></div>:null}</div><div className="relative grid grid-cols-5 border-t border-[var(--ois-border-subtle)] bg-[#061019]/90">{[["Devices",count(d,d.devices.length,"infrastructure")],["Cameras",count(d,d.cameras.length,"cameras")],["Open work",count(d,d.maintenance.filter(x=>!closed(x)).length,"maintenance")],["Visitors",count(d,d.visitors.length,"visitors")],["Alerts",count(d,d.attention.length,"attention")]].map(([l,v])=><div key={String(l)} className="border-r border-[var(--ois-border-subtle)] py-2 text-center last:border-0"><strong className="block text-xs text-white">{v}</strong><span className="text-[8px] text-zinc-600">{l}</span></div>)}</div></div>}
-function LiveView({d}:{d:OverviewData}){const[mode,setMode]=useState(d.visualMode||"Operations");const modes=["Operations","Twin","Cameras","Occupancy","Infrastructure"];const infra=[...(d.infrastructure?.registry||[]),...(d.infrastructure?.edge_nodes||[])];const twinAvailability=resolveFacilityTwin(d.facilityName);return <Panel title="Live Facility View" meta={<span className="text-[9px] text-zinc-600">One facility · multiple projections</span>}><div className="mt-3 flex overflow-x-auto rounded-lg border border-[var(--ois-border-subtle)] bg-black/20 p-1">{modes.map(x=><button key={x} onClick={()=>setMode(x)} aria-pressed={mode===x} className={`min-w-max flex-1 rounded-md px-3 py-1.5 text-[10px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${mode===x?"bg-sky-500/15 text-sky-200":"text-zinc-500"}`}>{x}</button>)}</div><div className="mt-3">{mode==="Operations"?<Operations d={d}/>:mode==="Twin"?(twinAvailability.available?<LunaEmbeddedTwinLazy label={twinAvailability.label||d.facilityName||"Building"}/>:<Empty icon={<Layers3 className="h-4 w-4"/>} title={isUnavailable(d,"twin")?"Digital Twin status unavailable":"Digital Twin not configured"} detail="This facility can operate without a Digital Twin. Add one when a spatial model is available." href="/digital-twin"/>):mode==="Cameras"?(d.cameras.length?<div className="grid min-h-[310px] grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">{d.cameras.slice(0,6).map(c=><Link href="/cameras" key={c.id} className="relative min-h-[140px] rounded-lg border border-[var(--ois-border-subtle)] bg-[radial-gradient(circle,rgba(14,71,105,.25),#03090e_70%)] p-3"><span className={`text-[8px] uppercase ${c.runtimeState==="online"?"text-emerald-400":c.runtimeState==="degraded"?"text-amber-400":"text-rose-400"}`}>{c.runtimeState}</span><Camera className="absolute inset-0 m-auto h-7 w-7 text-zinc-700"/><span className="absolute inset-x-3 bottom-3"><b className="block truncate text-[11px] text-white">{c.name}</b><small className="text-[9px] text-zinc-600">{c.location||"Location not assigned"}</small></span></Link>)}</div>:<Empty icon={<Camera className="h-4 w-4"/>} title={isUnavailable(d,"cameras")?"Camera inventory unavailable":"No cameras connected"} detail="Camera mode uses the canonical Camera Runtime and never starts background streams." href="/cameras"/>):mode==="Occupancy"?<div className="grid min-h-[310px] place-items-center"><div className="grid w-full max-w-xl grid-cols-3 gap-3"><Metric icon={<Users className="h-4 w-4"/>} label="Visitors" value={count(d,d.visitors.length,"visitors")} detail="Today" colour="#38bdf8"/><Metric icon={<DoorOpen className="h-4 w-4"/>} label="Active access" value={count(d,d.visitors.filter(x=>/active|approved|entered/.test(low(x.status))).length,"visitors")} detail="Sessions" colour="#22c55e"/><Metric icon={<Home className="h-4 w-4"/>} label="Homes / units" value={count(d,d.homes.length,"homes")} detail="Registered" colour="#a78bfa"/><p className="col-span-3 text-center text-[10px] text-zinc-600">No spatial occupancy is inferred; only canonical aggregate activity is shown.</p></div></div>:(infra.length?<div className="grid min-h-[310px] grid-cols-2 content-center gap-2 lg:grid-cols-3">{infra.slice(0,9).map((x:any,i:number)=><article key={String(x.id||x.node_id||i)} className="flex gap-2 rounded-lg border border-[var(--ois-border-subtle)] p-3"><Cpu className={`h-4 w-4 ${online(x)?"text-emerald-400":"text-amber-400"}`}/><span className="min-w-0"><b className="block truncate text-[10px] text-white">{x.name||x.label||x.node_id||"Infrastructure"}</b><small className="text-[9px] text-zinc-600">{x.status||x.health||"Unknown"}</small></span></article>)}</div>:<Empty icon={<Cpu className="h-4 w-4"/>} title={isUnavailable(d,"infrastructure")?"Infrastructure data unavailable":"No infrastructure connected"} detail="Registered devices, utilities and Edge nodes will appear here." href="/hardware-devices"/>)}</div></Panel>}
-export default function FacilityOverviewDashboard({data:d}:{data:OverviewData}){const healthUnavailable=isUnavailable(d,"infrastructure","cameras");const attentionUnavailable=isUnavailable(d,"attention","maintenance","visitors");const activityUnavailable=isUnavailable(d,"attention","notifications","cameraEvents");const m=useMemo(()=>{const off=d.devices.filter(offline).length+d.cameras.filter(offline).length,on=d.devices.filter(online).length+d.cameras.filter(online).length,total=d.devices.length+d.cameras.length;return{off,on,total,state:d.attention.some(x=>x.severity==="critical")?"Attention":d.attention.length||off?"Monitor":total?"Healthy":"Not configured"}},[d]);const activities=[...d.attention.map(x=>({id:x.id,title:x.title,where:x.domain,time:x.time,severity:x.severity})),...d.notifications.map(x=>({id:`n${x.id}`,title:x.title||x.message||"Notification",where:x.type||"Facility",time:x.created_at,severity:x.severity||x.type||"info"})),...d.cameraEvents.map(x=>({id:`c${x.id}`,title:String(x.type||"Camera event").replaceAll("_"," "),where:`${x.camera_name||"Camera"} · ${x.camera_location||"Location unavailable"}`,time:x.sourceTimestamp||x.createdAt,severity:x.severity||"info"}))].sort((a,b)=>Date.parse(b.time||"")-Date.parse(a.time||"")).slice(0,7);const open=d.maintenance.filter(x=>!closed(x));const health=[{n:"Healthy",v:m.on,c:"#22c55e"},{n:"Degraded",v:Math.max(0,m.total-m.on-m.off),c:"#f59e0b"},{n:"Offline",v:m.off,c:"#ef4444"}];return <div className="space-y-3.5"><section className="grid grid-cols-2 gap-2.5 md:grid-cols-3 xl:grid-cols-6"><Metric icon={<ShieldCheck className="h-4 w-4"/>} label="Operational health" value={healthUnavailable||attentionUnavailable?"Unavailable":m.state} detail={healthUnavailable?"Could not verify systems":m.total?`${m.on} of ${m.total} systems online`:"Awaiting systems"} colour={!healthUnavailable&&!attentionUnavailable&&m.state==="Healthy"?"#22c55e":"#f59e0b"}/><Metric icon={<AlertTriangle className="h-4 w-4"/>} label="Active attention" value={attentionUnavailable?"Unavailable":d.attention.length} detail={attentionUnavailable?"Coverage incomplete":"Ranked operational issues"} colour="#f59e0b"/><Metric icon={<ShieldAlert className="h-4 w-4"/>} label="Security" value={count(d,d.cameraEvents.length,"cameraEvents")} detail="Recent camera events" colour="#a78bfa"/><Metric icon={<Cpu className="h-4 w-4"/>} label="Infrastructure" value={healthUnavailable?"Unavailable":`${m.on}/${m.total}`} detail={healthUnavailable?"Could not verify systems":m.off?`${m.off} offline`:m.total?"Connected systems":"Not configured"} colour="#38bdf8"/><Metric icon={<Droplets className="h-4 w-4"/>} label="Utilities" value={count(d,d.utilities.filter(x=>x.state==="live").length,"utilities")} detail={isUnavailable(d,"utilities")?"Utilities feed unavailable":d.utilities.length ? `${d.utilities.length} domains` : "No telemetry"} colour="#22d3ee"/><Metric icon={<Users className="h-4 w-4"/>} label="People & access" value={count(d,d.visitors.length,"visitors")} detail="Visitor activity today" colour="#22c55e"/></section><section className="grid gap-3.5 xl:grid-cols-[minmax(0,1fr)_330px]"><LiveView d={d}/><Panel title="Recent Activity"><div className="mt-2 divide-y divide-[var(--ois-border-subtle)]">{activities.map(x=><article key={x.id} className="flex items-center gap-2 py-2.5"><span className="grid h-8 w-8 place-items-center rounded-lg bg-white/[.03] text-sky-400"><Activity className="h-3.5 w-3.5"/></span><span className="min-w-0 flex-1"><b className="block truncate text-[10px] capitalize text-zinc-200">{x.title}</b><small className="block truncate text-[9px] text-zinc-600">{x.where} · {when(x.time)}</small></span><OisStatusBadge status={/critical|high/.test(low(x.severity))?"critical":/warning|medium/.test(low(x.severity))?"warning":"attention"} label={x.severity}/></article>)}{!activities.length?<Empty icon={<Activity className="h-4 w-4"/>} title={activityUnavailable?"Activity data incomplete":"No recent activity"} detail={activityUnavailable?"One or more feeds could not be checked.":"Events will appear as connected systems report them."}/>:null}</div></Panel></section><section className="grid gap-3.5 xl:grid-cols-[250px_minmax(0,1fr)_330px]"><Panel title="System Health">{healthUnavailable?<p className="py-8 text-center text-xs text-zinc-400">System health unavailable.</p>:<div className="mt-2 flex items-center"><div className="relative h-32 w-32"><ResponsiveContainer><PieChart><Pie data={m.total?health:[{v:1,c:"#1f2937"}]} dataKey="v" innerRadius={41} outerRadius={55} stroke="none">{(m.total?health:[{c:"#1f2937"}]).map((x,i)=><Cell key={i} fill={x.c}/>)}</Pie></PieChart></ResponsiveContainer><span className="absolute inset-0 grid place-content-center text-center"><b className="text-xl text-white">{m.total}</b><small className="text-[9px] text-zinc-600">Systems</small></span></div><div className="space-y-2">{health.map(x=><div key={x.n} className="flex gap-2 text-[9px]"><i className="mt-1 h-1.5 w-1.5 rounded-full" style={{background:x.c}}/><span className="w-14 text-zinc-500">{x.n}</span><b className="text-zinc-200">{x.v}</b></div>)}</div></div>}</Panel><Panel title="Operational Trend"><div className="mt-3 grid min-h-[128px] place-items-center rounded-lg border border-[var(--ois-border-subtle)] bg-black/10 text-center"><div><Gauge className="mx-auto h-5 w-5 text-zinc-700"/><p className="mt-2 text-xs text-zinc-400">Operational history will appear as telemetry accumulates.</p><small className="text-[9px] text-zinc-600">No synthetic time series is displayed.</small></div></div></Panel><Panel title="Attention" meta={<Link href="/alerts" className="text-[9px] text-sky-400">View all</Link>}><div className="mt-2 space-y-1.5">{d.attention.slice(0,4).map(x=><Link key={x.id} href={x.href} className="flex gap-2 rounded-lg border border-[var(--ois-border-subtle)] p-2"><i className={`mt-1 h-1.5 w-1.5 rounded-full ${x.severity==="critical"?"bg-red-500":"bg-amber-400"}`}/><span className="min-w-0"><b className="block truncate text-[10px] text-zinc-200">{x.title}</b><small className="text-[9px] text-zinc-600">{x.domain}</small></span></Link>)}{attentionUnavailable?<p className="py-3 text-xs text-amber-300">Attention data incomplete. Some sources could not be checked.</p>:!d.attention.length?<p className="py-8 text-center text-[10px] text-zinc-600">No issues in the sources checked.</p>:null}</div></Panel></section><section className="grid gap-3.5 md:grid-cols-2 xl:grid-cols-4">{[["Utilities Overview","/services",isUnavailable(d,"utilities")?["Utility data unavailable"]:d.utilities.filter(x=>x.devices||x.alerts).map(x=>`${x.title}: ${x.online}/${x.devices} online`)],["Security Overview","/cameras",[isUnavailable(d,"cameras")?"Camera inventory unavailable":`${d.cameras.length} cameras`,isUnavailable(d,"cameraEvents")?"Camera events incomplete":`${d.cameraEvents.length} recent events`]],["Maintenance Overview","/maintenance",isUnavailable(d,"maintenance")?["Work orders unavailable"]:open.length?open.map(x=>x.title||x.category||"Maintenance item"):["No open work orders"]],["People & Access","/traffic",[isUnavailable(d,"visitors")?"Visitor data unavailable":`${d.visitors.length} visitors today`,isUnavailable(d,"homes")?"Unit data unavailable":`${d.homes.length} homes / units`]]].map(([title,href,rows]:any)=><Panel key={title} title={title} meta={<Link href={href} className="text-[9px] text-sky-400">Open</Link>}><div className="mt-2 space-y-1.5">{rows.slice(0,4).map((r:string,i:number)=><div key={`${r}${i}`} className="rounded-lg border border-[var(--ois-border-subtle)] px-2.5 py-2 text-[10px] text-zinc-300">{r}</div>)}{!rows.length?<p className="py-7 text-center text-[10px] text-zinc-600">No configured data yet.</p>:null}</div></Panel>)}</section><Panel title="Quick Actions"><div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">{[["/estate-structure","Manage buildings",<Building2/>],["/cameras","Camera Center",<Camera/>],["/maintenance","Maintenance",<Wrench/>],["/traffic","Manage access",<DoorOpen/>],["/services","Utilities",<Zap/>],["/digital-twin","Digital Twin",<Layers3/>]].map(([h,l,i]:any)=><Link key={h} href={h} className="flex min-h-14 items-center gap-2 rounded-lg border border-[var(--ois-border-subtle)] bg-black/10 px-3 text-[10px] text-zinc-300 hover:bg-sky-500/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400"><span className="text-sky-400 [&>svg]:h-3.5 [&>svg]:w-3.5">{i}</span>{l}</Link>)}</div></Panel></div>}
+
+function Panel({ title, meta, children, className = "" }: { title: string; meta?: ReactNode; children: ReactNode; className?: string }) {
+  return <section data-overview-panel className={`${styles.panel} ${className}`}>
+    <header className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+      <h2 className="text-sm font-semibold">{title}</h2>{meta}
+    </header>
+    {children}
+  </section>;
+}
+
+function Metric({ icon, label, value, detail }: { icon: ReactNode; label: string; value: ReactNode; detail: string }) {
+  return <div className={styles.metric} data-overview-panel>
+    <span aria-hidden="true" className={styles.icon}>{icon}</span>
+    <div className="min-w-0">
+      <p className={styles.muted}>{label}</p>
+      <p className="text-base font-semibold leading-snug">{value}</p>
+      <p className={styles.muted}>{detail}</p>
+    </div>
+  </div>;
+}
+
+function Empty({ icon, title, detail, href }: { icon: ReactNode; title: string; detail: string; href?: string }) {
+  return <div className={styles.empty}>
+    <span aria-hidden="true" className={styles.icon}>{icon}</span>
+    <div className="min-w-0">
+      <p className="text-sm font-medium">{title}</p>
+      <p className={`mt-0.5 ${styles.muted}`}>{detail}</p>
+      {href ? <Link href={href} className={`mt-1.5 inline-block ${styles.link}`}>Open workspace →</Link> : null}
+    </div>
+  </div>;
+}
+
+function Operations({ d }: { d: OverviewData }) {
+  const places = [...d.buildings, ...d.homes].slice(0, 6);
+  const facts = [
+    ["Devices", count(d,d.devices.length,"infrastructure")],
+    ["Cameras", count(d,d.cameras.length,"cameras")],
+    ["Open work", count(d,d.maintenance.filter(x=>!closed(x)).length,"maintenance")],
+    ["Visitors", count(d,d.visitors.length,"visitors")],
+    ["Alerts", count(d,d.attention.length,"attention")],
+  ];
+  return <div className="space-y-3">
+    {places.length ? <div className={styles.tiles}>{places.map((p,i) =>
+      <article key={String(p.id || i)} className={styles.tile}>
+        <Building2 aria-hidden="true" className={`h-4 w-4 ${styles.link}`}/>
+        <p className="mt-1.5 text-sm font-medium">{p.name || `Area ${i+1}`}</p>
+        <p className={styles.muted}>{isUnavailable(d,"infrastructure") ? "System mapping unavailable" :
+          d.devices.filter(x=>String(x.building_id||x.home_id||"")===String(p.id)).length+" mapped systems"}</p>
+      </article>
+    )}</div> : <Empty icon={<Layers3/>} title={isUnavailable(d,"buildings","homes")?"Building or unit data unavailable":"Facility structure is ready to be mapped"} detail="See registered buildings and units in the Buildings workspace." href="/estate-structure"/>}
+    <dl className={styles.facts}>{facts.map(([label,value])=><div key={label}><dt className={styles.muted}>{label}</dt><dd className="font-semibold">{value}</dd></div>)}</dl>
+  </div>;
+}
+
+const MODES = ["Operations","Twin","Cameras","Occupancy","Infrastructure"] as const;
+type Mode = (typeof MODES)[number];
+
+function LiveView({ d }: { d: OverviewData }) {
+  const [mode,setMode] = useState<Mode>((MODES.find(item=>item===d.visualMode)) || "Operations");
+  const infra = [...(d.infrastructure?.registry||[]), ...(d.infrastructure?.edge_nodes||[])];
+  const twinAvailability = resolveFacilityTwin(d.facilityName);
+  return <Panel title="Live Facility View">
+    <div role="group" aria-label="Facility views" className={styles.tabs}>
+      {MODES.map(item=><button type="button" key={item} onClick={()=>setMode(item)} aria-pressed={mode===item}>{item}</button>)}
+    </div>
+    <div className="mt-3">
+      {mode==="Operations" ? <Operations d={d}/> :
+      mode==="Twin" ? (twinAvailability.available ?
+        <LunaEmbeddedTwinLazy label={twinAvailability.label||d.facilityName||"Building"}/> :
+        <Empty icon={<Layers3/>} title={isUnavailable(d,"twin")?"Digital Twin status unavailable":"Digital Twin not configured"} detail="A spatial model is optional for this facility." href="/digital-twin"/>) :
+      mode==="Cameras" ? (d.cameras.length ?
+        <div className={styles.tiles}>{d.cameras.slice(0,6).map(c=>
+          <Link href="/cameras" key={c.id} className={`${styles.tile} ${styles.tileLink}`}>
+            <Camera aria-hidden="true" className={`h-4 w-4 ${styles.link}`}/>
+            <p className="mt-1.5 text-sm font-medium">{c.name}</p>
+            <p className={styles.muted}>{c.location||"Location not assigned"}</p>
+            <OisStatusBadge status={c.runtimeState==="online"?"stable":c.runtimeState==="degraded"?"warning":"unavailable"} label={c.runtimeState||"Unknown"}/>
+          </Link>)}</div> :
+        <Empty icon={<Camera/>} title={isUnavailable(d,"cameras")?"Camera inventory unavailable":"No cameras connected"} detail="Open Camera Center to check camera status. Overview does not start streams." href="/cameras"/>) :
+      mode==="Occupancy" ? <div>
+        <div className={styles.metrics}>
+          <Metric icon={<Users/>} label="Visitors" value={count(d,d.visitors.length,"visitors")} detail="Today"/>
+          <Metric icon={<DoorOpen/>} label="Active access" value={count(d,d.visitors.filter(x=>/active|approved|entered/.test(low(x.status))).length,"visitors")} detail="Sessions"/>
+          <Metric icon={<Home/>} label="Homes / units" value={count(d,d.homes.length,"homes")} detail="Registered"/>
+        </div>
+        <p className={`mt-3 ${styles.muted}`}>These counts describe access activity and registered units, not physical occupancy.</p>
+      </div> : infra.length ?
+        <div className={styles.tiles}>{infra.slice(0,9).map((x:any,i:number)=><article key={String(x.id||x.node_id||i)} className={styles.tile}>
+          <Cpu aria-hidden="true" className={`h-4 w-4 ${styles.link}`}/>
+          <p className="mt-1.5 text-sm font-medium">{x.name||x.label||x.node_id||"Infrastructure"}</p>
+          <p className={styles.muted}>{x.status||x.health?.status||(typeof x.health==="string"?x.health:"Unknown")}</p>
+        </article>)}</div> :
+        <Empty icon={<Cpu/>} title={isUnavailable(d,"infrastructure")?"Infrastructure data unavailable":"No infrastructure connected"} detail="Check devices and Edge nodes in Assets." href="/hardware-devices"/>}
+    </div>
+  </Panel>;
+}
+
+const QUICK_LINKS = [
+  ["/estate-structure","Manage buildings",Building2],
+  ["/cameras","Camera Center",Camera],
+  ["/maintenance","Maintenance",Wrench],
+  ["/traffic","Manage access",DoorOpen],
+  ["/services","Utilities",Zap],
+  ["/digital-twin","Digital Twin",Layers3],
+] as const;
+
+export default function FacilityOverviewDashboard({data:d}: {data:OverviewData}) {
+  const healthUnavailable = isUnavailable(d,"infrastructure","cameras");
+  const attentionUnavailable = isUnavailable(d,"attention","maintenance","visitors");
+  const activityUnavailable = isUnavailable(d,"attention","notifications","cameraEvents");
+  const systems = [...d.devices,...d.cameras];
+  const off = systems.filter(offline).length;
+  const on = systems.filter(x=>!offline(x)&&online(x)).length;
+  const total = systems.length;
+  const degraded = systems.filter(x=>!offline(x)&&!online(x)&&/degraded|unstable|warning/.test(low(x?.runtimeState||x?.status||x?.health?.status))).length;
+  const state = d.attention.some(x=>x.severity==="critical") ? "Attention" : d.attention.length || on < total ? "Monitor" : total ? "Healthy" : "Not configured";
+  const activities = [
+    ...d.attention.map(x=>({id:x.id,title:x.title,where:x.domain,time:x.time,severity:x.severity})),
+    ...d.notifications.map(x=>({id:`n${x.id}`,title:x.title||x.message||"Notification",where:x.type||"Facility",time:x.created_at,severity:x.severity||x.type||"info"})),
+    ...d.cameraEvents.map(x=>({id:`c${x.id}`,title:String(x.type||"Camera event").replaceAll("_"," "),where:`${x.camera_name||"Camera"} · ${x.camera_location||"Location unavailable"}`,time:x.sourceTimestamp||x.createdAt,severity:x.severity||"info"})),
+  ].sort((a,b)=>(Date.parse(b.time||"")||0)-(Date.parse(a.time||"")||0)).slice(0,7);
+  const open = d.maintenance.filter(x=>!closed(x));
+  const health = [{n:"Healthy",v:on,c:"#22c55e"},{n:"Degraded",v:degraded,c:"#f59e0b"},{n:"Other / unknown",v:total-on-off-degraded,c:"#64748b"},{n:"Offline",v:off,c:"#ef4444"}];
+  const summaries: Array<[string,string,string[]]> = [
+    ["Utilities Overview","/services",isUnavailable(d,"utilities")?["Utility data unavailable"]:d.utilities.filter(x=>x.devices||x.alerts).map(x=>`${x.title}: ${x.online}/${x.devices} online`)],
+    ["Security Overview","/cameras",[isUnavailable(d,"cameras")?"Camera inventory unavailable":`${d.cameras.length} cameras`,isUnavailable(d,"cameraEvents")?"Camera events incomplete":`${d.cameraEvents.length} recent events`]],
+    ["Maintenance Overview","/maintenance",isUnavailable(d,"maintenance")?["Work orders unavailable"]:open.length?open.map(x=>x.title||x.category||"Maintenance item"):["No open work orders"]],
+    ["People & Access","/traffic",[isUnavailable(d,"visitors")?"Visitor data unavailable":`${d.visitors.length} visitors today`,isUnavailable(d,"homes")?"Unit data unavailable":`${d.homes.length} homes / units`]],
+  ];
+
+  return <div className={`${styles.dashboard} space-y-4`}>
+    <section aria-label="Facility snapshot" className={styles.metrics}>
+      <Metric icon={<ShieldCheck/>} label="Operational health" value={healthUnavailable||attentionUnavailable?"Unavailable":state} detail={healthUnavailable?"Could not verify systems":total?`${on} of ${total} systems online`:"Awaiting systems"}/>
+      <Metric icon={<AlertTriangle/>} label="Active attention" value={attentionUnavailable?"Unavailable":d.attention.length} detail={attentionUnavailable?"Coverage incomplete":"Ranked operational issues"}/>
+      <Metric icon={<ShieldAlert/>} label="Security" value={count(d,d.cameraEvents.length,"cameraEvents")} detail="Recent camera events"/>
+      <Metric icon={<Cpu/>} label="Infrastructure" value={healthUnavailable?"Unavailable":`${on}/${total}`} detail={healthUnavailable?"Could not verify systems":off?`${off} offline`:total?"Connected systems":"Not configured"}/>
+      <Metric icon={<Droplets/>} label="Utilities" value={count(d,d.utilities.filter(x=>x.state==="live").length,"utilities")} detail={isUnavailable(d,"utilities")?"Utilities feed unavailable":d.utilities.length?`${d.utilities.length} domains`:"No telemetry"}/>
+      <Metric icon={<Users/>} label="People & access" value={count(d,d.visitors.length,"visitors")} detail="Visitor activity today"/>
+    </section>
+
+    <div className={styles.twoColumns}>
+      <Panel title="Attention" meta={<Link href="/alerts" className={styles.link}>View all</Link>}>
+        <ul className={styles.rows}>{d.attention.slice(0,4).map(x=><li key={x.id}>
+          <Link href={x.href} className={styles.activity}>
+            <AlertTriangle aria-hidden="true" className={`h-4 w-4 shrink-0 ${x.severity==="critical"?styles.critical:styles.warning}`}/>
+            <span><b className="block font-medium">{x.title}</b><small className={styles.muted}>{x.domain}</small></span>
+          </Link>
+        </li>)}</ul>
+        {attentionUnavailable?<p className={`mt-2 ${styles.warning}`}>Attention data incomplete. Some sources could not be checked.</p>:!d.attention.length?<p className={styles.muted}>No issues in the sources checked.</p>:null}
+      </Panel>
+      <Panel title="Recent Activity">
+        <ul className={styles.rows}>{activities.map(x=><li key={x.id} className={styles.activity}>
+          <Activity aria-hidden="true" className={`h-4 w-4 shrink-0 ${styles.link}`}/>
+          <span className="min-w-0 flex-1"><b className="block font-medium">{x.title}</b><small className={styles.muted}>{x.where} · {when(x.time)}</small></span>
+          <OisStatusBadge status={/critical|high/.test(low(x.severity))?"critical":/warning|medium/.test(low(x.severity))?"warning":"attention"} label={x.severity}/>
+        </li>)}</ul>
+        {activityUnavailable?<p className={`mt-2 ${styles.warning}`}>Activity data incomplete. Some feeds could not be checked.</p>:!activities.length?<p className={styles.muted}>No recent activity.</p>:null}
+      </Panel>
+    </div>
+
+    <LiveView d={d}/>
+
+    <div className={styles.twoColumns}>
+      <Panel title="System Health">
+        {healthUnavailable?<p className={styles.muted}>System health unavailable.</p>:!total?<p className={styles.muted}>No systems reported by the sources checked.</p>:
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="relative h-28 w-28 shrink-0" aria-hidden="true">
+              <ResponsiveContainer><PieChart><Pie data={health} dataKey="v" innerRadius={31} outerRadius={43} stroke="none">{health.map(item=><Cell key={item.n} fill={item.c}/>)}</Pie></PieChart></ResponsiveContainer>
+              <span className="pointer-events-none absolute inset-0 grid place-content-center text-center"><b className="text-lg">{total}</b><small className={styles.muted}>Systems</small></span>
+            </div>
+            <dl className="space-y-2 text-sm">{health.map(item=><div key={item.n} className="flex gap-3"><dt className={styles.muted}>{item.n}</dt><dd className="font-semibold">{item.v}</dd></div>)}</dl>
+          </div>}
+      </Panel>
+      <Panel title="Operational Trend">
+        <Empty icon={<Gauge/>} title="No history to display" detail="Operational history will appear as telemetry accumulates."/>
+      </Panel>
+    </div>
+
+    <div className={styles.summaries}>{summaries.map(([title,href,rows])=>
+      <Panel key={title} title={title} meta={<Link href={href} className={styles.link} aria-label={`Open ${title}`}>Open</Link>}>
+        {rows.length ? <ul className={styles.rows}>{rows.slice(0,4).map((row,i)=><li key={`${row}${i}`} className="py-2">{row}</li>)}</ul> : <p className={styles.muted}>No configured data yet.</p>}
+      </Panel>)}</div>
+
+    <Panel title="Quick Actions">
+      <div className={styles.tiles}>{QUICK_LINKS.map(([href,label,Icon])=>
+        <Link key={href} href={href} className={`${styles.tile} ${styles.tileLink} flex min-h-11 items-center gap-2`}>
+          <Icon aria-hidden="true" className={`h-4 w-4 shrink-0 ${styles.link}`}/>{label}
+        </Link>)}</div>
+    </Panel>
+  </div>;
+}

@@ -1,6 +1,5 @@
 "use client";
 import { useEffect, useState } from "react";
-import Topbar from "@/components/shell/Topbar";
 import FacilityOverviewDashboard, { type OverviewData } from "@/components/overview/FacilityOverviewDashboard";
 import cameraService, { type BoundCamera, type CameraEvent } from "@/services/cameraService";
 import { facilityService } from "@/services/facilityService";
@@ -22,15 +21,14 @@ export default function OverviewPage() {
   const estateId = context?.estate_id;
   const facilityName = String(context?.estate?.name || "").trim() || "your facility";
   return <div className="space-y-3.5 overflow-x-hidden pb-6">
-    <div className="hidden sm:block"><Topbar title="Overview" subtitle="Real-time facility operations at a glance"/></div>
     <section className="px-0.5">
-      <h1 className="max-w-full break-words text-[17px] font-semibold tracking-[-.03em] text-white">{getContextualGreeting()}, {facilityName} 👋</h1>
-      <p className="mt-0.5 text-[11px] text-zinc-500">Here’s what needs your attention across the facility today.</p>
+      <h1 className="max-w-full break-words text-xl font-semibold tracking-tight text-[var(--ink)]">{getContextualGreeting()}, {facilityName} 👋</h1>
+      <p className="mt-1 text-sm text-[var(--muted)]">Here’s what needs your attention across the facility today.</p>
     </section>
     {switching ? <p role="status">Switching estate…</p> : error || !estateId || !context?.actor_id ?
-      <div role={error ? "alert" : "status"} className="rounded-lg border border-[var(--ois-border-subtle)] p-3 text-sm">
+      <div role={error ? "alert" : "status"} className="rounded-lg border border-[var(--line)] bg-[var(--card)] p-3 text-sm text-[var(--ink)]">
         {error ? "Estate data unavailable." : "Waiting for verified estate context…"}
-        {error ? <button className="ml-3 underline" onClick={() => void refresh()}>Try again</button> : null}
+        {error ? <button className="ml-3 text-[var(--fcp-link)] underline" onClick={() => void refresh()}>Try again</button> : null}
       </div> :
       <EstateOverview key={JSON.stringify([context.actor_id, estateId])} estateId={estateId} facilityName={facilityName}/>}
   </div>;
@@ -110,15 +108,15 @@ function EstateOverview({ estateId, facilityName }: { estateId: string; facility
     return () => { active = false; window.removeEventListener("facility:realtime-event", onEvent); };
   }, [estateId, facilityName, retry]);
 
-  if (scopeUnavailable) return <div role="alert" className="rounded-lg border border-[var(--ois-border-subtle)] p-3 text-sm">
+  if (scopeUnavailable) return <div role="alert" className="rounded-lg border border-[var(--line)] bg-[var(--card)] p-3 text-sm text-[var(--ink)]">
     Estate data unavailable. The active estate could not be verified.
-    <button className="ml-3 underline" onClick={() => { setScopeUnavailable(false); setRetry(x => x + 1); }}>Try again</button>
+    <button className="ml-3 text-[var(--fcp-link)] underline" onClick={() => { setScopeUnavailable(false); setRetry(x => x + 1); }}>Try again</button>
   </div>;
   if (!data) return <p role="status">Loading estate data…</p>;
   return <>
-    {!!data.unavailable?.length && <div role="status" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 text-xs">
+    {!!data.unavailable?.length && <div role="status" className="rounded-lg border border-[var(--line)] bg-[var(--panel)] p-3 text-sm text-[var(--ink)]">
       Some Facility data is unavailable. Unavailable counts are not zero.
-      <button className="ml-3 underline" onClick={() => setRetry(x => x + 1)}>Refresh data</button>
+      <button className="ml-3 text-[var(--fcp-link)] underline" onClick={() => setRetry(x => x + 1)}>Refresh data</button>
     </div>}
     <FacilityOverviewDashboard data={data}/>
   </>;
