@@ -10,8 +10,10 @@ for(const mode of ["Operations","Twin","Cameras","Occupancy","Infrastructure"]) 
 for(const state of ["Digital Twin not configured","No cameras connected","No infrastructure connected","Operational history will appear as telemetry accumulates"]) assert.ok(view.includes(state));
 assert.doesNotMatch(view,/rtsp:\/\/|snapshot_url|storage_key|mock cameras|fake event/i);
 assert.doesNotMatch(page,/rtsp:\/\/|supabase.*storage|\/cameras\/scan/i);
-assert.match(view,/grid-cols-2/);
-assert.match(view,/xl:grid-cols/);
+const css=fs.readFileSync("components/overview/FacilityOverviewDashboard.module.css","utf8");
+assert.match(css,/@container overview/);
+assert.match(css,/background: var\(--card\)/);
+assert.doesNotMatch(view,/OisCard|bg-black|bg-zinc-9|text-white/);
 const routes={
   "Manage buildings":"/estate-structure",
   "Camera Center":"/cameras",
@@ -25,7 +27,7 @@ for(const [label,route] of Object.entries(routes)) {
   assert.ok(fs.existsSync(`app/(protected)${route}/page.tsx`),`${route} must resolve to a protected page`);
 }
 assert.doesNotMatch(view,/\"\/(buildings|access|assets|utilities)\"/);
-assert.match(view,/focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/);
+assert.match(css,/:focus-visible.*--fcp-accent/);
 assert.doesNotMatch(view,/border-white\/(?:10|20|25|30|40|50|60|70|80|90|100)|border-dashed/);
 assert.match(registry,/label: "Buildings", href: "\/estate-structure"/);
 assert.match(registry,/label: "Security & Access", href: "\/security-access"[^\n]*"\/traffic"/);

@@ -17,6 +17,7 @@ const { outputText, diagnostics } = ts.transpileModule(fs.readFileSync("componen
 });
 assert.equal(diagnostics.length, 0);
 runInNewContext(outputText, {exports:module.exports,require(id) {
+  if (id.endsWith(".module.css")) return defaultModule(new Proxy({}, {get:(_,key)=>String(key)}));
   if (id === "next/link") return defaultModule(({href, children})=> react("a",{href},children));
   if (id === "recharts") return new Proxy({}, {get:()=>stub});
   if (id === "lucide-react") return new Proxy({}, {get:()=>() => react("svg")});
