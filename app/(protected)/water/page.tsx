@@ -1,83 +1,158 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
+import { ChevronRight, Droplets, RefreshCw, Wrench } from "lucide-react";
+import OisStatusBadge from "@/components/ois/OisStatusBadge";
 import Topbar from "@/components/shell/Topbar";
 import { deviceService, type FacilityDevice } from "@/services/deviceService";
 import { maintenanceService, type MaintenanceItem } from "@/services/maintenanceService";
-import { Droplets, Wrench } from "lucide-react";
 
-function lower(value: unknown) { return String(value || "").toLowerCase(); }
-function isWaterDevice(device: FacilityDevice) { return /water|pump|tank|leak|flow|valve|meter|plumb/.test(`${lower(device.name)} ${lower(device.type)} ${lower(device.category)} ${lower(device.metadata)}`); }
-function isOnline(device: FacilityDevice) { return /online|active|healthy|live/.test(lower(device.status)); }
-function isOpen(ticket: MaintenanceItem) { return !["completed", "closed", "resolved", "cancelled"].includes(lower(ticket.status)); }
-function isWaterTicket(ticket: MaintenanceItem) { return /water|pump|tank|leak|flow|valve|meter|pipe/.test(JSON.stringify(ticket || {}).toLowerCase()); }
-function dateLabel(value?: string | null) { if (!value) return "Time unavailable"; const d = new Date(value); return Number.isNaN(d.getTime()) ? "Time unavailable" : d.toLocaleString([], { month: "short", day: "2-digit", hour: "2-digit", minute: "2-digit" }); }
+type Feed<T> = { state: "loading" | "unavailable" } | { state: "ready"; rows: T[] };
+
+const waterTerms = /\b(?:water|plumb\w*|pump\w*|tank\w*|borehole\w*|leak\w*|pipe\w*|drain\w*|sewage|sink\w*|toilet\w*|valve\w*)\b/i;
+const closedStatuses = new Set(["completed", "verified", "resolved", "closed", "cancelled"]);
+const sectionClass = "min-w-0 overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--card)] text-[var(--ink)]";
+const rowsClass = "divide-y divide-[var(--line)] border-t border-[var(--line)]";
+const rowClass = "flex flex-wrap items-center gap-2.5 px-4 py-3";
+const quietClass = "text-[var(--muted)]";
+
+function words(value: unknown) {
+  return String(value ?? "").trim().toLowerCase().replace(/[_-]/g, " ");
+}
+function readable(value: unknown, fallback: string) {
+  const normalized = words(value);
+  return normalized ? normalized.charAt(0).toUpperCase() + normalized.slice(1) : fallback;
+}
+function isWaterDevice(device: FacilityDevice) {
+  return waterTerms.test([device.name, device.type, device.category, device.device_family, device.device_type].map(words).join(" "));
+}
+function isWaterTicket(ticket: MaintenanceItem) {
+  return waterTerms.test([ticket.title, ticket.category, ticket.description].map(words).join(" "));
+}
+function isClosed(ticket: MaintenanceItem) {
+  return closedStatuses.has(words(ticket.status));
+}
+function dateLabel(value?: string | null) {
+  const date = value ? new Date(value) : null;
+  return date && !Number.isNaN(date.getTime()) ? date.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : null;
+}
+function deviceStatus(device: FacilityDevice) {
+  const status = words(device.status);
+  const health = words(device.health_status || device.provider_health);
+  if (["offline", "unavailable", "down"].includes(status)) return { tone: "unavailable", label: readable(status, "Unavailable") };
+  if (["degraded", "error", "fault", "failed", "warning", "offline", "unavailable", "down"].some(value => value === status || value === health)) {
+    return { tone: "warning", label: readable(health && !["healthy", "ok"].includes(health) ? health : status, "Needs attention") };
+  }
+  if (["online", "active", "healthy", "live"].includes(status)) return { tone: "stable", label: readable(status, "Online") };
+  return { tone: "unavailable", label: status === "unknown" ? "Status not reported" : readable(status, "Status not reported") };
+}
+
+function FeedNotice({ state, empty, unavailable }: { state: Feed<never>["state"]; empty: string; unavailable: string }) {
+  return (
+    <p role={state === "unavailable" ? "alert" : state === "loading" ? "status" : undefined}
+      className={`border-t border-[var(--line)] px-4 py-5 text-sm ${quietClass}`}>
+      {state === "loading" ? "Loading…" : state === "unavailable" ? unavailable : empty}
+    </p>
+  );
+}
 
 export default function WaterPage() {
-  const [devices, setDevices] = useState<FacilityDevice[]>([]);
-  const [tickets, setTickets] = useState<MaintenanceItem[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [devices, setDevices] = useState<Feed<FacilityDevice>>({ state: "loading" });
+  const [tickets, setTickets] = useState<Feed<MaintenanceItem>>({ state: "loading" });
+  const [revision, setRevision] = useState(0);
+  const loading = devices.state === "loading" || tickets.state === "loading";
 
-  async function load() {
-    setLoading(true); setError(null);
-    try {
-      const [deviceRows, ticketRows] = await Promise.all([deviceService.list().catch(() => []), maintenanceService.list().catch(() => [])]);
-      setDevices(Array.isArray(deviceRows) ? deviceRows : []);
-      setTickets(Array.isArray(ticketRows) ? ticketRows : []);
-    } catch (err: any) { setError(err?.message || "Failed to load water operations"); }
-    finally { setLoading(false); }
-  }
+  useEffect(() => {
+    let active = true;
+    setDevices({ state: "loading" });
+    setTickets({ state: "loading" });
+    void deviceService.list().then(
+      rows => { if (active) setDevices(Array.isArray(rows) ? { state: "ready", rows } : { state: "unavailable" }); },
+      () => { if (active) setDevices({ state: "unavailable" }); },
+    );
+    void maintenanceService.list().then(
+      rows => { if (active) setTickets(Array.isArray(rows) ? { state: "ready", rows } : { state: "unavailable" }); },
+      () => { if (active) setTickets({ state: "unavailable" }); },
+    );
+    return () => { active = false; };
+  }, [revision]);
 
-  useEffect(() => { void load(); }, []);
-
-  const waterDevices = useMemo(() => devices.filter(isWaterDevice), [devices]);
-  const openWaterTickets = useMemo(() => tickets.filter((ticket) => isOpen(ticket) && isWaterTicket(ticket)), [tickets]);
-  const online = waterDevices.filter(isOnline).length;
-  const offline = waterDevices.filter((device) => /offline|error|unavailable|down/.test(lower(device.status))).length;
+  const waterDevices = devices.state === "ready" ? devices.rows.filter(isWaterDevice) : [];
+  const waterTickets = tickets.state === "ready" ? tickets.rows.filter(isWaterTicket) : [];
+  const openCount = waterTickets.filter(ticket => !isClosed(ticket)).length;
+  const orderedTickets = [...waterTickets].sort((a, b) =>
+    Number(isClosed(a)) - Number(isClosed(b)) || (b.created_at || "").localeCompare(a.created_at || ""));
+  const needsAttention = waterDevices.filter(device => deviceStatus(device).tone === "warning" || words(device.status) === "offline").length;
 
   return (
-    <div className="space-y-6">
-      <Topbar
-        title="Water Operations"
-        subtitle="Water devices and events"
-        strip={[
-          { label: "Registry", value: waterDevices.length, detail: "Water infrastructure", tone: "attention" },
-          { label: "Online", value: online, detail: "Active devices", tone: "stable" },
-          { label: "Faults", value: offline, detail: "Offline or degraded", tone: offline ? "warning" : "stable" },
-          { label: "Open events", value: openWaterTickets.length, detail: "Maintenance queue", tone: openWaterTickets.length ? "warning" : "info" },
-        ]}
-      />
-      {error ? <div className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">{error}</div> : null}
-
-      <section className="grid gap-4 xl:grid-cols-[1fr_380px]">
-        <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-5">
-          <h2 className="flex items-center gap-2 text-sm font-semibold text-white"><Droplets className="h-4 w-4 text-sky-200" />Water infrastructure registry</h2>
-          <div className="mt-4 space-y-2">
-            {waterDevices.map((device) => (
-              <div key={device.id} className="rounded-xl border border-white/10 bg-black/20 p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div><div className="text-sm font-medium text-white">{device.name || "Unnamed water device"}</div><div className="mt-1 text-xs text-zinc-500">{device.type || device.category || "Unknown type"} · {device.room || "Estate/shared infrastructure"}</div></div>
-                  <span className="rounded-full border border-white/10 bg-white/5 px-2 py-1 text-[10px] uppercase text-zinc-300">{device.status || "unknown"}</span>
-                </div>
-              </div>
-            ))}
-            {!waterDevices.length ? <div className="rounded-xl border border-dashed border-white/10 p-4 text-sm text-zinc-500">No water infrastructure devices are registered yet. Awaiting telemetry or device registry assignment.</div> : null}
+    <div className="space-y-4" data-water-workspace>
+      <Topbar title="Water" subtitle="Water infrastructure and maintenance" />
+      <section aria-labelledby="water-devices-heading" className={sectionClass}>
+        <div className="flex flex-wrap items-start justify-between gap-2 px-4 py-4">
+          <div>
+            <h2 id="water-devices-heading" className="flex items-center gap-2 text-sm font-semibold">
+              <Droplets className="size-4 text-[var(--fcp-accent)]" aria-hidden="true" /> Water devices
+            </h2>
+            <p className={`mt-1 text-sm ${quietClass}`}>
+              {devices.state === "ready" && waterDevices.length ? `${waterDevices.length} registered · ${needsAttention} need attention` : "Pumps, tanks, valves and other water equipment."}
+            </p>
           </div>
+          <button type="button" disabled={loading} onClick={() => setRevision(value => value + 1)}
+            className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-[var(--line)] px-2.5 text-xs font-medium hover:bg-[var(--panel)] disabled:opacity-60">
+            <RefreshCw className="size-3.5" aria-hidden="true" /> Refresh
+          </button>
         </div>
-
-        <aside className="space-y-4">
-          <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-5">
-            <h2 className="flex items-center gap-2 text-sm font-semibold text-white"><Wrench className="h-4 w-4 text-amber-200" />Water event timeline</h2>
-            <div className="mt-4 space-y-2">
-              {openWaterTickets.slice(0, 8).map((ticket) => <Link key={ticket.id} href="/maintenance" className="block rounded-xl border border-white/10 bg-black/20 p-3"><div className="text-sm text-white">{ticket.title}</div><div className="mt-1 text-xs text-zinc-500">{ticket.status} · {dateLabel(ticket.created_at)}</div></Link>)}
-              {!openWaterTickets.length ? <div className="rounded-xl border border-dashed border-white/10 p-4 text-sm text-zinc-500">No active water events. No historical activity is generated without backend data.</div> : null}
-            </div>
-          </div>
-          <div className="rounded-2xl border border-white/10 bg-white/[0.035] p-5 text-sm leading-6 text-zinc-400">Live pressure, tank level, and meter readings are pending telemetry integration. This page currently uses device registry state and maintenance events only.</div>
-        </aside>
+        {waterDevices.length ? (
+          <ul className={rowsClass}>
+            {waterDevices.map(device => {
+              const status = deviceStatus(device);
+              return (
+                <li key={device.id} className={rowClass}>
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words text-sm font-medium">{device.name || "Unnamed water device"}</p>
+                    <p className={`mt-0.5 break-words text-xs ${quietClass}`}>
+                      {readable(device.type || device.category, "Type not reported")} · {device.room || "Location not reported"}
+                    </p>
+                  </div>
+                  <OisStatusBadge status={status.tone} label={status.label} size="md" />
+                </li>
+              );
+            })}
+          </ul>
+        ) : <FeedNotice state={devices.state} empty="No water devices are registered." unavailable="Water device data is unavailable. Try Refresh." />}
       </section>
+
+      <section aria-labelledby="water-maintenance-heading" className={sectionClass}>
+        <div className="flex flex-wrap items-start justify-between gap-2 px-4 py-4">
+          <div>
+            <h2 id="water-maintenance-heading" className="flex items-center gap-2 text-sm font-semibold">
+              <Wrench className="size-4 text-[var(--fcp-accent)]" aria-hidden="true" /> Water maintenance
+            </h2>
+            <p className={`mt-1 text-sm ${quietClass}`}>
+              {tickets.state === "ready" && waterTickets.length ? `${openCount} open · Showing the latest water requests` : "Water-related requests from Maintenance."}
+            </p>
+          </div>
+          <Link href="/maintenance" className="inline-flex min-h-9 items-center gap-1 rounded-lg px-1.5 text-xs font-medium text-[var(--fcp-accent)] hover:bg-[var(--panel)]">
+            Open Maintenance <ChevronRight className="size-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+        {orderedTickets.length ? (
+          <ul className={rowsClass}>
+            {orderedTickets.slice(0, 8).map(ticket => (
+              <li key={ticket.id} className={rowClass}>
+                <div className="min-w-0 flex-1">
+                  <p className="break-words text-sm font-medium">{ticket.title || "Water maintenance request"}</p>
+                  {dateLabel(ticket.created_at) ? <p className={`mt-0.5 text-xs ${quietClass}`}>{dateLabel(ticket.created_at)}</p> : null}
+                </div>
+                <OisStatusBadge status={words(ticket.status) === "cancelled" ? "unavailable" : isClosed(ticket) ? "completed" : "pending"}
+                  label={readable(ticket.status, "Status not reported")} size="md" />
+              </li>
+            ))}
+          </ul>
+        ) : <FeedNotice state={tickets.state} empty="No water maintenance requests found." unavailable="Water maintenance data is unavailable. Try Refresh." />}
+      </section>
+      <p className={`px-1 text-xs ${quietClass}`}>Live pressure, tank levels and meter readings are not available here.</p>
     </div>
   );
 }
