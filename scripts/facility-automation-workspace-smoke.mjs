@@ -9,7 +9,7 @@ const shellTopbar = await readFile(new URL("../components/shell/ShellTopbar.tsx"
 // Header/nav per the exact required copy and tab set.
 assert.match(page, /subtitle="Automate operations across your facility with safety, approvals and full audit\."/);
 assert.match(page, />Create Automation</);
-for (const tab of ["Overview", "Active Automations", "Recommendations", "Approvals", "Runs", "Failures", "History"]) assert.match(page, new RegExp(`label: "${tab}"`));
+for (const tab of ["Overview", "Active Automations", "Recommendations", "Approvals", "Activity & Runs", "Failures", "History"]) assert.ok(page.includes(`label: "${tab}"`));
 
 // KPI strip pulls from real sources only -- no manufactured trend/sparkline.
 for (const metric of ["Active Automations", "Pending Approvals", "Successful Executions", "Failed Executions", "Automation Health"]) assert.match(page, new RegExp(metric));
@@ -74,8 +74,12 @@ assert.doesNotMatch(rulesService, /surface.*consumer.*=>.*facility|mislabel/i);
 // floating in a separate header row above it (Topbar no longer receives
 // a rightSlot on this page).
 assert.doesNotMatch(page, /<Topbar[\s\S]{0,400}rightSlot=/);
-assert.match(page, /flex flex-wrap items-center justify-between gap-3">\s*<div className="flex flex-wrap gap-1\.5">\s*{TABS\.map/);
-assert.match(page, /<Button onClick={openCreate} className="shrink-0 gap-2">/);
+assert.match(page, /<FacilitySectionSlot>.*aria-label="Automation sections"/);
+assert.equal((page.match(/>Create Automation<\/Button>/g) || []).length, 1);
+assert.match(page, /<Button onClick=\{openCreate\}/);
+assert.match(page, /data-column=\{column\}/);
+assert.equal((page.match(/appearance="workspace"/g) || []).length, 2);
+assert.doesNotMatch(page, /bg-zinc-900|bg-\[#0c1017\]|text-zinc-600/);
 
 // Action controls are fully and distinctly represented: Run now is
 // independent of the enable\/disable toggle, and paused vs enabled show

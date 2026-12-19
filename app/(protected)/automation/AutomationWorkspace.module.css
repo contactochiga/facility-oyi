@@ -1,0 +1,72 @@
+.workspace { min-width: 0; color: var(--ink); }
+.workspace :focus-visible { outline: 2px solid var(--fcp-accent); outline-offset: 2px; }
+.workspace :is(input, select, textarea)::placeholder { color: var(--muted); opacity: 1; }
+.workspace select option { background: var(--card); color: var(--ink); }
+
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 144px), 1fr));
+  gap: 1px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--line);
+}
+.metric { min-width: 0; padding: 12px 14px; background: var(--card); }
+.details { border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; background: var(--card); }
+.details summary { cursor: pointer; padding: 12px 4px; font-weight: 600; }
+.details[open] { padding-bottom: 12px; }
+
+.tableViewport { overflow-x: auto; border-top: 1px solid var(--line); }
+.table { width: 100%; min-width: var(--automation-min-width); text-align: left; }
+.table thead { background: var(--panel); }
+.row { border-bottom: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: .8125rem; }
+.row:last-child { border-bottom: 0; }
+.row:hover { background: var(--panel); }
+.cellContent { min-width: 0; overflow-wrap: anywhere; }
+.recordLink { display: inline; text-align: left; color: var(--fcp-link); font-weight: 600; overflow-wrap: anywhere; }
+.recordLink:hover { text-decoration: underline; }
+.rowMenu { margin-top: 4px; width: 8rem; border: 1px solid var(--line); border-radius: 8px; background: var(--card); padding: 3px; }
+.rowMenu button { min-height: 32px; }
+
+.primary { color: #fff; background: #215eaf; box-shadow: none; }
+.primary:hover:not(:disabled) { background: #174b92; }
+.secondary { color: var(--ink); background: var(--panel); border-color: var(--line); }
+.secondary:hover:not(:disabled) { background: var(--sel); }
+.field {
+  min-width: 0;
+  max-width: 100%;
+  min-height: 40px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--card);
+  color: var(--ink);
+  padding: 8px 10px;
+  font-size: .875rem;
+}
+.field:focus-visible { border-color: var(--fcp-accent); }
+.field::placeholder { color: var(--muted); }
+
+.steps { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 16px; border-bottom: 1px solid var(--line); padding-bottom: 12px; }
+.steps li { display: flex; align-items: center; gap: 5px; background: var(--panel); color: var(--muted); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font-size: .75rem; }
+.steps li[aria-current="step"] { border-color: var(--fcp-accent); background: var(--sel); color: var(--ink); font-weight: 650; }
+.steps li[data-completed="true"] span { color: var(--ois-status-stable); }
+.inspect { border: 1px solid var(--line); border-radius: 12px; padding: 0 12px; background: var(--card); }
+.detailRow { display: grid; grid-template-columns: minmax(8ch, 2fr) minmax(0, 3fr); gap: 12px; border-bottom: 1px solid var(--line); padding: 10px 0; overflow-wrap: anywhere; font-size: .875rem; }
+.detailRow:last-child { border: 0; }
+.detailRow dd { margin: 0; }
+.detailRow :is(pre, code) { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+@media (max-width: 767px) {
+  .tableViewport { overflow: visible; }
+  .table, .table tbody { display: block; min-width: 0; }
+  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table tbody tr { display: block; }
+  .table tbody td { display: block; padding: 10px 14px; }
+  .table .row { padding: 10px 12px; }
+  .table .row td[data-column] { display: grid; grid-template-columns: minmax(5rem, 1fr) minmax(0, 2fr); gap: 10px; padding: 4px 0; align-items: baseline; white-space: normal; max-width: none; }
+  .table .row td[data-column]:first-child { display: block; font-size: .9375rem; font-weight: 600; padding-block: 0 6px; }
+  .table .row td[data-column]:not(:first-child)::before { content: attr(data-column); color: var(--muted); font-size: .75rem; }
+  .table :is(button, a) { min-height: 36px; }
+  .table td[data-column="Actions"] .cellContent > div { flex-wrap: wrap; }
+}
