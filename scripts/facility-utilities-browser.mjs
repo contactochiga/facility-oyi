@@ -57,23 +57,35 @@ try {
     assert.equal(await flat.getAttribute("aria-expanded"),"false");
     await flat.click();
     await account.click();
-    await page.getByText("Meter ID",{exact:true}).waitFor();
+    const drawer = page.locator('[data-drawer-appearance="workspace"]');
+    await drawer.getByText("Meter ID",{exact:true}).waitFor();
+    assert.equal(await drawer.evaluate(el => getComputedStyle(el).backgroundColor),await page.locator("[data-utilities-workspace]").evaluate(el => getComputedStyle(el).backgroundColor));
+    assert.equal(await drawer.getByText("KCT",{exact:true}).isVisible(),false);
+    await drawer.getByText("Meter technical details").click();
+    await drawer.getByText("KCT",{exact:true}).waitFor();
     await page.getByRole("button",{name:"Close drawer"}).click();
-    if (!mobile) {
-      const nav = page.getByRole("navigation",{name:"Utilities workspace"});
+    {
+      if (mobile) await page.getByRole("button",{name:"Open menu",exact:true}).click();
+      const nav = page.getByRole("navigation",{name:"Utilities workspace"}).filter({visible:true});
       await nav.getByRole("button",{name:"Service policies"}).click();
       await workspace.getByRole("button",{name:/Electricity tariff/}).click();
-      await page.getByText("Vending mode",{exact:true}).waitFor();
+      await drawer.getByText("Vending mode",{exact:true}).waitFor();
+      for (const title of ["Policy details","Rates & billing","Purchase controls","Fees & taxes","Fulfilment & support"]) await drawer.getByText(title,{exact:true}).waitFor();
+      assert.equal(await drawer.evaluate(el => el.scrollWidth > el.clientWidth + 2),false);
+      await drawer.getByLabel("Policy title").fill("Unsaved local edit");
       await page.getByRole("button",{name:"Close drawer"}).click();
+      if (mobile) await page.getByRole("button",{name:"Open menu",exact:true}).click();
       await nav.getByRole("button",{name:"Providers"}).click();
       await workspace.getByText("Fixture power",{exact:true}).waitFor();
+      if (mobile) await page.getByRole("button",{name:"Open menu",exact:true}).click();
       await nav.getByRole("button",{name:"Transactions"}).click();
       await workspace.getByText("Fixture wallet payment",{exact:true}).waitFor();
       unavailable = true;
       await workspace.getByRole("button",{name:"Refresh",exact:true}).click();
       await workspace.getByRole("alert").waitFor();
       unavailable = false;
-    } else {
+    }
+    if (mobile) {
       const clipped = await workspace.evaluate(el => el.scrollWidth > el.clientWidth + 2);
       assert.equal(clipped,false,"Utility workspace must fit the mobile viewport");
     }

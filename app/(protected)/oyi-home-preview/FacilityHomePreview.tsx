@@ -225,8 +225,8 @@ function Preview({ context, modules, workspace, children }: {
   const buildingsComposer = workspace === "estate-structure" && pathname === "/estate-structure";
   const hasSections = securityWorkspace || workspace === "messages" || ["assets", "maintenance", "traffic-mobility", "wallets", "environment-sensors", "community", "automation", "facility-administration"].includes(workspace || "") && pathname === currentModule?.href;
   const sectionLabel = workspace === "messages" ? "Messages" : currentModule && modules.some(item => item.key === currentModule.key) ? (currentModule.key === "security-access" ? "Security & Access" : currentModule.key === "facility-administration" ? "Facility Administration" : currentModule.label) : "Workspace";
-  const alternate = currentModule?.key === "utilities" && hasPermission(user, "devices.read") ? ["/water", "Water"] :
-    currentModule?.key === "estate-structure" && modules.some(item => item.key === "estate-structure") ? ["/estate-structure?panel=occupancy", "Occupancy"] : null;
+  const utilitiesModule = currentModule?.key === "utilities" && modules.some(item => item.key === "utilities");
+  const alternate = currentModule?.key === "estate-structure" && modules.some(item => item.key === "estate-structure") ? ["/estate-structure?panel=occupancy", "Occupancy"] : null;
   const sections = <div className="fcp-contextual" data-security-level={securityWorkspace ? securityChild ? "section" : "overview" : undefined}>
     {securityChild && securityBack()}
     <h2>{securityChild || sectionLabel}</h2>
@@ -236,9 +236,13 @@ function Preview({ context, modules, workspace, children }: {
       {hasPermission(user, "cameras.view") && <Link href="/cameras" aria-current={pathname === "/cameras" ? "page" : undefined} onClick={() => setNavOpen(false)}>Cameras <ChevronRight size={14} aria-hidden="true" /></Link>}
       {hasPermission(user, "devices.read") && <Link href="/environment" aria-current={pathname === "/environment" ? "page" : undefined} onClick={() => setNavOpen(false)}>Environment <ChevronRight size={14} aria-hidden="true" /></Link>}
     </nav>}
-    {!hasSections && currentModule && modules.some(item => item.key === currentModule.key) && <nav aria-label={sectionLabel + " sections"}><Link href={currentModule.href} onClick={() => setNavOpen(false)} aria-current={pathname === currentModule.href && !alternate?.[0].includes("?") ? "page" : undefined}>Overview</Link>
+    {!utilitiesModule && !hasSections && currentModule && modules.some(item => item.key === currentModule.key) && <nav aria-label={sectionLabel + " sections"}><Link href={currentModule.href} onClick={() => setNavOpen(false)} aria-current={pathname === currentModule.href && !alternate?.[0].includes("?") ? "page" : undefined}>Overview</Link>
       {alternate && <Link href={alternate[0]} onClick={() => setNavOpen(false)} aria-current={pathname === alternate[0] ? "page" : undefined}>{alternate[1]}</Link>}</nav>}
     <div ref={setSectionHost} />
+    {utilitiesModule && <nav aria-label="Utility operations">
+      {pathname === "/water" && <Link href="/services" onClick={() => setNavOpen(false)}>Homes &amp; meters</Link>}
+      {hasPermission(user, "devices.read") && <Link href="/water" aria-current={pathname === "/water" ? "page" : undefined} onClick={() => setNavOpen(false)}>Water operations</Link>}
+    </nav>}
   </div>;
   return <section ref={shellRef} data-theme={theme} data-home={workspace ? undefined : "true"} data-workspace={workspace} data-oyi-dock={sharedComposer || buildingsComposer ? "true" : undefined} className={workspace ? "fcp fcp-workspace" : "fcp"} onKeyDown={event => { if (event.key === "Escape") setNavOpen(false); }}>
     <aside className="fcp-rail"><ConsumerIdentityOrb /><button type="button" aria-label={workspace ? "Toggle workspace sections" : "Toggle conversations"} aria-expanded={historyOpen} onClick={() => setHistoryOpen(!historyOpen)}><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16" style={{transform: historyOpen ? undefined : "translateX(6px)"}}/></svg></button>{workspaceLinks(true)}{accountMenu}</aside>

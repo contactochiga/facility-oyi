@@ -174,16 +174,29 @@ function policyMeta(config: ServiceConfig) {
 }
 
 function Field({ label, value }: { label: string; value: ReactNode }) {
-  return (
-    <OisCard variant="evidence" className="p-3">
-      <div className="text-[10px] uppercase tracking-[0.14em] text-[var(--ois-text-muted)]">{label}</div>
-      <div className="mt-1 text-sm text-[var(--ois-text-primary)]">{value}</div>
-    </OisCard>
-  );
+  return <div className="min-w-0 border-t border-[var(--line)] py-3">
+    <dt className="text-xs font-medium text-[var(--muted)]">{label}</dt>
+    <dd className="mt-1 break-words text-sm text-[var(--ink)]">{value}</dd>
+  </div>;
+}
+
+function UtilityDetailGroup({ title, children }: { title: string; children: ReactNode }) {
+  return <section className="space-y-2">
+    <h3 className="text-sm font-semibold text-[var(--ink)]">{title}</h3>
+    <dl className="grid gap-x-5 sm:grid-cols-2">{children}</dl>
+  </section>;
+}
+
+function UtilityFormGroup({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
+  return <fieldset className="min-w-0 border-t border-[var(--line)] pt-3">
+    <legend className="pr-3 text-sm font-semibold text-[var(--ink)]">{title}</legend>
+    {description ? <p className="mb-3 text-[13px] leading-5 text-[var(--muted)]">{description}</p> : null}
+    <div className="grid gap-3 sm:grid-cols-2">{children}</div>
+  </fieldset>;
 }
 
 function inputClassName() {
-  return "h-11 w-full rounded-lg border border-[var(--line)] bg-[var(--card)] px-3 text-sm text-[var(--ink)] outline-none transition focus:border-sky-400/35";
+  return "h-11 w-full rounded-lg border border-[var(--line)] bg-[var(--card)] px-3 text-sm text-[var(--ink)] outline-none transition focus-visible:ring-2 focus-visible:ring-[var(--fcp-accent)]";
 }
 
 function UtilityIcon({ serviceKey }: { serviceKey: string }) {
@@ -240,7 +253,7 @@ function UtilitiesRegistryWorkspace({
     <FacilitySectionSlot>
       <nav aria-label="Utilities workspace" className="overflow-x-auto rounded-[9px] border border-[var(--line)] bg-[var(--card)] px-2">
         <div className="flex min-w-max">
-          {VIEWS.map(label => <button key={label} type="button" aria-current={view === label ? "page" : undefined} onClick={() => setView(label)} className={`border-b-2 px-4 py-3 text-[13px] font-medium ${view === label ? "border-[var(--fcp-accent)] text-[var(--ink)]" : "border-transparent text-[var(--muted)] hover:text-[var(--ink)]"}`}>{label}</button>)}
+          {VIEWS.map(label => <button key={label} type="button" aria-current={view === label ? "page" : undefined} aria-pressed={view === label} onClick={() => setView(label)} className={`border-b-2 px-4 py-3 text-[13px] font-medium ${view === label ? "border-[var(--fcp-accent)] text-[var(--ink)]" : "border-transparent text-[var(--muted)] hover:text-[var(--ink)]"}`}>{label}</button>)}
         </div>
       </nav>
     </FacilitySectionSlot>
@@ -319,7 +332,7 @@ function UtilitiesRegistryWorkspace({
           {!transactions.length && !loading && !error ? <p className="text-sm text-[var(--muted)]">No service transactions recorded.</p> : null}
         </div>
         <div><h3 className="mb-2 text-sm font-medium">Wallet payments</h3>
-          {payments.map(row => <OisListItem key={row.id} title={textFor(row.service_title || SERVICE_LABELS[row.service_key || ""], "Wallet payment")} description={row.amount == null ? "No amount recorded" : formatMoney(Number(row.amount), "NGN")} meta={`${textFor(row.home_label || row.home_name, "Home not reported")} · ${when(row.created_at)}`} status={toneFor(row.status)} />)}
+          {payments.map(row => <OisListItem key={row.id} title={textFor(row.service_title || SERVICE_LABELS[row.service_key || ""], "Wallet payment")} description={row.amount == null ? "No amount recorded" : formatMoney(Number(row.amount), "NGN")} meta={`${textFor(row.status, "Status not reported")} · ${textFor(row.home_label || row.home_name, "Home not reported")} · ${when(row.created_at)}`} status={toneFor(row.status)} />)}
           {!payments.length && !loading && !error ? <p className="text-sm text-[var(--muted)]">No wallet payments recorded.</p> : null}
         </div>
       </div> : null}
@@ -338,6 +351,7 @@ export default function FacilityInfrastructureServicesPage() {
   const [transactions, setTransactions] = useState<InfrastructureServiceTransactionRow[]>([]);
   const [events, setEvents] = useState<InfrastructureServiceEventRow[]>([]);
   const [selectedAccount, setSelectedAccount] = useState<InfrastructureServiceAccountRow | null>(null);
+  const [policySaved, setPolicySaved] = useState(false);
   const [policyError, setPolicyError] = useState<string | null>(null);
   const [selectedPolicy, setSelectedPolicy] = useState<ServiceConfig | null>(null);
   const [policyDraft, setPolicyDraft] = useState({
@@ -515,6 +529,7 @@ export default function FacilityInfrastructureServicesPage() {
   async function savePolicy() {
     if (!selectedPolicy || !estateId) return;
     setSavingPolicy(true);
+    setPolicySaved(false);
     setPolicyError(null);
     const nextMetadata = {
       ...(selectedPolicy.metadata || {}),
@@ -596,111 +611,113 @@ export default function FacilityInfrastructureServicesPage() {
     if (result.config) {
       setConfigs((current) => current.map((item) => item.service_key === result.config?.service_key ? result.config : item));
       setSelectedPolicy(result.config);
+      setPolicySaved(true);
     }
   }
 
   return (
     <div className="space-y-4">
       <Topbar title="Utilities & Meters" subtitle="Utility accounts, tariffs and payments" />
-      <UtilitiesRegistryWorkspace configs={configs} transactions={transactions} payments={payments} providers={providerRows} filtered={filteredAccounts} activeDomain={activeDomain} setActiveDomain={setActiveDomain} search={search} setSearch={setSearch} scopedHome={scopedHome} onClearScope={clearScope} loading={loading} error={error} onRefresh={() => void load()} onSelectAccount={setSelectedAccount} onSelectPolicy={setSelectedPolicy} />
+      <UtilitiesRegistryWorkspace configs={configs} transactions={transactions} payments={payments} providers={providerRows} filtered={filteredAccounts} activeDomain={activeDomain} setActiveDomain={setActiveDomain} search={search} setSearch={setSearch} scopedHome={scopedHome} onClearScope={clearScope} loading={loading} error={error} onRefresh={() => void load()} onSelectAccount={setSelectedAccount} onSelectPolicy={policy => { setPolicyError(null); setPolicySaved(false); setSelectedPolicy(policy); }} />
 
       <OisDrawer
+        appearance="workspace"
         open={Boolean(selectedAccount)}
         onClose={() => setSelectedAccount(null)}
         title={selectedAccount ? textFor(SERVICE_LABELS[selectedAccount.service_key] || selectedAccount.service_title) : "Infrastructure service"}
         subtitle={selectedAccount ? textFor(selectedAccount.home_label, "Service account") : undefined}
-        width="md"
+        width="sm"
       >
         {selectedAccount ? (
           <div className="space-y-4">
-            <OisCard variant="evidence" className="p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <p className="text-sm text-[var(--ink)]">{textFor(selectedAccount.resident_name, "Resident pending assignment")} • {textFor(selectedAccount.provider)}</p>
-                  <p className="mt-2 text-xs text-[var(--muted)]">{textFor(selectedAccount.identifier)} • {textFor(selectedAccount.last_transaction_status, "No transaction yet")}</p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  <OisStatusBadge status={toneFor(selectedAccount.provider_health)} label={textFor(selectedAccount.provider_health, "Unknown")} />
-                  <OisStatusBadge status={toneFor(selectedAccount.vending_readiness)} label={textFor(selectedAccount.vending_readiness, "Pending")} />
-                </div>
-              </div>
-            </OisCard>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Field label="Resident" value={textFor(selectedAccount.resident_name, "Resident pending assignment")} />
-              <Field label="Home" value={textFor(selectedAccount.home_label)} />
-              <Field label="Domain" value={serviceDomainFor(selectedAccount.service_key).title} />
-              <Field label="Service" value={textFor(SERVICE_LABELS[selectedAccount.service_key] || selectedAccount.service_title)} />
-              <Field label="Identifier" value={textFor(selectedAccount.identifier)} />
-              <Field label="Meter ID" value={textFor(selectedAccount.meter_number)} />
-              <Field label="Account ID" value={textFor(selectedAccount.account_number)} />
-              <Field label="KCT" value={textFor(selectedAccount.kct)} />
-              <Field label="KCTN" value={textFor(selectedAccount.kctn)} />
-              <Field label="Provider" value={textFor(selectedAccount.provider)} />
-              <Field label="Tariff" value={textFor(selectedAccount.tariff_profile)} />
-              <Field label="Billing" value={textFor(selectedAccount.billing_profile)} />
-              <Field label="Wallet" value={selectedAccount.wallet_linked ? "Linked" : "Pending"} />
+            <div className="flex flex-wrap gap-2" aria-label="Account status">
+              <OisStatusBadge status={toneFor(selectedAccount.provider_health)} label={`Provider: ${textFor(selectedAccount.provider_health, "Not reported")}`} />
+              <OisStatusBadge status={toneFor(selectedAccount.vending_readiness)} label={`Readiness: ${textFor(selectedAccount.vending_readiness, "Not reported")}`} />
+            </div>
+            <UtilityDetailGroup title="Account & meter">
+              <Field label="Resident" value={textFor(selectedAccount.resident_name, "Not assigned")} />
+              <Field label="Home" value={textFor(selectedAccount.home_label, "Not assigned")} />
+              <Field label="Meter ID" value={textFor(selectedAccount.meter_number, "Not recorded")} />
+              <Field label="Account ID" value={textFor(selectedAccount.account_number, "Not recorded")} />
+              <Field label="Provider" value={textFor(selectedAccount.provider, "Not configured")} />
+              <Field label="Service reference" value={textFor(selectedAccount.identifier, "Not recorded")} />
+            </UtilityDetailGroup>
+            <UtilityDetailGroup title="Billing & activity">
+              <Field label="Tariff" value={textFor(selectedAccount.tariff_profile, "Not configured")} />
+              <Field label="Billing" value={textFor(selectedAccount.billing_profile, "Not configured")} />
+              <Field label="Wallet" value={selectedAccount.wallet_linked === true ? "Linked" : selectedAccount.wallet_linked === false ? "Not linked" : "Not reported"} />
               <Field label="Outstanding" value={selectedAccount.outstanding != null ? formatMoney(Number(selectedAccount.outstanding), "NGN") : "Not reported"} />
               <Field label="Last activity" value={when(selectedAccount.last_activity_at)} />
               <Field label="Transaction state" value={textFor(selectedAccount.last_transaction_status, "No transaction yet")} />
-            </div>
-            <OisCard className="p-4"><OisRegistryHeader title="Transactions" caption="Bounded history for this service account." /><div className="mt-3 space-y-2">{transactions.filter((item) => Boolean(selectedAccount.home_id) && item.home_id === selectedAccount.home_id && item.service_key === selectedAccount.service_key).slice(0, 6).map((item) => <OisListItem key={item.id} title={textFor(item.transaction_type, "Service transaction")} description={item.amount != null ? formatMoney(Number(item.amount), item.currency || "NGN") : "No amount recorded"} meta={`${textFor(item.settlement_status || item.status)} • ${when(item.created_at)}`} status={toneFor(item.status)} />)}{!transactions.some((item) => Boolean(selectedAccount.home_id) && item.home_id === selectedAccount.home_id && item.service_key === selectedAccount.service_key) ? <p className="py-5 text-center text-xs text-[var(--muted)]">No transactions recorded for this service account.</p> : null}</div></OisCard>
-            <OisCard className="p-4"><OisRegistryHeader title="History" caption="Canonical service runtime events." /><div className="mt-3 space-y-2">{events.filter((item) => Boolean(selectedAccount.home_id) && item.home_id === selectedAccount.home_id && item.service_key === selectedAccount.service_key).slice(0, 6).map((item) => <OisListItem key={item.id} title={eventLabel(item.event_type)} description={textFor((item.payload as any)?.reason || (item.payload as any)?.status, "Runtime event")} meta={when(item.created_at)} status={toneFor(item.event_type)} />)}{!events.some((item) => Boolean(selectedAccount.home_id) && item.home_id === selectedAccount.home_id && item.service_key === selectedAccount.service_key) ? <p className="py-5 text-center text-xs text-[var(--muted)]">No service runtime events recorded.</p> : null}</div></OisCard>
+            </UtilityDetailGroup>
+            {selectedAccount.service_key === "utility_token" || selectedAccount.kct || selectedAccount.kctn ? <details className="rounded-lg border border-[var(--line)] px-3 py-3">
+              <summary className="cursor-pointer text-sm font-medium">Meter technical details</summary>
+              <dl className="mt-3 grid gap-x-5 sm:grid-cols-2">
+                <Field label="KCT" value={textFor(selectedAccount.kct, "Not recorded")} />
+                <Field label="KCTN" value={textFor(selectedAccount.kctn, "Not recorded")} />
+              </dl>
+            </details> : null}
+            <OisCard className="p-4"><OisRegistryHeader title="Transactions" caption="Recent transactions for this utility at the selected home." /><div className="mt-3 space-y-2">{transactions.filter((item) => Boolean(selectedAccount.home_id) && item.home_id === selectedAccount.home_id && item.service_key === selectedAccount.service_key).slice(0, 6).map((item) => <OisListItem key={item.id} title={textFor(item.transaction_type, "Service transaction")} description={item.amount != null ? formatMoney(Number(item.amount), item.currency || "NGN") : "No amount recorded"} meta={`${textFor(item.settlement_status || item.status)} • ${when(item.created_at)}`} status={toneFor(item.status)} />)}{!transactions.some((item) => Boolean(selectedAccount.home_id) && item.home_id === selectedAccount.home_id && item.service_key === selectedAccount.service_key) ? <p className="py-5 text-center text-xs text-[var(--muted)]">No transactions found in the loaded history.</p> : null}</div></OisCard>
+            <OisCard className="p-4"><OisRegistryHeader title="History" caption="Recent changes for this utility at the selected home." /><div className="mt-3 space-y-2">{events.filter((item) => Boolean(selectedAccount.home_id) && item.home_id === selectedAccount.home_id && item.service_key === selectedAccount.service_key).slice(0, 6).map((item) => <OisListItem key={item.id} title={eventLabel(item.event_type)} description={textFor((item.payload as any)?.reason || (item.payload as any)?.status, "Runtime event")} meta={when(item.created_at)} status={toneFor(item.event_type)} />)}{!events.some((item) => Boolean(selectedAccount.home_id) && item.home_id === selectedAccount.home_id && item.service_key === selectedAccount.service_key) ? <p className="py-5 text-center text-xs text-[var(--muted)]">No service events found in the loaded history.</p> : null}</div></OisCard>
           </div>
         ) : null}
       </OisDrawer>
 
       <OisDrawer
+        appearance="workspace"
         open={Boolean(selectedPolicy)}
         onClose={() => { setSelectedPolicy(null); setPolicyError(null); }}
         title={selectedPolicy ? policyMeta(selectedPolicy).policyLabel : "Infrastructure policy"}
         subtitle={selectedPolicy ? `${policyMeta(selectedPolicy).domain} • ${policyMeta(selectedPolicy).childLabel}` : undefined}
-        width="md"
+        width="sm"
         footer={
           <div className="flex items-center justify-end gap-2">
             <Button variant="ghost" className="h-10 rounded-[12px] px-4" onClick={() => { setSelectedPolicy(null); setPolicyError(null); }}>Close</Button>
-            <Button className="h-10 rounded-[12px] px-4" onClick={() => void savePolicy()} disabled={savingPolicy}>
+            <Button className="h-10 rounded-[12px] px-4" onClick={() => void savePolicy()} disabled={savingPolicy || !estateId}>
               {savingPolicy ? "Saving..." : "Save Policy"}
             </Button>
           </div>
         }
       >
         {selectedPolicy ? (
-          <div className="space-y-4">
+          <div className="space-y-5" data-utility-policy-form onChange={() => setPolicySaved(false)}>
+            {policySaved ? <p role="status" className="rounded-lg border border-[var(--line)] bg-[var(--panel)] px-3 py-2 text-sm text-[var(--ink)]">Policy saved.</p> : null}
             {policyError ? <p role="alert" className="text-sm text-[var(--ink)]">{policyError}</p> : null}
-            <OisCard variant="evidence" className="p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <div className="text-sm font-medium text-[var(--ink)]">{selectedPolicy.title || SERVICE_LABELS[selectedPolicy.service_key]}</div>
-                  <div className="mt-1 text-xs text-[var(--muted)]">Home provisioning binds service accounts to this policy and transaction receipts preserve the policy snapshot in runtime metadata.</div>
-                </div>
-                <OisStatusBadge status={selectedPolicy.active ? "stable" : "pending"} label={selectedPolicy.active ? "Active policy" : "Draft policy"} />
-              </div>
-            </OisCard>
-
-            <div className="grid gap-3 sm:grid-cols-2">
+            <OisStatusBadge status={selectedPolicy.active ? "stable" : "pending"} label={selectedPolicy.active ? "Active policy" : "Inactive policy"} />
+            <UtilityFormGroup title="Policy details">
               <label className="space-y-2">
-                <span className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Policy title</span>
+                <span className="text-[13px] font-medium text-[var(--ink)]">Policy title</span>
                 <input className={inputClassName()} value={policyDraft.title} onChange={(event) => setPolicyDraft((current) => ({ ...current, title: event.target.value }))} />
               </label>
               <label className="space-y-2">
-                <span className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Suggested amount</span>
+                <span className="text-[13px] font-medium text-[var(--ink)]">Suggested amount</span>
                 <input className={inputClassName()} inputMode="decimal" value={policyDraft.suggested_amount} onChange={(event) => setPolicyDraft((current) => ({ ...current, suggested_amount: event.target.value }))} />
               </label>
+              <label className="space-y-2">
+                <span className="text-[13px] font-medium text-[var(--ink)]">Policy version</span>
+                <input className={inputClassName()} value={policyDraft.policyVersion} onChange={(event) => setPolicyDraft((current) => ({ ...current, policyVersion: event.target.value }))} />
+              </label>
+              <label className="space-y-2 sm:col-span-2">
+                <span className="text-[13px] font-medium text-[var(--ink)]">Effective from</span>
+                <input className={inputClassName()} type="datetime-local" value={policyDraft.effectiveFrom} onChange={(event) => setPolicyDraft((current) => ({ ...current, effectiveFrom: event.target.value }))} />
+              </label>
+            </UtilityFormGroup>
+            <UtilityFormGroup title="Rates & billing">
               {(() => {
                 const kind = pricingKindFor(selectedPolicy.service_key);
                 if (kind === "generic") {
                   return (
                     <>
                       <label className="space-y-2">
-                        <span className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Unit rate</span>
+                        <span className="text-[13px] font-medium text-[var(--ink)]">Unit rate</span>
                         <input className={inputClassName()} inputMode="decimal" value={policyDraft.unit_cost} onChange={(event) => setPolicyDraft((current) => ({ ...current, unit_cost: event.target.value }))} />
                       </label>
                       <label className="space-y-2">
-                        <span className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Unit name</span>
+                        <span className="text-[13px] font-medium text-[var(--ink)]">Unit name</span>
                         <input className={inputClassName()} value={policyDraft.unit_name} onChange={(event) => setPolicyDraft((current) => ({ ...current, unit_name: event.target.value }))} />
                       </label>
                       <label className="space-y-2">
-                        <span className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Billing mode</span>
+                        <span className="text-[13px] font-medium text-[var(--ink)]">Billing mode</span>
                         <select className={inputClassName()} value={policyDraft.billing_mode} onChange={(event) => setPolicyDraft((current) => ({ ...current, billing_mode: event.target.value }))}>
                           <option value="fixed">Fixed</option>
                           <option value="metered">Metered</option>
@@ -715,17 +732,17 @@ export default function FacilityInfrastructureServicesPage() {
                   return (
                     <>
                       <label className="space-y-2">
-                        <span className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">{labels.rateLabel}</span>
+                        <span className="text-[13px] font-medium text-[var(--ink)]">{labels.rateLabel}</span>
                         <input className={inputClassName()} inputMode="decimal" placeholder="0.00" value={policyDraft.pricing_rate_amount} onChange={(event) => setPolicyDraft((current) => ({ ...current, pricing_rate_amount: event.target.value }))} />
                       </label>
                       {labels.unitEditable ? (
                         <label className="space-y-2">
-                          <span className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Unit</span>
+                          <span className="text-[13px] font-medium text-[var(--ink)]">Unit</span>
                           <input className={inputClassName()} placeholder={labels.defaultUnit} value={policyDraft.pricing_unit_name} onChange={(event) => setPolicyDraft((current) => ({ ...current, pricing_unit_name: event.target.value }))} />
                         </label>
                       ) : null}
                       <label className="space-y-2">
-                        <span className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Billing mode</span>
+                        <span className="text-[13px] font-medium text-[var(--ink)]">Billing mode</span>
                         <select className={inputClassName()} value={policyDraft.pricing_payment_timing} onChange={(event) => setPolicyDraft((current) => ({ ...current, pricing_payment_timing: event.target.value }))}>
                           <option value="">Not specified</option>
                           <option value="prepaid">Prepaid</option>
@@ -733,7 +750,7 @@ export default function FacilityInfrastructureServicesPage() {
                         </select>
                       </label>
                       <label className="space-y-2">
-                        <span className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Source / provider</span>
+                        <span className="text-[13px] font-medium text-[var(--ink)]">Source / provider</span>
                         <input className={inputClassName()} placeholder="e.g. EKEDC Distribution Tariff" value={policyDraft.pricing_provider} onChange={(event) => setPolicyDraft((current) => ({ ...current, pricing_provider: event.target.value }))} />
                       </label>
                     </>
@@ -743,11 +760,11 @@ export default function FacilityInfrastructureServicesPage() {
                   return (
                     <>
                       <label className="space-y-2">
-                        <span className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Amount</span>
+                        <span className="text-[13px] font-medium text-[var(--ink)]">Amount</span>
                         <input className={inputClassName()} inputMode="decimal" placeholder="0.00" value={policyDraft.pricing_rate_amount} onChange={(event) => setPolicyDraft((current) => ({ ...current, pricing_rate_amount: event.target.value }))} />
                       </label>
                       <label className="space-y-2">
-                        <span className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Frequency</span>
+                        <span className="text-[13px] font-medium text-[var(--ink)]">Frequency</span>
                         <select className={inputClassName()} value={policyDraft.pricing_billing_frequency} onChange={(event) => setPolicyDraft((current) => ({ ...current, pricing_billing_frequency: event.target.value }))}>
                           <option value="monthly">Monthly</option>
                           <option value="quarterly">Quarterly</option>
@@ -761,76 +778,74 @@ export default function FacilityInfrastructureServicesPage() {
                 if (kind === "subscription") {
                   return (
                     <div className="space-y-3 sm:col-span-2">
-                      <span className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Plans</span>
+                      <span className="text-[13px] font-medium text-[var(--ink)]">Plans</span>
                       {policyDraft.pricing_plans.map((plan, index) => (
-                        <div key={index} className="grid gap-2 rounded-[14px] border border-[var(--line)] bg-[var(--card)] p-3 sm:grid-cols-4">
-                          <input className={inputClassName()} placeholder="Plan (e.g. 100 Mbps)" value={plan.plan_name} onChange={(event) => setPolicyDraft((current) => ({ ...current, pricing_plans: current.pricing_plans.map((row, i) => i === index ? { ...row, plan_name: event.target.value } : row) }))} />
-                          <input className={inputClassName()} inputMode="decimal" placeholder="Price" value={plan.rate_amount} onChange={(event) => setPolicyDraft((current) => ({ ...current, pricing_plans: current.pricing_plans.map((row, i) => i === index ? { ...row, rate_amount: event.target.value } : row) }))} />
-                          <select className={inputClassName()} value={plan.billing_frequency} onChange={(event) => setPolicyDraft((current) => ({ ...current, pricing_plans: current.pricing_plans.map((row, i) => i === index ? { ...row, billing_frequency: event.target.value } : row) }))}>
+                        <div key={index} className="grid gap-2 rounded-lg border border-[var(--line)] bg-[var(--panel)] p-3 sm:grid-cols-2">
+                          <input aria-label={`Plan ${index + 1} name`} className={inputClassName()} placeholder="Plan (e.g. 100 Mbps)" value={plan.plan_name} onChange={(event) => setPolicyDraft((current) => ({ ...current, pricing_plans: current.pricing_plans.map((row, i) => i === index ? { ...row, plan_name: event.target.value } : row) }))} />
+                          <input aria-label={`Plan ${index + 1} price`} className={inputClassName()} inputMode="decimal" placeholder="Price" value={plan.rate_amount} onChange={(event) => setPolicyDraft((current) => ({ ...current, pricing_plans: current.pricing_plans.map((row, i) => i === index ? { ...row, rate_amount: event.target.value } : row) }))} />
+                          <select aria-label={`Plan ${index + 1} billing frequency`} className={inputClassName()} value={plan.billing_frequency} onChange={(event) => setPolicyDraft((current) => ({ ...current, pricing_plans: current.pricing_plans.map((row, i) => i === index ? { ...row, billing_frequency: event.target.value } : row) }))}>
                             <option value="monthly">Monthly</option>
                             <option value="quarterly">Quarterly</option>
                             <option value="yearly">Yearly</option>
                           </select>
                           <div className="flex items-center gap-2">
-                            <input className={inputClassName()} placeholder="Provider (optional)" value={plan.provider} onChange={(event) => setPolicyDraft((current) => ({ ...current, pricing_plans: current.pricing_plans.map((row, i) => i === index ? { ...row, provider: event.target.value } : row) }))} />
+                            <input aria-label={`Plan ${index + 1} provider`} className={inputClassName()} placeholder="Provider (optional)" value={plan.provider} onChange={(event) => setPolicyDraft((current) => ({ ...current, pricing_plans: current.pricing_plans.map((row, i) => i === index ? { ...row, provider: event.target.value } : row) }))} />
                             {policyDraft.pricing_plans.length > 1 ? (
-                              <button type="button" className="shrink-0 text-xs text-rose-300 hover:text-rose-200" onClick={() => setPolicyDraft((current) => ({ ...current, pricing_plans: current.pricing_plans.filter((_, i) => i !== index) }))}>Remove</button>
+                              <button type="button" className="shrink-0 text-xs text-[var(--ink)] underline" onClick={() => setPolicyDraft((current) => ({ ...current, pricing_plans: current.pricing_plans.filter((_, i) => i !== index) }))}>Remove</button>
                             ) : null}
                           </div>
                         </div>
                       ))}
-                      <button type="button" className="text-xs text-sky-300 hover:text-sky-200" onClick={() => setPolicyDraft((current) => ({ ...current, pricing_plans: [...current.pricing_plans, emptyPlanRow()] }))}>+ Add another plan</button>
+                      <button type="button" className="text-sm text-[var(--fcp-link)] underline" onClick={() => setPolicyDraft((current) => ({ ...current, pricing_plans: [...current.pricing_plans, emptyPlanRow()] }))}>+ Add another plan</button>
                     </div>
                   );
                 }
                 return null;
               })()}
-              <label className="space-y-2">
-                <span className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Policy version</span>
-                <input className={inputClassName()} value={policyDraft.policyVersion} onChange={(event) => setPolicyDraft((current) => ({ ...current, policyVersion: event.target.value }))} />
-              </label>
-              <label className="space-y-2 sm:col-span-2">
-                <span className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Effective from</span>
-                <input className={inputClassName()} type="datetime-local" value={policyDraft.effectiveFrom} onChange={(event) => setPolicyDraft((current) => ({ ...current, effectiveFrom: event.target.value }))} />
-              </label>
+            </UtilityFormGroup>
               {selectedPolicy.service_key === "utility_token" ? (
                 <>
+                <UtilityFormGroup title="Purchase controls" description="These settings affect eligible resident wallets. A test token can still debit a wallet.">
                   <label className="flex items-center justify-between gap-3 rounded-[14px] border border-[var(--line)] bg-[var(--card)] px-3 py-3 sm:col-span-2">
                     <span>
-                      <span className="block text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Resident purchases</span>
+                      <span className="block text-[13px] font-medium text-[var(--ink)]">Resident purchases</span>
                       <span className="mt-1 block text-xs text-[var(--muted)]">Enable Buy Electricity for eligible home meters.</span>
                     </span>
                     <input type="checkbox" checked={policyDraft.resident_purchases_enabled} onChange={(event) => setPolicyDraft((current) => ({ ...current, resident_purchases_enabled: event.target.checked }))} />
                   </label>
                   <label className="space-y-2">
-                    <span className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Minimum purchase</span>
+                    <span className="text-[13px] font-medium text-[var(--ink)]">Minimum purchase</span>
                     <input className={inputClassName()} inputMode="decimal" value={policyDraft.minimum_purchase_amount} onChange={(event) => setPolicyDraft((current) => ({ ...current, minimum_purchase_amount: event.target.value }))} />
                   </label>
                   <label className="space-y-2">
-                    <span className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Maximum purchase</span>
+                    <span className="text-[13px] font-medium text-[var(--ink)]">Maximum purchase</span>
                     <input className={inputClassName()} inputMode="decimal" value={policyDraft.maximum_purchase_amount} onChange={(event) => setPolicyDraft((current) => ({ ...current, maximum_purchase_amount: event.target.value }))} />
                   </label>
+                </UtilityFormGroup>
+                <UtilityFormGroup title="Fees & taxes">
                   <label className="space-y-2">
-                    <span className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Fixed fee</span>
+                    <span className="text-[13px] font-medium text-[var(--ink)]">Fixed fee</span>
                     <input className={inputClassName()} inputMode="decimal" value={policyDraft.fixed_fee} onChange={(event) => setPolicyDraft((current) => ({ ...current, fixed_fee: event.target.value }))} />
                   </label>
                   <label className="space-y-2">
-                    <span className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Percentage fee</span>
+                    <span className="text-[13px] font-medium text-[var(--ink)]">Percentage fee</span>
                     <input className={inputClassName()} inputMode="decimal" value={policyDraft.percentage_fee} onChange={(event) => setPolicyDraft((current) => ({ ...current, percentage_fee: event.target.value }))} />
                   </label>
                   <label className="space-y-2">
-                    <span className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Tax percentage</span>
+                    <span className="text-[13px] font-medium text-[var(--ink)]">Tax percentage</span>
                     <input className={inputClassName()} inputMode="decimal" value={policyDraft.tax_percentage} onChange={(event) => setPolicyDraft((current) => ({ ...current, tax_percentage: event.target.value }))} />
                   </label>
+                </UtilityFormGroup>
+                <UtilityFormGroup title="Fulfilment & support" description="A configured mode does not confirm that live vending is available.">
                   <label className="space-y-2">
-                    <span className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Fulfilment method</span>
+                    <span className="text-[13px] font-medium text-[var(--ink)]">Fulfilment method</span>
                     <select className={inputClassName()} value={policyDraft.fulfilment_method} onChange={(event) => setPolicyDraft((current) => ({ ...current, fulfilment_method: event.target.value }))}>
                       <option value="token">Token</option>
                       <option value="direct_meter_credit">Direct meter credit</option>
                     </select>
                   </label>
                   <label className="space-y-2">
-                    <span className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Vending mode</span>
+                    <span className="text-[13px] font-medium text-[var(--ink)]">Vending mode</span>
                     <select className={inputClassName()} value={policyDraft.vending_mode} onChange={(event) => setPolicyDraft((current) => ({ ...current, vending_mode: event.target.value }))}>
                       <option value="facility">Facility controlled</option>
                       <option value="external_provider">External provider</option>
@@ -838,16 +853,16 @@ export default function FacilityInfrastructureServicesPage() {
                     </select>
                   </label>
                   <label className="space-y-2">
-                    <span className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Receipt issuer</span>
+                    <span className="text-[13px] font-medium text-[var(--ink)]">Receipt issuer</span>
                     <input className={inputClassName()} value={policyDraft.issuer_name} onChange={(event) => setPolicyDraft((current) => ({ ...current, issuer_name: event.target.value }))} />
                   </label>
                   <label className="space-y-2">
-                    <span className="text-xs uppercase tracking-[0.16em] text-[var(--muted)]">Support contact</span>
+                    <span className="text-[13px] font-medium text-[var(--ink)]">Support contact</span>
                     <input className={inputClassName()} value={policyDraft.support_contact} onChange={(event) => setPolicyDraft((current) => ({ ...current, support_contact: event.target.value }))} />
                   </label>
+                </UtilityFormGroup>
                 </>
               ) : null}
-            </div>
           </div>
         ) : null}
       </OisDrawer>
