@@ -1,0 +1,59 @@
+.workspace { min-width: 0; color: var(--ink); }
+.card { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+.ink { color: var(--ink); }
+.muted { color: var(--muted); }
+.line { border-color: var(--line); }
+.divide > :not([hidden]) ~ :not([hidden]) { border-color: var(--line); }
+.panel { background: var(--panel); }
+.selected, .hover:hover:not(:disabled) { background: var(--sel); }
+.link { color: var(--fcp-link); }
+.linkHover:hover { color: var(--fcp-link); text-decoration: underline; }
+.dangerText { color: var(--ois-status-critical); }
+.positive { color: var(--ois-status-stable); }
+.workspace :focus-visible, .sectionButton:focus-visible { outline: 2px solid var(--fcp-accent); outline-offset: 2px; }
+.workspace .controlFocus:focus { border-color: var(--fcp-accent); }
+.workspace .upload:focus-within { outline: 2px solid var(--fcp-accent); outline-offset: 2px; }
+
+.sectionList { display: flex; flex-wrap: wrap; gap: 6px; }
+.sectionButton { display: inline-flex; align-items: center; gap: 8px; padding: 8px; border-radius: 8px; color: var(--muted); font-size: .8125rem; min-height: 36px; }
+.sectionButton[aria-pressed="true"], .sectionButton:hover { background: var(--sel); color: var(--ink); }
+.metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 148px), 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.metric { min-width: 0; display: flex; align-items: flex-start; gap: 10px; padding: 12px; background: var(--card); }
+.metricIcon { display: grid; place-items: center; min-width: 32px; height: 32px; border-radius: 8px; background: var(--panel); color: var(--fcp-link); }
+.metricIcon svg { width: 16px; height: 16px; }
+
+.workspace .button.primary { background: #215eaf; color: #fff; box-shadow: none; }
+.workspace .button.primary:hover:not(:disabled) { background: #174b92; }
+.workspace .button:is(.ghost,.secondary,.danger) { background: var(--panel); color: var(--ink); border-color: var(--line); }
+.workspace .button.danger, .workspace .button.dangerText { color: var(--ois-status-critical); }
+.workspace .button:is(.ghost,.secondary,.danger):hover:not(:disabled) { background: var(--sel); }
+.workspace :is(input,select,textarea) { max-width: 100%; }
+.workspace :is(input,select,textarea)::placeholder { color: var(--muted); opacity: 1; }
+.workspace select option { background: var(--card); color: var(--ink); }
+.workspace input[type="checkbox"] { accent-color: var(--fcp-accent); }
+.control { min-width: 0; min-height: 40px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--ink); font-size: .875rem; }
+.control:disabled { opacity: .7; }
+.action { display: inline-grid; place-items: center; min-width: 40px; min-height: 40px; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); color: var(--ink); }
+.action:hover { background: var(--sel); }
+
+.tableViewport { container: settings / inline-size; border-top: 1px solid var(--line); overflow-x: auto; }
+.table { width: 100%; text-align: left; }
+.table thead { background: var(--panel); }
+.record { border-bottom: 1px solid var(--line); font-size: .875rem; }
+.record:last-child { border-bottom: 0; }
+.record:hover { background: var(--panel); }
+.cellContent { min-width: 0; overflow-wrap: anywhere; }
+.mobileLabel { display: none; }
+.dialog { width: min(42rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); margin: auto; overflow: auto; overflow-wrap: anywhere; }
+.dialog::backdrop { background: rgb(6 12 25 / .55); }
+
+@container settings (max-width: 720px) {
+  .table, .table tbody, .table tr { display: block; }
+  .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .table td { display: block; width: 100%; }
+  .record { padding: 10px 12px; }
+  .table .record td { display: grid; grid-template-columns: minmax(5rem, 1fr) minmax(0, 2fr); align-items: baseline; gap: 10px; padding: 4px 0; white-space: normal; }
+  .table .record td:first-child { display: block; padding-bottom: 7px; font-weight: 600; }
+  .record td:not(:first-child) .mobileLabel { display: block; color: var(--muted); font-size: .75rem; }
+  .record :is(button, select) { min-height: 36px; }
+}
