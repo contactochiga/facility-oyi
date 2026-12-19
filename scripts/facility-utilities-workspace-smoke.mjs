@@ -12,4 +12,6 @@ assert.match(page,/Facility scope is unavailable/);
 assert.match(page,/Utility records are unavailable/);
 assert.match(page,/Test tokens \(wallet can still be debited\)/);
 assert.doesNotMatch(page,/\{filtered\.map\(\(account\) => <button/);
+for(const label of ["Account & meter","Billing & activity","Meter technical details","Policy details","Rates & billing","Purchase controls","Fees & taxes","Fulfilment & support"]) assert.ok(page.includes(label),label);
+assert.equal([...page.matchAll(/appearance="workspace"/g)].length,2);
 console.log("Facility Utilities workspace smoke passed.");
