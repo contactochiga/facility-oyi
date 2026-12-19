@@ -1,10 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { OisRegistryHeader } from "@/components/ois";
 import OisCard from "@/components/ois/OisCard";
 import OisDrawer from "@/components/ois/OisDrawer";
-import OisListItem from "@/components/ois/OisListItem";
 import OisStatusBadge from "@/components/ois/OisStatusBadge";
 import FacilitySectionSlot from "@/components/shell/FacilitySectionSlot";
 import Topbar from "@/components/shell/Topbar";
@@ -204,6 +202,34 @@ function UtilityIcon({ serviceKey }: { serviceKey: string }) {
   return <Icon className="h-4 w-4" />;
 }
 
+function recordStatus(value?: string | null) {
+  const status = String(value ?? "").trim().replace(/[_-]+/g, " ");
+  return status ? status[0].toUpperCase() + status.slice(1) : "Not reported";
+}
+
+function UtilityRecordRow({ title, description, meta, status }: {
+  title: ReactNode;
+  description: ReactNode;
+  meta: ReactNode;
+  status?: string | null;
+}) {
+  return <div data-utility-record className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 border-t border-[var(--line)] bg-[var(--card)] px-3 py-3 text-[var(--ink)] sm:px-4">
+    <div className="min-w-0 flex-1">
+      <p className="break-words text-sm font-medium">{title}</p>
+      <p className="mt-0.5 break-words text-sm tabular-nums">{description}</p>
+      <p className="mt-1 break-words text-xs text-[var(--muted)]">{meta}</p>
+    </div>
+    <span className="max-w-full shrink-0 break-words rounded-md border border-[var(--line)] bg-[var(--panel)] px-2 py-1 text-xs font-medium text-[var(--ink)]">{recordStatus(status)}</span>
+  </div>;
+}
+
+function UtilityRecordGroup({ title, caption, children }: { title: string; caption: string; children: ReactNode }) {
+  return <section className="overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--card)]">
+    <header className="px-3 py-3 sm:px-4"><h3 className="text-sm font-semibold">{title}</h3><p className="mt-0.5 text-xs text-[var(--muted)]">{caption}</p></header>
+    {children}
+  </section>;
+}
+
 const VIEWS = ["Homes & meters", "Service policies", "Providers", "Transactions"] as const;
 
 function UtilitiesRegistryWorkspace({
@@ -328,11 +354,11 @@ function UtilitiesRegistryWorkspace({
       </div> : null}
       {view === "Transactions" ? <div className="space-y-4 border-t border-[var(--line)] p-4">
         <div><h3 className="mb-2 text-sm font-medium">Service transactions</h3>
-          {transactions.map(row => <OisListItem key={row.id} title={textFor(SERVICE_LABELS[row.service_key || ""] || row.transaction_type, "Service transaction")} description={row.amount == null ? "No amount recorded" : formatMoney(Number(row.amount), row.currency || "NGN")} meta={`${textFor(row.settlement_status || row.status, "Status not reported")} · ${when(row.created_at)}`} status={toneFor(row.status)} />)}
+          {transactions.map(row => <UtilityRecordRow key={row.id} title={textFor(SERVICE_LABELS[row.service_key || ""] || row.transaction_type, "Service transaction")} description={row.amount == null ? "No amount recorded" : formatMoney(Number(row.amount), row.currency || "NGN")} meta={`Settlement: ${recordStatus(row.settlement_status)} · ${when(row.created_at)}`} status={row.status} />)}
           {!transactions.length && !loading && !error ? <p className="text-sm text-[var(--muted)]">No service transactions recorded.</p> : null}
         </div>
         <div><h3 className="mb-2 text-sm font-medium">Wallet payments</h3>
-          {payments.map(row => <OisListItem key={row.id} title={textFor(row.service_title || SERVICE_LABELS[row.service_key || ""], "Wallet payment")} description={row.amount == null ? "No amount recorded" : formatMoney(Number(row.amount), "NGN")} meta={`${textFor(row.status, "Status not reported")} · ${textFor(row.home_label || row.home_name, "Home not reported")} · ${when(row.created_at)}`} status={toneFor(row.status)} />)}
+          {payments.map(row => <UtilityRecordRow key={row.id} title={textFor(row.service_title || SERVICE_LABELS[row.service_key || ""], "Wallet payment")} description={row.amount == null ? "No amount recorded" : formatMoney(Number(row.amount), "NGN")} meta={`${textFor(row.home_label || row.home_name, "Home not reported")} · ${when(row.created_at)}`} status={row.status} />)}
           {!payments.length && !loading && !error ? <p className="text-sm text-[var(--muted)]">No wallet payments recorded.</p> : null}
         </div>
       </div> : null}
@@ -657,8 +683,8 @@ export default function FacilityInfrastructureServicesPage() {
                 <Field label="KCTN" value={textFor(selectedAccount.kctn, "Not recorded")} />
               </dl>
             </details> : null}
-            <OisCard className="p-4"><OisRegistryHeader title="Transactions" caption="Recent transactions for this utility at the selected home." /><div className="mt-3 space-y-2">{transactions.filter((item) => Boolean(selectedAccount.home_id) && item.home_id === selectedAccount.home_id && item.service_key === selectedAccount.service_key).slice(0, 6).map((item) => <OisListItem key={item.id} title={textFor(item.transaction_type, "Service transaction")} description={item.amount != null ? formatMoney(Number(item.amount), item.currency || "NGN") : "No amount recorded"} meta={`${textFor(item.settlement_status || item.status)} • ${when(item.created_at)}`} status={toneFor(item.status)} />)}{!transactions.some((item) => Boolean(selectedAccount.home_id) && item.home_id === selectedAccount.home_id && item.service_key === selectedAccount.service_key) ? <p className="py-5 text-center text-xs text-[var(--muted)]">No transactions found in the loaded history.</p> : null}</div></OisCard>
-            <OisCard className="p-4"><OisRegistryHeader title="History" caption="Recent changes for this utility at the selected home." /><div className="mt-3 space-y-2">{events.filter((item) => Boolean(selectedAccount.home_id) && item.home_id === selectedAccount.home_id && item.service_key === selectedAccount.service_key).slice(0, 6).map((item) => <OisListItem key={item.id} title={eventLabel(item.event_type)} description={textFor((item.payload as any)?.reason || (item.payload as any)?.status, "Runtime event")} meta={when(item.created_at)} status={toneFor(item.event_type)} />)}{!events.some((item) => Boolean(selectedAccount.home_id) && item.home_id === selectedAccount.home_id && item.service_key === selectedAccount.service_key) ? <p className="py-5 text-center text-xs text-[var(--muted)]">No service events found in the loaded history.</p> : null}</div></OisCard>
+            <UtilityRecordGroup title="Transactions" caption="Recent transactions for this utility at the selected home.">{transactions.filter((item) => Boolean(selectedAccount.home_id) && item.home_id === selectedAccount.home_id && item.service_key === selectedAccount.service_key).slice(0, 6).map((item) => <UtilityRecordRow key={item.id} title={textFor(item.transaction_type, "Service transaction")} description={item.amount != null ? formatMoney(Number(item.amount), item.currency || "NGN") : "No amount recorded"} meta={`Settlement: ${recordStatus(item.settlement_status)} · ${when(item.created_at)}`} status={item.status} />)}{!transactions.some((item) => Boolean(selectedAccount.home_id) && item.home_id === selectedAccount.home_id && item.service_key === selectedAccount.service_key) ? <p className="py-5 text-center text-xs text-[var(--muted)]">No transactions found in the loaded history.</p> : null}</UtilityRecordGroup>
+            <UtilityRecordGroup title="History" caption="Recent changes for this utility at the selected home.">{events.filter((item) => Boolean(selectedAccount.home_id) && item.home_id === selectedAccount.home_id && item.service_key === selectedAccount.service_key).slice(0, 6).map((item) => <UtilityRecordRow key={item.id} title={eventLabel(item.event_type)} description={textFor((item.payload as any)?.reason || (item.payload as any)?.status, "Runtime event")} meta={when(item.created_at)} status={typeof item.payload?.status === "string" ? item.payload.status : undefined} />)}{!events.some((item) => Boolean(selectedAccount.home_id) && item.home_id === selectedAccount.home_id && item.service_key === selectedAccount.service_key) ? <p className="py-5 text-center text-xs text-[var(--muted)]">No service events found in the loaded history.</p> : null}</UtilityRecordGroup>
           </div>
         ) : null}
       </OisDrawer>

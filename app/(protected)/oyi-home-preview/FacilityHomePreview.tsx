@@ -147,13 +147,14 @@ function Preview({ context, modules, workspace, children }: {
     else resetConversation();
     setNavOpen(false);
   }
+  const moreWorkspaces = modules.filter(item => !prime.includes(item.key) && item.key !== "facility-administration");
   const workspaceLinks = (compact = false) => <nav aria-label="Facility workspaces" className={compact ? "fcp-icons" : "fcp-domains"}>
     <Link href={path} onClick={() => setNavOpen(false)} aria-current={pathname === path ? "page" : undefined} title="Home" aria-label="Home"><House size={20}/>{!compact && "Home"}</Link>
     {prime.flatMap(key => modules.filter(item => item.key === key)).map(item => {
       const Icon = icons[item.key as keyof typeof icons] ?? Activity;
       return <Link key={item.key} href={item.href} onClick={() => setNavOpen(false)} title={item.label} aria-label={item.label} aria-current={currentModule?.key === item.key ? "page" : undefined}><Icon size={20}/>{!compact && item.label}</Link>;
     })}
-    {modules.some(item => !prime.includes(item.key)) && (compact ? <DesktopMore modules={modules.filter(item => !prime.includes(item.key))} active={currentModule?.key} /> : <details><summary title="More workspaces"><Ellipsis size={20}/> More</summary><div>{modules.filter(item => !prime.includes(item.key)).map(item => <Link key={item.key} href={item.href} onClick={() => setNavOpen(false)} aria-current={currentModule?.key === item.key ? "page" : undefined}>{item.label}</Link>)}</div></details>)}
+    {moreWorkspaces.length > 0 && (compact ? <DesktopMore modules={moreWorkspaces} active={currentModule?.key} /> : <details><summary title="More workspaces"><Ellipsis size={20}/> More</summary><div>{moreWorkspaces.map(item => <Link key={item.key} href={item.href} onClick={() => setNavOpen(false)} aria-current={currentModule?.key === item.key ? "page" : undefined}>{item.label}</Link>)}</div></details>)}
   </nav>;
   const today = new Date();
   today.setHours(0, 0, 0, 0);

@@ -34,7 +34,7 @@ try {
         ] };
       }
       if (u.pathname === "/services/config") json = { configs:[{ service_key:"utility_token",title:"Electricity tariff",active:true,metadata:{ electricity:{ vending_mode:"facility" } } }] };
-      if (u.pathname === "/services/estate/transactions") json = { transactions:[{ id:id(31),home_id:flatA,service_key:"utility_token",amount:2500,currency:"NGN",status:"completed" }] };
+      if (u.pathname === "/services/estate/transactions") json = { transactions:[{ id:id(31),home_id:flatA,service_key:"utility_token",amount:2500,currency:"NGN",status:"pending",settlement_status:"unsupported" }] };
       if (u.pathname === "/services/estate/payments") json = { payments:[{ id:id(40),home_label:"Flat 120",service_title:"Fixture wallet payment",amount:2500,status:"completed" }] };
       if (u.pathname === "/services/events") json = { events:[] };
       return route.fulfill({json,headers});
@@ -44,6 +44,28 @@ try {
     const workspace = page.locator("[data-utilities-workspace]");
     const flat = workspace.getByRole("button",{name:/Flat 120/});
     await flat.waitFor();
+    if (mobile) {
+      await page.getByRole("button",{name:"Open menu",exact:true}).click();
+      const workspaces = page.getByRole("navigation",{name:"Facility workspaces"}).filter({visible:true});
+      await workspaces.locator('summary[title="More workspaces"]').click();
+      await workspaces.getByRole("link",{name:"Overview",exact:true}).waitFor();
+      assert.equal(await workspaces.locator('a[href="/facility-administration"]').count(),0);
+      const drawerMenu = page.getByRole("dialog",{name:"Facility navigation"});
+      await drawerMenu.locator(".fcp-account > summary").click();
+      await drawerMenu.getByRole("link",{name:"Settings",exact:true}).waitFor();
+      await drawerMenu.getByRole("button",{name:"Close menu",exact:true}).click();
+    } else {
+      await page.getByRole("button",{name:"More workspaces",exact:true}).click();
+      const more = page.locator("#facility-more-panel");
+      await more.getByRole("link",{name:"Overview",exact:true}).waitFor();
+      assert.equal(await more.locator('a[href="/facility-administration"]').count(),0);
+      await page.keyboard.press("Escape");
+      const profile = page.locator(".fcp-rail .fcp-account");
+      await profile.locator("summary").press("Enter");
+      await profile.getByRole("link",{name:"Settings",exact:true}).waitFor();
+      await profile.locator("summary").press("Enter");
+    }
+
     assert.equal(await flat.getAttribute("aria-expanded"), "true");
     assert.equal(await workspace.getByRole("button",{name:/Flat 121/}).count(),0);
     await workspace.getByRole("button",{name:"Show all homes"}).click();
@@ -80,6 +102,24 @@ try {
       if (mobile) await page.getByRole("button",{name:"Open menu",exact:true}).click();
       await nav.getByRole("button",{name:"Transactions"}).click();
       await workspace.getByText("Fixture wallet payment",{exact:true}).waitFor();
+      const service = workspace.locator("[data-utility-record]").filter({hasText:"Settlement: Unsupported"});
+      await service.getByText("Pending",{exact:true}).waitFor();
+      for (const row of await workspace.locator("[data-utility-record]").all()) {
+        const styles = await row.evaluate(el => {
+          const rgb = v => v.match(/\d+(?:\.\d+)?/g).slice(0,3).map(x=>Number(x)/255);
+          const lum = v => rgb(v).map(x=>x<=.04045 ? x/12.92 : ((x+.055)/1.055)**2.4).reduce((v,x,i)=>v+x*[.2126,.7152,.0722][i],0);
+          const bg = getComputedStyle(el).backgroundColor;
+          const l = lum(bg);
+          const min = Math.min(...[...el.querySelectorAll("p")].map(p=> {
+            const c = lum(getComputedStyle(p).color);
+            return (Math.max(l,c)+.05)/(Math.min(l,c)+.05);
+          }));
+          return {bg,min,card:getComputedStyle(el.closest("[data-utilities-workspace]")).backgroundColor};
+        });
+        assert.equal(styles.bg, styles.card);
+        assert.ok(styles.min >= 4.5, `Utility record text contrast: ${styles.min}`);
+      }
+
       unavailable = true;
       await workspace.getByRole("button",{name:"Refresh",exact:true}).click();
       await workspace.getByRole("alert").waitFor();
