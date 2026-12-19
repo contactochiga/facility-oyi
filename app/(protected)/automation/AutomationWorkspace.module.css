@@ -1,4 +1,6 @@
 .workspace { min-width: 0; color: var(--ink); }
+/* Do not rely on the legacy OIS surface override: this route uses the shared Facility shell. */
+.card { background: var(--card); color: var(--ink); border: 1px solid var(--line); border-radius: 12px; }
 .workspace :focus-visible { outline: 2px solid var(--fcp-accent); outline-offset: 2px; }
 .workspace :is(input, select, textarea)::placeholder { color: var(--muted); opacity: 1; }
 .workspace select option { background: var(--card); color: var(--ink); }
@@ -17,12 +19,13 @@
 .details summary { cursor: pointer; padding: 12px 4px; font-weight: 600; }
 .details[open] { padding-bottom: 12px; }
 
-.tableViewport { overflow-x: auto; border-top: 1px solid var(--line); }
+.tableViewport { container: automation / inline-size; overflow-x: auto; border-top: 1px solid var(--line); }
 .table { width: 100%; min-width: var(--automation-min-width); text-align: left; }
 .table thead { background: var(--panel); }
 .row { border-bottom: 1px solid var(--line); background: var(--card); color: var(--ink); font-size: .8125rem; }
 .row:last-child { border-bottom: 0; }
 .row:hover { background: var(--panel); }
+.table td[data-column="Actions"] button { white-space: nowrap; }
 .cellContent { min-width: 0; overflow-wrap: anywhere; }
 .recordLink { display: inline; text-align: left; color: var(--fcp-link); font-weight: 600; overflow-wrap: anywhere; }
 .recordLink:hover { text-decoration: underline; }
@@ -57,8 +60,7 @@
 .detailRow dd { margin: 0; }
 .detailRow :is(pre, code) { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-@media (max-width: 767px) {
-  .tableViewport { overflow: visible; }
+@container automation (max-width: 820px) {
   .table, .table tbody { display: block; min-width: 0; }
   .table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .table tbody tr { display: block; }

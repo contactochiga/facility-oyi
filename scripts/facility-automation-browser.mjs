@@ -40,10 +40,13 @@ async function contrast(locator) {
   assert.ok(ratio>=4.5,`Expected readable contrast; got ${ratio.toFixed(2)}`);
 }
 try {
-  for (const [theme,width] of [["light",1440],["dark",390],["light",390]]) {
+  for (const [theme,width] of [["light",1440],["light",1080],["dark",390],["light",390]]) {
     const context=await browser.newContext({colorScheme:theme,viewport:{width,height:850}});
     await context.addCookies([{name:"oyi_facility_token",value:jwt,url:app}]);
-    await context.addInitScript(token=>localStorage.setItem("oyi_facility_token",token),jwt);
+    await context.addInitScript(({token,theme})=>{
+      localStorage.setItem("oyi_facility_token",token);
+      localStorage.setItem("oyi-facility-appearance",theme);
+    },{token:jwt,theme});
     await context.route("**/*",async route=>{
       const r=route.request(),u=new URL(r.url());
       if(u.origin===app)return route.continue();
@@ -57,10 +60,26 @@ try {
     await page.goto(`${app}/automation`);
     const workspace=page.locator(".fcp-workspace-content");
     const drawer=page.locator('[data-drawer-appearance="workspace"]');
+    async function verifyCards(root=workspace) {
+      const headings=root.getByRole("heading",{level:2});
+      await headings.first().waitFor();
+      for (const heading of await headings.all()) await contrast(heading);
+      const cards=await root.locator("[data-automation-card]").filter({visible:true}).all();
+      assert.ok(cards.length,"Expected at least one visible themed card");
+      for (const card of cards) {
+        assert.equal(await card.evaluate(e=>{
+          const style=getComputedStyle(e);
+          const hex=style.getPropertyValue("--card").trim().slice(1);
+          const bytes=hex.length===3?[...hex].map(v=>parseInt(v+v,16)):hex.match(/../g).map(v=>parseInt(v,16));
+          return style.backgroundColor===`rgb(${bytes.join(", ")})`;
+        }),true,"Automation panel must use the current workspace card color");
+      }
+    }
     async function tab(name) {
       if (width<1024) await page.getByRole("button",{name:"Open menu",exact:true}).click();
       const group=page.getByRole("group",{name:"Automation sections"}).filter({visible:true});
       await group.getByRole("button",{name,exact:true}).click();
+      await verifyCards();
     }
     async function inspect(row) {
       await workspace.getByRole("button",{name:/^View details:/}).filter({hasText:row}).first().click();
@@ -71,8 +90,10 @@ try {
       await drawer.getByRole("button",{name:"Close drawer"}).click();
     }
     await workspace.getByRole("heading",{name:"Oyi Core execution activity"}).waitFor();
+    await verifyCards();
     await workspace.getByText("Automation Governance",{exact:true}).click();
     await workspace.getByRole("link",{name:/Manage governance/}).waitFor();
+    await verifyCards();
     await tab("Active Automations");
     const visibleRule=workspace.getByRole("row").filter({hasText:"Fixture rule"});
     await contrast(visibleRule.getByRole("cell").first());
@@ -116,6 +137,7 @@ try {
     await drawer.getByRole("textbox",{name:"Message",exact:true}).fill("Do not send this draft");
     await next.click(); await next.click();
     await drawer.getByText("Execution mode",{exact:true}).waitFor();
+    await verifyCards(drawer);
     assert.equal(await drawer.evaluate(e=>e.scrollWidth>e.clientWidth+2),false);
     await drawer.getByRole("button",{name:"Close drawer"}).click();
     assert.equal(await workspace.evaluate(e=>e.scrollWidth>e.clientWidth+2),false);
