@@ -2,9 +2,9 @@
 
 
 import FacilitySectionSlot from "@/components/shell/FacilitySectionSlot";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Children, cloneElement, createContext, isValidElement, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import {
   Activity,
   AlertTriangle,
@@ -18,11 +18,9 @@ import {
   Users,
   X,
 } from "lucide-react";
-import OisCard from "@/components/ois/OisCard";
 import OisStatusBadge from "@/components/ois/OisStatusBadge";
-import Topbar from "@/components/shell/Topbar";
-import Button from "@/components/ui/Button";
-import FacilityMetricCard from "@/components/ois/FacilityMetricCard";
+import SharedButton from "@/components/ui/Button";
+import styles from "./SettingsWorkspace.module.css";
 import { facilityService, type EstateMembershipRow, type InfrastructureOperations, type AutomationActionPolicy } from "@/services/facilityService";
 import { notificationService, type AlertItem, type NotificationPreference, type NotificationCategory } from "@/services/notificationService";
 import { authService } from "@/services/authService";
@@ -166,11 +164,19 @@ function sourceLabel<T>(item: Source<T>, empty = "Pending source") {
   return empty;
 }
 
+function Card({ className = "", children }: { className?: string; children: ReactNode }) {
+  return <section data-settings-card className={`${styles.card} ${className}`}>{children}</section>;
+}
+
+function Button({ className = "", variant = "primary", ...props }: ComponentProps<typeof SharedButton>) {
+  return <SharedButton {...props} variant={variant} className={`${styles.button} ${styles[variant]} ${className}`} />;
+}
+
 function statusTone(value?: string | null) {
   const status = lower(value || "unknown");
-  if (/active|connected|ready|configured|enabled|sent|live/.test(status)) return "stable";
   if (/suspended|removed|revoked|failed|error|disconnected|expired/.test(status)) return "critical";
-  if (/pending|awaiting|unknown|invited|no configuration|not configured/.test(status)) return "pending";
+  if (/pending|awaiting|unknown|invited|no configuration|not configured|not ready|setup required/.test(status)) return "pending";
+  if (/^(active|connected|ready|configured|enabled|sent|live|healthy)$/.test(status.trim())) return "stable";
   return "unavailable";
 }
 
@@ -182,45 +188,53 @@ function Status({ value }: { value: string }) {
 // section below. Cards are reserved for KPIs and genuine summaries.
 function Registry({ title, subtitle, toolbar, children }: { title: string; subtitle?: string; toolbar?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <OisCard className="overflow-hidden">
+    <Card className="overflow-hidden">
       <header className="flex flex-wrap items-start justify-between gap-3 px-4 pb-3 pt-4">
         <div>
-          <h2 className="text-sm font-semibold text-white">{title}</h2>
-          {subtitle ? <p className="mt-1 text-xs leading-5 text-zinc-500">{subtitle}</p> : null}
+          <h2 className={`text-sm font-semibold ${styles.ink}`}>{title}</h2>
+          {subtitle ? <p className={`mt-1 text-xs leading-5 ${styles.muted}`}>{subtitle}</p> : null}
         </div>
         {toolbar}
       </header>
       {children}
-    </OisCard>
+    </Card>
   );
 }
 
+const RegistryColumns = createContext<string[]>([]);
+
 function Table({ columns, children }: { columns: string[]; children: React.ReactNode }) {
   return (
-    <div className="overflow-x-auto border-t border-white/[0.06]">
-      <table className="w-full min-w-[720px] text-left">
-        <thead>
-          <tr className="border-b border-white/[0.06] text-[10px] uppercase tracking-[0.08em] text-zinc-500">
-            {columns.map((column) => <th key={column} className="px-4 py-2.5 font-medium">{column}</th>)}
+    <div className={styles.tableViewport}>
+      <table role="table" className={styles.table}>
+        <thead role="rowgroup">
+          <tr role="row" className={`border-b ${styles.line} text-xs tracking-wide ${styles.muted}`}>
+            {columns.map((column) => <th role="columnheader" scope="col" key={column} className="px-4 py-2.5 font-medium">{column}</th>)}
           </tr>
         </thead>
-        <tbody>{children}</tbody>
+        <tbody role="rowgroup"><RegistryColumns.Provider value={columns}>{children}</RegistryColumns.Provider></tbody>
       </table>
     </div>
   );
 }
 
 function Row({ children }: { children: React.ReactNode }) {
-  return <tr className="border-b border-white/[0.04] text-[12.5px] text-zinc-300 last:border-0 hover:bg-white/[0.02]">{children}</tr>;
+  const columns = useContext(RegistryColumns);
+  return <tr role="row" className={styles.record}>
+    {Children.map(children, (child, index) => isValidElement<{ label?: string }>(child) ? cloneElement(child, { label: columns[index] }) : child)}
+  </tr>;
 }
-function Cell({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <td className={`px-4 py-3 align-middle ${className}`}>{children}</td>;
+function Cell({ children, className = "", label }: { children: ReactNode; className?: string; label?: string }) {
+  return <td role="cell" className={`px-4 py-3 align-middle ${className}`}>
+    <span aria-hidden="true" className={styles.mobileLabel}>{label}</span>
+    <div className={styles.cellContent}>{children}</div>
+  </td>;
 }
 function Empty({ text: message, colSpan }: { text: string; colSpan: number }) {
-  return <tr><td colSpan={colSpan} className="px-4 py-8 text-center text-sm text-zinc-500">{message}</td></tr>;
+  return <tr><td colSpan={colSpan} className={`px-4 py-8 text-center text-sm ${styles.muted}`}>{message}</td></tr>;
 }
 function Field({ label, value }: { label: string; value: React.ReactNode }) {
-  return <div className="rounded-xl border border-white/10 bg-black/15 px-3 py-3"><p className="text-[10px] uppercase tracking-[0.1em] text-zinc-500">{label}</p><div className="mt-1 text-sm text-zinc-100">{value}</div></div>;
+  return <div className={`rounded-xl border ${styles.line} ${styles.panel} px-3 py-3`}><p className={`text-[10px] uppercase tracking-[0.1em] ${styles.muted}`}>{label}</p><div className={`mt-1 text-sm ${styles.ink}`}>{value}</div></div>;
 }
 
 function operatorName(member: EstateMembershipRow) {
@@ -258,8 +272,12 @@ function readinessDetail(data: any, name: string) {
 export default function FacilityAdministrationModule() {
   const { user } = useSessionStore();
   const params = useSearchParams();
+  const router = useRouter();
   const requestedTab = params.get("tab") as Tab | null;
   const [tab, setTab] = useState<Tab>(TABS.some((item) => item.key === requestedTab) ? (requestedTab as Tab) : "operators");
+  useEffect(() => {
+    if (TABS.some((item) => item.key === requestedTab) && requestedTab) setTab(requestedTab);
+  }, [requestedTab]);
   const [operators, setOperators] = useState<Source<EstateMembershipRow[]>>(source([]));
   const [invites, setInvites] = useState<Source<any[]>>(source([]));
   const [estates, setEstates] = useState<Source<any[]>>(source([]));
@@ -344,30 +362,49 @@ export default function FacilityAdministrationModule() {
   const estate = estates.data[0] || null;
 
   const kpis = [
-    { icon: <Users />, label: "Operators", value: operators.status === "ready" ? operators.data.length : "—", detail: "Facility access", accent: "text-sky-400" },
-    { icon: <UserCheck />, label: "Active", value: operators.status === "ready" ? activeOperators.length : "—", detail: "Available now", accent: "text-emerald-400" },
-    { icon: <AlertTriangle />, label: "Attention", value: operators.status === "ready" ? attentionCount : "—", detail: "Needs review", accent: attentionCount ? "text-amber-400" : "text-zinc-400" },
-    { icon: <Activity />, label: "Audit Events", value: audit.status === "ready" ? audit.data.length : sourceLabel(audit, "—"), detail: "Recorded activity", accent: "text-violet-400" },
-    { icon: <ShieldCheck />, label: "Access Health", value: attentionCount ? "Review" : "Stable", detail: attentionCount ? `${attentionCount} item(s)` : "All clear", accent: attentionCount ? "text-amber-400" : "text-emerald-400" },
+    { icon: <Users />, label: "Operators", value: operators.status === "ready" ? operators.data.length : "—", detail: "Facility access" },
+    { icon: <UserCheck />, label: "Active", value: operators.status === "ready" ? activeOperators.length : "—", detail: "Available now" },
+    { icon: <AlertTriangle />, label: "Attention", value: operators.status === "ready" ? attentionCount : "—", detail: "Needs review" },
+    { icon: <Activity />, label: "Audit Events", value: audit.status === "ready" ? audit.data.length : sourceLabel(audit, "—"), detail: "Recorded activity" },
+    { icon: <ShieldCheck />, label: "Access Health", value: operators.status !== "ready" ? sourceLabel(operators) : attentionCount ? "Review" : "Stable", detail: operators.status !== "ready" ? "Operator data not verified" : attentionCount ? `${attentionCount} item(s)` : "No memberships flagged" },
   ];
 
   return (
-    <div className="space-y-5">
-      <Topbar title="Facility" subtitle="Manage your Facility identity, people, access and operating policies." />
+    <div className={`${styles.workspace} space-y-5`}>
+      <header>
+        <h1 className="text-xl font-semibold">Settings</h1>
+        <p className={`mt-1 text-sm ${styles.muted}`}>{tab === "profile" ? "Your account, preferences and facility information." : "Manage your facility’s people, access and operating policies."}</p>
+      </header>
 
-      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
-        {kpis.map((kpi) => <FacilityMetricCard key={kpi.label} icon={kpi.icon} label={kpi.label} value={kpi.value} detail={kpi.detail} accent={kpi.accent} />)}
-      </div>
+      {tab === "operators" ? (
+        <div className={styles.metrics} aria-label="Operator summary">
+          {kpis.map(({ label, icon, value, detail }) => (
+            <article key={label} data-settings-card className={styles.metric}>
+              <div className={styles.metricIcon} aria-hidden="true">{icon}</div>
+              <div className="min-w-0">
+                <h2 className={`text-xs font-medium ${styles.muted}`}>{label}</h2>
+                <p className="text-base font-semibold">{value}</p>
+                <p className={`text-xs ${styles.muted}`}>{detail}</p>
+              </div>
+            </article>
+          ))}
+        </div>
+      ) : null}
 
-      <FacilitySectionSlot><div role="group" aria-label="Facility sections" className="flex flex-wrap gap-2">
-        {TABS.map((item) => <button key={item.key} type="button" aria-pressed={tab === item.key} onClick={() => setTab(item.key)} className={`inline-flex items-center gap-2 rounded-full border px-3 py-2 text-xs transition ${tab === item.key ? "border-sky-400/35 bg-sky-500/10 text-sky-100" : "border-white/10 bg-white/5 text-zinc-400 hover:text-white"}`}><item.icon className="h-3.5 w-3.5" />{item.label}</button>)}
+      <FacilitySectionSlot><div role="group" aria-label="Settings sections" className={styles.sectionList}>
+        {TABS.map((item) => <button key={item.key} type="button" aria-pressed={tab === item.key} onClick={() => {
+          setTab(item.key);
+          const next = new URLSearchParams(params.toString());
+          next.set("tab", item.key);
+          router.replace(`?${next}`, { scroll: false });
+        }} className={styles.sectionButton}><item.icon className="h-3.5 w-3.5" />{item.label}</button>)}
       </div></FacilitySectionSlot>
 
       {["operators", "audit"].includes(tab) ? (
-        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] p-2.5">
-          <Search className="h-4 w-4 text-zinc-500" />
-          <input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={tab === "audit" ? "Search audit entries..." : "Search operators..."} className="min-w-[220px] flex-1 bg-transparent text-sm text-white outline-none" />
-          {tab === "audit" ? <select value={auditFilter} onChange={(event) => setAuditFilter(event.target.value)} className="rounded-lg border border-white/10 bg-zinc-900 px-3 py-1.5 text-xs text-white"><option value="all">All domains</option>{AUDIT_DOMAINS.map((domain) => <option key={domain} value={domain}>{domain}</option>)}</select> : null}
+        <div className={`${styles.card} flex flex-wrap items-center gap-2 p-2.5`}>
+          <Search className={`h-4 w-4 ${styles.muted}`} />
+          <input value={query} onChange={(event) => setQuery(event.target.value)} aria-label={tab === "audit" ? "Search audit entries" : "Search operators"} placeholder={tab === "audit" ? "Search audit entries..." : "Search operators..."} className={`min-w-0 flex-1 ${styles.control}`} />
+          {tab === "audit" ? <select aria-label="Audit domain" value={auditFilter} onChange={(event) => setAuditFilter(event.target.value)} className={styles.control}><option value="all">All domains</option>{AUDIT_DOMAINS.map((domain) => <option key={domain} value={domain}>{domain}</option>)}</select> : null}
         </div>
       ) : null}
 
@@ -381,23 +418,36 @@ export default function FacilityAdministrationModule() {
       {tab === "notifications" ? <NotificationsSection push={pushReadiness} /> : null}
       {tab === "security" ? <SecuritySection userRole={user?.role || "operator"} canSettings={canSettings} canAudit={canAudit} audit={audit} operators={operators} /> : null}
 
-      {detail ? (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-black/75 p-4 backdrop-blur-sm" onClick={() => setDetail(null)}>
-          <section className="w-full max-w-2xl rounded-2xl border border-white/10 bg-zinc-950 p-5" onClick={(event) => event.stopPropagation()}>
-            <header className="flex items-start justify-between gap-3">
-              <div>
-                <p className="text-xs uppercase tracking-[0.14em] text-zinc-500">Details</p>
-                <h2 className="mt-1 text-lg font-semibold text-white">{detail.title}</h2>
-                {detail.subtitle ? <p className="mt-1 text-sm text-zinc-500">{detail.subtitle}</p> : null}
-              </div>
-              <button type="button" onClick={() => setDetail(null)} className="rounded-lg border border-white/10 p-2 text-zinc-400 hover:text-white"><X className="h-4 w-4" /></button>
-            </header>
-            <div className="mt-5 grid gap-2 sm:grid-cols-2">{detail.rows.map(([label, value]) => <Field key={label} label={label} value={value} />)}</div>
-            {detail.href ? <Link href={detail.href} className="mt-5 inline-flex items-center gap-2 text-sm text-sky-200 hover:text-sky-100">Open <ChevronRight className="h-4 w-4" /></Link> : null}
-          </section>
-        </div>
-      ) : null}
+      {detail ? <SettingsDetail detail={detail} onClose={() => setDetail(null)} /> : null}
     </div>
+  );
+}
+
+function SettingsDetail({ detail, onClose }: { detail: Detail; onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const node = dialog.current;
+    node?.showModal();
+    return () => node?.close();
+  }, []);
+  return (
+    <dialog ref={dialog} aria-labelledby="settings-detail-title" data-settings-card
+      className={`${styles.card} ${styles.dialog}`}
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <div className="p-5">
+        <header className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className={`text-xs ${styles.muted}`}>Details</p>
+            <h2 id="settings-detail-title" className="mt-1 text-lg font-semibold">{detail.title}</h2>
+            {detail.subtitle ? <p className={`mt-1 text-sm ${styles.muted}`}>{detail.subtitle}</p> : null}
+          </div>
+          <button type="button" aria-label="Close details" onClick={onClose} className={`${styles.action} shrink-0`}><X className="h-4 w-4" /></button>
+        </header>
+        <div className="mt-5 grid gap-2 sm:grid-cols-2">{detail.rows.map(([label, value]) => <Field key={label} label={label} value={value} />)}</div>
+        {detail.href ? <Link href={detail.href} className={`mt-5 inline-flex items-center gap-2 text-sm ${styles.link}`}>Open <ChevronRight className="h-4 w-4" /></Link> : null}
+      </div>
+    </dialog>
   );
 }
 
@@ -501,19 +551,19 @@ function OperatorsSection({ operators, source, invites, canManage, userRole, onO
         toolbar={canManage ? <Button onClick={() => setShowInvite((v) => !v)}>{showInvite ? "Cancel" : "Invite Operator"}</Button> : undefined}
       >
         {showInvite ? (
-          <div className="border-t border-white/[0.06] p-4">
-            <div className="grid gap-2 sm:grid-cols-[1fr_200px_auto]">
-              <input value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="Email" className="rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none focus:border-sky-400/40" />
-              <select value={inviteRole} onChange={(e) => setInviteRole(e.target.value)} className="rounded-lg border border-white/10 bg-zinc-900 px-3 py-2 text-sm text-white">
+          <div className={`border-t ${styles.line} p-4`}>
+            <div className="grid gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,180px)_auto]">
+              <input value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} aria-label="Operator email" placeholder="Email" className={styles.control} />
+              <select aria-label="Role for invited operator" value={inviteRole} onChange={(e) => setInviteRole(e.target.value)} className={styles.control}>
                 <option value="">Select a role</option>
                 {grantable.map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
               </select>
               <Button disabled={inviteBusy || !inviteEmail.trim() || !inviteRole} onClick={() => void sendInvite()}>{inviteBusy ? "Sending..." : "Send invite"}</Button>
             </div>
-            {inviteError ? <p className="mt-2 text-xs text-rose-300">{inviteError}</p> : null}
+            {inviteError ? <p className={`mt-2 text-xs ${styles.dangerText}`}>{inviteError}</p> : null}
           </div>
         ) : null}
-        {inviteResult ? <p className="border-t border-white/[0.06] px-4 py-2 text-xs text-emerald-300">{inviteResult}</p> : null}
+        {inviteResult ? <p className={`border-t ${styles.line} px-4 py-2 text-xs ${styles.positive}`}>{inviteResult}</p> : null}
 
         {source.status !== "ready" ? (
           <Table columns={["Operator", "Role", "Scope", "Status", "Actions"]}><Empty text={sourceLabel(source, "Awaiting activity source")} colSpan={5} /></Table>
@@ -525,29 +575,29 @@ function OperatorsSection({ operators, source, invites, canManage, userRole, onO
                 <Row key={member.id}>
                   <Cell>
                     <div className="flex items-center gap-2.5">
-                      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full border border-sky-400/20 bg-sky-600/20 text-[10px] font-semibold text-zinc-100">{initials(name)}</span>
+                      <span className={`grid h-7 w-7 shrink-0 place-items-center rounded-full border ${styles.line} ${styles.selected} text-[10px] font-semibold ${styles.ink}`}>{initials(name)}</span>
                       <div className="min-w-0">
-                        <p className="truncate text-[12.5px] font-medium text-zinc-100">{name}</p>
-                        <p className="truncate text-[11px] text-zinc-500">{operatorEmail(member)}</p>
+                        <p className={`break-words text-sm font-medium ${styles.ink}`}>{name}</p>
+                        <p className={`break-words text-xs ${styles.muted}`}>{operatorEmail(member)}</p>
                       </div>
                     </div>
                   </Cell>
                   <Cell>
                     {canManage && grantableRolesFor(userRole).length ? (
-                      <select value={member.role || ""} disabled={rowBusy === member.id} onChange={(e) => void changeRole(member, e.target.value)} className="rounded-md border border-white/10 bg-zinc-900 px-2 py-1 text-xs text-zinc-200">
+                      <select aria-label={`Role for ${name}`} value={member.role || ""} disabled={rowBusy === member.id} onChange={(e) => void changeRole(member, e.target.value)} className={`rounded-md border ${styles.line} ${styles.panel} px-2 py-1 text-xs ${styles.ink}`}>
                         <option value={member.role}>{String(member.role || "operator").replace(/_/g, " ")}</option>
                         {grantableRolesFor(userRole).filter((r) => r.value !== member.role).map((r) => <option key={r.value} value={r.value}>{r.label}</option>)}
                       </select>
                     ) : (
-                      <span className="capitalize text-zinc-400">{String(member.role || "operator").replace(/_/g, " ")}</span>
+                      <span className={`capitalize ${styles.muted}`}>{String(member.role || "operator").replace(/_/g, " ")}</span>
                     )}
                   </Cell>
-                  <Cell className="text-zinc-500">Facility</Cell>
+                  <Cell className={`${styles.muted}`}>Facility</Cell>
                   <Cell><Status value={member.status || "unknown"} /></Cell>
                   <Cell>
-                    <div className="flex items-center gap-1.5">
-                      <button type="button" onClick={() => onOpen({ title: name, subtitle: operatorEmail(member), rows: [["Role", member.role || "operator"], ["Status", member.status || "unknown"], ["Assigned scope", "Facility scope"]], href: "/homes" })} className="rounded-md border border-white/10 px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/5"><Eye className="mr-1 inline h-3 w-3" />Inspect</button>
-                      {canManage ? <button type="button" disabled={rowBusy === member.id} onClick={() => void removeOperator(member)} className="rounded-md border border-rose-500/20 px-2 py-1 text-[11px] text-rose-300 hover:bg-rose-500/10">Remove</button> : null}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button type="button" onClick={() => onOpen({ title: name, subtitle: operatorEmail(member), rows: [["Role", member.role || "operator"], ["Status", member.status || "unknown"], ["Assigned scope", "Facility scope"]], href: "/homes" })} className={`rounded-md border ${styles.line} px-2 py-1 text-xs ${styles.ink} ${styles.hover}`}><Eye className="mr-1 inline h-3 w-3" />Inspect</button>
+                      {canManage ? <button type="button" disabled={rowBusy === member.id} onClick={() => void removeOperator(member)} className={`rounded-md border ${styles.line} px-2 py-1 text-xs ${styles.dangerText} ${styles.hover}`}>Remove</button> : null}
                     </div>
                   </Cell>
                 </Row>
@@ -566,13 +616,13 @@ function OperatorsSection({ operators, source, invites, canManage, userRole, onO
             {pendingInvites.map((invite) => (
               <Row key={invite.id}>
                 <Cell>{invite.invited_email}</Cell>
-                <Cell className="capitalize text-zinc-400">{String(invite.role || "").replace(/_/g, " ")}</Cell>
-                <Cell className="text-zinc-500">{dateLabel(invite.expires_at)}</Cell>
+                <Cell className={`capitalize ${styles.muted}`}>{String(invite.role || "").replace(/_/g, " ")}</Cell>
+                <Cell className={`${styles.muted}`}>{dateLabel(invite.expires_at)}</Cell>
                 <Cell>
                   {canManage ? (
-                    <div className="flex items-center gap-1.5">
-                      <button type="button" disabled={rowBusy === invite.id} onClick={() => void resend(invite.id)} className="rounded-md border border-white/10 px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/5">Resend</button>
-                      <button type="button" disabled={rowBusy === invite.id} onClick={() => void revoke(invite.id)} className="rounded-md border border-rose-500/20 px-2 py-1 text-[11px] text-rose-300 hover:bg-rose-500/10">Revoke</button>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button type="button" disabled={rowBusy === invite.id} onClick={() => void resend(invite.id)} className={`rounded-md border ${styles.line} px-2 py-1 text-xs ${styles.ink} ${styles.hover}`}>Resend</button>
+                      <button type="button" disabled={rowBusy === invite.id} onClick={() => void revoke(invite.id)} className={`rounded-md border ${styles.line} px-2 py-1 text-xs ${styles.dangerText} ${styles.hover}`}>Revoke</button>
                     </div>
                   ) : null}
                 </Cell>
@@ -596,15 +646,15 @@ function RolesSection({ roles, onOpen }: { roles: Array<typeof ROLE_DEFINITIONS[
         {roles.map((role) => (
           <Row key={role.key}>
             <Cell>
-              <p className="font-medium text-zinc-100">{role.label}</p>
-              <p className="mt-0.5 text-[11px] text-zinc-500">{role.description}</p>
+              <p className={`font-medium ${styles.ink}`}>{role.label}</p>
+              <p className={`mt-0.5 text-xs ${styles.muted}`}>{role.description}</p>
             </Cell>
-            <Cell className="text-zinc-400">{role.scope}</Cell>
-            <Cell className="text-zinc-400">{role.permissions.length}</Cell>
-            <Cell className="text-zinc-400">{role.inheritance}</Cell>
+            <Cell className={`${styles.muted}`}>{role.scope}</Cell>
+            <Cell className={`${styles.muted}`}>{role.permissions.length}</Cell>
+            <Cell className={`${styles.muted}`}>{role.inheritance}</Cell>
             <Cell><Status value="Read-only" /></Cell>
             <Cell>
-              <button type="button" onClick={() => onOpen({ title: role.label, subtitle: role.description, rows: [["Scope", role.scope], ["Inheritance", role.inheritance], ["Assignment", "Supported through Operators role changes"], ["Custom role editing", "Not yet supported"], ["Permissions", role.permissions.join(", ") || "None"]] })} className="rounded-md border border-white/10 px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/5">Inspect</button>
+              <button type="button" onClick={() => onOpen({ title: role.label, subtitle: role.description, rows: [["Scope", role.scope], ["Inheritance", role.inheritance], ["Assignment", "Supported through Operators role changes"], ["Custom role editing", "Not yet supported"], ["Permissions", role.permissions.join(", ") || "None"]] })} className={`rounded-md border ${styles.line} px-2 py-1 text-xs ${styles.ink} ${styles.hover}`}>Inspect</button>
             </Cell>
           </Row>
         ))}
@@ -627,10 +677,10 @@ function PermissionsSection({ roles }: { roles: Array<typeof ROLE_DEFINITIONS[nu
       <Table columns={["Permission", "Domain", "Action", "Granted To", "Status"]}>
         {rows.map((row) => (
           <Row key={row.key}>
-            <Cell className="font-mono text-[11px] text-zinc-400">{row.key}</Cell>
-            <Cell className="capitalize text-zinc-300">{row.domain}</Cell>
-            <Cell className="text-zinc-400">{row.action?.replace(/_/g, " ")}</Cell>
-            <Cell className="text-zinc-400">{row.grantedTo.length ? row.grantedTo.join(", ") : "No canonical role"}</Cell>
+            <Cell className={`font-mono text-xs ${styles.muted}`}>{row.key}</Cell>
+            <Cell className={`capitalize ${styles.ink}`}>{row.domain}</Cell>
+            <Cell className={`${styles.muted}`}>{row.action?.replace(/_/g, " ")}</Cell>
+            <Cell className={`${styles.muted}`}>{row.grantedTo.length ? row.grantedTo.join(", ") : "No canonical role"}</Cell>
             <Cell><Status value={row.grantedTo.length ? "Active" : "Unassigned"} /></Cell>
           </Row>
         ))}
@@ -651,13 +701,13 @@ function AuditSection({ source, rows, onOpen }: { source: Source<any[]>; rows: a
         <Table columns={["Actor", "Action", "Domain", "Resource", "Result", "Timestamp"]}>
           {rows.map((item) => (
             <Row key={item.id || `${item.action}-${item.occurred_at}`}>
-              <Cell className="text-zinc-300">{item.actor_role || "system"}</Cell>
-              <Cell className="text-zinc-100">{item.action || "Audit event"}</Cell>
-              <Cell className="capitalize text-zinc-400">{String(item.resource_type || "").split("_")[0] || "general"}</Cell>
-              <Cell className="text-zinc-500">{item.resource_id ? String(item.resource_id).slice(0, 8) : "n/a"}</Cell>
+              <Cell className={`${styles.ink}`}>{item.actor_role || "system"}</Cell>
+              <Cell className={`${styles.ink}`}>{item.action || "Audit event"}</Cell>
+              <Cell className={`capitalize ${styles.muted}`}>{String(item.resource_type || "").split("_")[0] || "general"}</Cell>
+              <Cell className={`${styles.muted}`}>{item.resource_id ? String(item.resource_id).slice(0, 8) : "n/a"}</Cell>
               <Cell><Status value={item.status || "recorded"} /></Cell>
-              <Cell className="whitespace-nowrap text-zinc-500">
-                <button type="button" onClick={() => onOpen({ title: item.action || "Audit event", subtitle: dateLabel(item.occurred_at), rows: [["Actor role", item.actor_role || "system"], ["Resource type", item.resource_type || "n/a"], ["Resource ID", item.resource_id || "n/a"], ["Status", item.status || "recorded"], ["Occurred", dateLabel(item.occurred_at)]] })} className="hover:text-zinc-300">{dateLabel(item.occurred_at)}</button>
+              <Cell className={`whitespace-nowrap ${styles.muted}`}>
+                <button type="button" onClick={() => onOpen({ title: item.action || "Audit event", subtitle: dateLabel(item.occurred_at), rows: [["Actor role", item.actor_role || "system"], ["Resource type", item.resource_type || "n/a"], ["Resource ID", item.resource_id || "n/a"], ["Status", item.status || "recorded"], ["Occurred", dateLabel(item.occurred_at)]] })} className={`${styles.linkHover}`}>{dateLabel(item.occurred_at)}</button>
               </Cell>
             </Row>
           ))}
@@ -688,7 +738,7 @@ function AutomationSection() {
       <Registry
         title="Automation Permissions"
         subtitle="What Oyi is authorized to do on this Facility's behalf, by action. This governs policy -- it does not run automations. Operate automations from the main Automation workspace."
-        toolbar={<Link href="/automation" className="inline-flex items-center gap-1.5 text-sm text-sky-200 hover:text-sky-100">Open Automation Workspace <ChevronRight className="h-3.5 w-3.5" /></Link>}
+        toolbar={<Link href="/automation" className={`inline-flex items-center gap-1.5 text-sm ${styles.link} ${styles.linkHover}`}>Open Automation Workspace <ChevronRight className="h-3.5 w-3.5" /></Link>}
       >
         {livePolicy.status !== "ready" ? (
           <Table columns={["Action", "Domain", "Current Policy", "Approval", "Auto Execution", "Status"]}><Empty text={sourceLabel(livePolicy)} colSpan={6} /></Table>
@@ -700,12 +750,12 @@ function AutomationSection() {
               return (
                 <Row key={row.actionId}>
                   <Cell>
-                    <p className="text-zinc-100">{actionLabel(row.actionId)}</p>
-                    <p className="mt-0.5 font-mono text-[10.5px] text-zinc-600">{row.actionId}</p>
+                    <p className={`${styles.ink}`}>{actionLabel(row.actionId)}</p>
+                    <p className={`mt-0.5 font-mono text-xs ${styles.muted}`}>{row.actionId}</p>
                   </Cell>
-                  <Cell className="text-zinc-400">{domainForAction(row.actionId)}</Cell>
-                  <Cell className="capitalize text-zinc-300">{row.executionLevel.replace(/_/g, " ")}</Cell>
-                  <Cell className="text-zinc-400">{requiresApproval ? "Operator" : "—"}</Cell>
+                  <Cell className={`${styles.muted}`}>{domainForAction(row.actionId)}</Cell>
+                  <Cell className={`capitalize ${styles.ink}`}>{row.executionLevel.replace(/_/g, " ")}</Cell>
+                  <Cell className={`${styles.muted}`}>{requiresApproval ? "Operator" : "—"}</Cell>
                   <Cell><Status value={autoAllowed ? "On" : "Off"} /></Cell>
                   <Cell><Status value={row.executionLevel === "unsupported" ? "Unsupported" : "Active"} /></Cell>
                 </Row>
@@ -717,14 +767,14 @@ function AutomationSection() {
       </Registry>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <OisCard className="p-4">
-          <h3 className="text-sm font-semibold text-white">Automatic Execution</h3>
-          <p className="mt-2 text-xs leading-5 text-zinc-400">Only explicitly authorized, low-risk actions may execute without operator approval. Every action above defaults to requiring approval unless this Facility has explicitly changed that.</p>
-        </OisCard>
-        <OisCard className="p-4">
-          <h3 className="text-sm font-semibold text-white">Safety Boundary</h3>
-          <p className="mt-2 text-xs leading-5 text-zinc-400">Critical, irreversible or resident-impacting actions -- security, access and finance -- always require the configured authorization path and never execute automatically.</p>
-        </OisCard>
+        <Card className="p-4">
+          <h3 className={`text-sm font-semibold ${styles.ink}`}>Automatic Execution</h3>
+          <p className={`mt-2 text-xs leading-5 ${styles.muted}`}>Only explicitly authorized, low-risk actions may execute without operator approval. Every action above defaults to requiring approval unless this Facility has explicitly changed that.</p>
+        </Card>
+        <Card className="p-4">
+          <h3 className={`text-sm font-semibold ${styles.ink}`}>Safety Boundary</h3>
+          <p className={`mt-2 text-xs leading-5 ${styles.muted}`}>Critical, irreversible or resident-impacting actions -- security, access and finance -- always require the configured authorization path and never execute automatically.</p>
+        </Card>
       </div>
     </section>
   );
@@ -739,11 +789,11 @@ function IntegrationsSection({ rows, onOpen }: { rows: Array<{ name: string; cat
       <Table columns={["Integration", "Category", "Connection", "Last Sync", "Action"]}>
         {rows.map((item) => (
           <Row key={item.name}>
-            <Cell className="text-zinc-100">{item.name}</Cell>
-            <Cell className="text-zinc-400">{item.category}</Cell>
+            <Cell className={`${styles.ink}`}>{item.name}</Cell>
+            <Cell className={`${styles.muted}`}>{item.category}</Cell>
             <Cell><Status value={item.status} /></Cell>
-            <Cell className="text-zinc-500">{item.lastSync}</Cell>
-            <Cell><button type="button" onClick={() => onOpen({ title: item.name, subtitle: item.category, rows: [["Connection", item.status], ["Last sync", item.lastSync], ["Detail", item.detail]] })} className="rounded-md border border-white/10 px-2 py-1 text-[11px] text-zinc-300 hover:bg-white/5">Inspect</button></Cell>
+            <Cell className={`${styles.muted}`}>{item.lastSync}</Cell>
+            <Cell><button type="button" onClick={() => onOpen({ title: item.name, subtitle: item.category, rows: [["Connection", item.status], ["Last sync", item.lastSync], ["Detail", item.detail]] })} className={`rounded-md border ${styles.line} px-2 py-1 text-xs ${styles.ink} ${styles.hover}`}>Inspect</button></Cell>
           </Row>
         ))}
       </Table>
@@ -767,9 +817,9 @@ function NotificationsSection({ push }: { push: Source<any> }) {
       <Table columns={["Channel", "Status", "Detail"]}>
         {rows.map((row) => (
           <Row key={row.name}>
-            <Cell className="text-zinc-100">{row.name}</Cell>
+            <Cell className={`${styles.ink}`}>{row.name}</Cell>
             <Cell><Status value={row.status} /></Cell>
-            <Cell className="text-zinc-500">{row.detail}</Cell>
+            <Cell className={`${styles.muted}`}>{row.detail}</Cell>
           </Row>
         ))}
       </Table>
@@ -795,15 +845,15 @@ function SecuritySection({ userRole, canSettings, canAudit, audit, operators }: 
         <Table columns={["Setting", "State"]}>
           {rows.map((row) => (
             <Row key={row.name}>
-              <Cell className="text-zinc-100">{row.name}</Cell>
-              <Cell className="text-zinc-400">{row.value}</Cell>
+              <Cell className={`${styles.ink}`}>{row.name}</Cell>
+              <Cell className={`${styles.muted}`}>{row.value}</Cell>
             </Row>
           ))}
         </Table>
       </Registry>
-      <OisCard className="p-4">
-        <p className="text-sm text-zinc-400">Password changes and sign-out live in <Link href="/facility-administration?tab=profile" className="text-sky-200 hover:text-sky-100">Profile</Link>. Recent security-relevant events are visible under <Link href="/facility-administration?tab=audit" className="text-sky-200 hover:text-sky-100">Audit</Link>. {audit.status === "ready" ? `${audit.data.length} entries recorded.` : ""}</p>
-      </OisCard>
+      <Card className="p-4">
+        <p className={`text-sm ${styles.muted}`}>Password changes and sign-out live in <Link href="/facility-administration?tab=profile" className={`${styles.link} ${styles.linkHover}`}>Profile</Link>. Recent security-relevant events are visible under <Link href="/facility-administration?tab=audit" className={`${styles.link} ${styles.linkHover}`}>Audit</Link>. {audit.status === "ready" ? `${audit.data.length} entries recorded.` : ""}</p>
+      </Card>
     </section>
   );
 }
@@ -1000,54 +1050,54 @@ function ProfileSection({ estate, estateSource, canSettings, onSaved }: { estate
   const avatarUrl = user?.avatar_url || user?.profile_image_url || null;
   const displayName = user?.full_name || user?.username || user?.email?.split("@")[0] || "Facility user";
   const roleLabel = String(user?.role || "operator").replace(/_/g, " ");
-  const inputClass = "w-full rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none focus:border-sky-400/40 disabled:opacity-50";
+  const inputClass = `w-full ${styles.control}`;
 
   return (
     <section className="grid gap-4 xl:grid-cols-2">
       <div className="space-y-4">
-        <OisCard className="p-4 sm:p-5">
-          <h2 className="text-sm font-semibold text-white">Current Operator</h2>
-          <p className="mt-1 text-xs leading-5 text-zinc-500">Your identity, contact details and photo.</p>
+        <Card className="p-4 sm:p-5">
+          <h2 className={`text-sm font-semibold ${styles.ink}`}>Current Operator</h2>
+          <p className={`mt-1 text-xs leading-5 ${styles.muted}`}>Your identity, contact details and photo.</p>
           <div className="mt-4 flex items-center gap-4">
             {avatarUrl ? (
-              <img src={avatarUrl} alt="" className="h-16 w-16 rounded-full border border-white/10 object-cover" />
+              <img src={avatarUrl} alt="" className={`h-16 w-16 rounded-full border ${styles.line} object-cover`} />
             ) : (
-              <div className="grid h-16 w-16 place-items-center rounded-full border border-sky-400/20 bg-sky-600/20 text-lg font-semibold text-zinc-100">{initials(displayName)}</div>
+              <div className={`grid h-16 w-16 place-items-center rounded-full border ${styles.line} ${styles.selected} text-lg font-semibold ${styles.ink}`}>{initials(displayName)}</div>
             )}
             <div className="flex flex-wrap items-center gap-2">
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-white/10 bg-white/5 px-3 py-2 text-xs text-zinc-200 hover:bg-white/10">
+              <label className={`${styles.upload} inline-flex cursor-pointer items-center gap-2 rounded-lg border ${styles.line} ${styles.panel} px-3 py-2 text-xs ${styles.ink} ${styles.hover}`}>
                 <Camera className="h-3.5 w-3.5" />
                 {avatarBusy ? "Working..." : avatarUrl ? "Replace photo" : "Upload photo"}
-                <input type="file" accept="image/*" className="hidden" disabled={avatarBusy} onChange={(event) => void onAvatarPick(event)} />
+                <input type="file" accept="image/*" className="sr-only" disabled={avatarBusy} onChange={(event) => void onAvatarPick(event)} />
               </label>
-              {avatarUrl ? <Button variant="ghost" disabled={avatarBusy} onClick={() => void removeAvatar()} className="gap-2 text-rose-300"><Trash2 className="h-3.5 w-3.5" />Remove</Button> : null}
+              {avatarUrl ? <Button variant="ghost" disabled={avatarBusy} onClick={() => void removeAvatar()} className={`gap-2 ${styles.dangerText}`}><Trash2 className="h-3.5 w-3.5" />Remove</Button> : null}
             </div>
           </div>
-          {avatarError ? <p className="mt-3 text-xs text-rose-300">{avatarError}</p> : null}
+          {avatarError ? <p className={`mt-3 text-xs ${styles.dangerText}`}>{avatarError}</p> : null}
           <div className="mt-4 grid gap-2 sm:grid-cols-2">
             <Field label="Name" value={displayName} />
             <Field label="Email" value={user?.email || "Unavailable"} />
             <Field label="Phone" value={user?.phone || "Not provided"} />
             <Field label="Role" value={<OisStatusBadge status="stable" label={roleLabel} />} />
           </div>
-        </OisCard>
+        </Card>
 
-        <OisCard className="p-4 sm:p-5">
-          <h2 className="text-sm font-semibold text-white">Account Security</h2>
-          <p className="mt-1 text-xs leading-5 text-zinc-500">Password and session.</p>
+        <Card className="p-4 sm:p-5">
+          <h2 className={`text-sm font-semibold ${styles.ink}`}>Account Security</h2>
+          <p className={`mt-1 text-xs leading-5 ${styles.muted}`}>Password and session.</p>
           <div className="mt-4">
             {passwordStep === "idle" ? (
-              <div className="rounded-xl border border-white/10 bg-black/20 px-3 py-3">
-                <p className="text-sm text-white">Change password</p>
-                <p className="mt-1 text-xs leading-5 text-zinc-500">We'll send a one-time code to {user?.email || "your account email"}.</p>
+              <div className={`rounded-xl border ${styles.line} ${styles.panel} px-3 py-3`}>
+                <p className={`text-sm ${styles.ink}`}>Change password</p>
+                <p className={`mt-1 text-xs leading-5 ${styles.muted}`}>We'll send a one-time code to {user?.email || "your account email"}.</p>
                 <Button className="mt-3" variant="ghost" disabled={passwordBusy || !user?.email} onClick={() => void sendPasswordResetCode()}>{passwordBusy ? "Sending..." : "Send code"}</Button>
               </div>
             ) : passwordStep === "code_sent" ? (
-              <div className="space-y-2 rounded-xl border border-white/10 bg-black/20 px-3 py-3">
-                <p className="text-sm text-white">Enter the code and your new password</p>
-                <input value={passwordCode} onChange={(event) => setPasswordCode(event.target.value)} placeholder="6-digit code" className={inputClass} />
-                <input value={newPassword} onChange={(event) => setNewPassword(event.target.value)} placeholder="New password" type="password" className={inputClass} />
-                {passwordError ? <p className="text-xs text-rose-300">{passwordError}</p> : null}
+              <div className={`space-y-2 rounded-xl border ${styles.line} ${styles.panel} px-3 py-3`}>
+                <p className={`text-sm ${styles.ink}`}>Enter the code and your new password</p>
+                <input value={passwordCode} onChange={(event) => setPasswordCode(event.target.value)} aria-label="Verification code" placeholder="6-digit code" className={inputClass} />
+                <input value={newPassword} onChange={(event) => setNewPassword(event.target.value)} aria-label="New password" placeholder="New password" type="password" className={inputClass} />
+                {passwordError ? <p className={`text-xs ${styles.dangerText}`}>{passwordError}</p> : null}
                 <div className="flex gap-2">
                   <Button disabled={passwordBusy || !passwordCode.trim() || newPassword.length < 8} onClick={() => void completePasswordChange()}>{passwordBusy ? "Updating..." : "Update password"}</Button>
                   <Button variant="ghost" onClick={() => { setPasswordStep("idle"); setPasswordError(null); }}>Cancel</Button>
@@ -1057,77 +1107,77 @@ function ProfileSection({ estate, estateSource, canSettings, onSaved }: { estate
               <Field label="Password" value="Updated." />
             )}
           </div>
-          <div className="mt-4 border-t border-white/[0.06] pt-4">
-            <p className="text-[10px] uppercase tracking-[0.1em] text-zinc-500">Danger Zone</p>
-            <div className="mt-2 flex items-center justify-between gap-3">
-              <p className="text-xs leading-5 text-zinc-500">Leaving this Facility or deleting your account isn't self-service yet -- contact a Facility Owner.</p>
+          <div className={`mt-4 border-t ${styles.line} pt-4`}>
+            <p className={`text-[10px] uppercase tracking-[0.1em] ${styles.muted}`}>Danger Zone</p>
+            <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+              <p className={`text-xs leading-5 ${styles.muted}`}>Leaving this Facility or deleting your account isn't self-service yet -- contact a Facility Owner.</p>
               <Button variant="danger" onClick={() => void signOut()}>Sign out</Button>
             </div>
           </div>
-        </OisCard>
+        </Card>
 
-        <OisCard className="p-4 sm:p-5">
-          <h2 className="text-sm font-semibold text-white">Notification Preferences</h2>
-          <p className="mt-1 text-xs leading-5 text-zinc-500">How you're notified, by category.</p>
+        <Card className="p-4 sm:p-5">
+          <h2 className={`text-sm font-semibold ${styles.ink}`}>Notification Preferences</h2>
+          <p className={`mt-1 text-xs leading-5 ${styles.muted}`}>How you're notified, by category.</p>
           <div className="mt-4">
             {loadingPreferences ? (
-              <p className="text-xs text-zinc-500">Loading preferences...</p>
+              <p className={`text-xs ${styles.muted}`}>Loading preferences...</p>
             ) : preferences.length === 0 ? (
-              <p className="text-xs text-zinc-500">Notification preferences are unavailable right now.</p>
+              <p className={`text-xs ${styles.muted}`}>Notification preferences are unavailable right now.</p>
             ) : (
-              <div className="divide-y divide-white/[0.05]">
+              <div className={`divide-y ${styles.divide}`}>
                 {NOTIFICATION_CATEGORY_ORDER.map((category) => {
                   const pref = preferenceFor(category);
                   const label = NOTIFICATION_CATEGORY_LABEL[category];
                   const saving = savingCategory === category;
                   return (
-                    <div key={category} className="flex items-center justify-between gap-3 py-2.5">
+                    <div key={category} className="flex flex-wrap items-center justify-between gap-2 py-3">
                       <div className="min-w-0">
-                        <p className="text-[12.5px] text-zinc-200">{label.title}</p>
-                        <p className="text-[10.5px] text-zinc-500">{label.detail}</p>
+                        <p className={`text-sm ${styles.ink}`}>{label.title}</p>
+                        <p className={`text-xs ${styles.muted}`}>{label.detail}</p>
                       </div>
                       <div className="flex shrink-0 gap-3">
-                        <label className="flex items-center gap-1.5 text-[11px] text-zinc-400"><input type="checkbox" checked={Boolean(pref?.in_app_enabled)} disabled={saving} onChange={(event) => void togglePreferenceChannel(category, "in_app_enabled", event.target.checked)} />In-app</label>
-                        <label className="flex items-center gap-1.5 text-[11px] text-zinc-400"><input type="checkbox" checked={Boolean(pref?.push_enabled)} disabled={saving} onChange={(event) => void togglePreferenceChannel(category, "push_enabled", event.target.checked)} />Push</label>
+                        <label className={`flex items-center gap-1.5 text-xs ${styles.muted}`}><input type="checkbox" checked={Boolean(pref?.in_app_enabled)} disabled={saving} onChange={(event) => void togglePreferenceChannel(category, "in_app_enabled", event.target.checked)} />In-app</label>
+                        <label className={`flex items-center gap-1.5 text-xs ${styles.muted}`}><input type="checkbox" checked={Boolean(pref?.push_enabled)} disabled={saving} onChange={(event) => void togglePreferenceChannel(category, "push_enabled", event.target.checked)} />Push</label>
                       </div>
                     </div>
                   );
                 })}
               </div>
             )}
-            {prefError ? <p className="mt-2 text-xs text-rose-300">{prefError}</p> : null}
+            {prefError ? <p className={`mt-2 text-xs ${styles.dangerText}`}>{prefError}</p> : null}
           </div>
-        </OisCard>
+        </Card>
       </div>
 
       <div>
         {estateSource.status !== "ready" ? (
-          <OisCard className="p-4 sm:p-5"><h2 className="text-sm font-semibold text-white">Facility Information</h2><p className="mt-3 text-sm text-zinc-500">{sourceLabel(estateSource)}</p></OisCard>
+          <Card className="p-4 sm:p-5"><h2 className={`text-sm font-semibold ${styles.ink}`}>Facility Information</h2><p className={`mt-3 text-sm ${styles.muted}`}>{sourceLabel(estateSource)}</p></Card>
         ) : (
-          <OisCard className="p-4 sm:p-5">
-            <h2 className="text-sm font-semibold text-white">Facility Information</h2>
-            <p className="mt-1 text-xs leading-5 text-zinc-500">Customer-editable identity and location. Commercial/deployment status remains Ochiga-controlled.</p>
+          <Card className="p-4 sm:p-5">
+            <h2 className={`text-sm font-semibold ${styles.ink}`}>Facility Information</h2>
+            <p className={`mt-1 text-xs leading-5 ${styles.muted}`}>Customer-editable identity and location. Commercial/deployment status remains Ochiga-controlled.</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <label className="text-xs text-zinc-500">Facility name<input className={inputClass} value={form.name} disabled={!canSettings} onChange={(e) => setField("name", e.target.value)} /></label>
-              <label className="text-xs text-zinc-500">Type<input className={inputClass} value={form.type} disabled={!canSettings} onChange={(e) => setField("type", e.target.value)} /></label>
-              <label className="text-xs text-zinc-500 sm:col-span-2">Address<input className={inputClass} value={form.address} disabled={!canSettings} onChange={(e) => setField("address", e.target.value)} /></label>
-              <label className="text-xs text-zinc-500">Timezone<input className={inputClass} value={form.timezone} disabled={!canSettings} placeholder="e.g. Africa/Lagos" onChange={(e) => setField("timezone", e.target.value)} /></label>
-              <label className="text-xs text-zinc-500">Latitude<input className={inputClass} value={form.lat} disabled={!canSettings} placeholder="e.g. 6.5244" onChange={(e) => setField("lat", e.target.value)} /></label>
-              <label className="text-xs text-zinc-500">Longitude<input className={inputClass} value={form.lng} disabled={!canSettings} placeholder="e.g. 3.3792" onChange={(e) => setField("lng", e.target.value)} /></label>
-              <label className="text-xs text-zinc-500">Contact email<input className={inputClass} value={form.contact_email} disabled={!canSettings} onChange={(e) => setField("contact_email", e.target.value)} /></label>
-              <label className="text-xs text-zinc-500">Contact phone<input className={inputClass} value={form.contact_phone} disabled={!canSettings} onChange={(e) => setField("contact_phone", e.target.value)} /></label>
+              <label className={`text-xs ${styles.muted}`}>Facility name<input className={inputClass} value={form.name} disabled={!canSettings} onChange={(e) => setField("name", e.target.value)} /></label>
+              <label className={`text-xs ${styles.muted}`}>Type<input className={inputClass} value={form.type} disabled={!canSettings} onChange={(e) => setField("type", e.target.value)} /></label>
+              <label className={`text-xs ${styles.muted} sm:col-span-2`}>Address<input className={inputClass} value={form.address} disabled={!canSettings} onChange={(e) => setField("address", e.target.value)} /></label>
+              <label className={`text-xs ${styles.muted}`}>Timezone<input className={inputClass} value={form.timezone} disabled={!canSettings} placeholder="e.g. Africa/Lagos" onChange={(e) => setField("timezone", e.target.value)} /></label>
+              <label className={`text-xs ${styles.muted}`}>Latitude<input className={inputClass} value={form.lat} disabled={!canSettings} placeholder="e.g. 6.5244" onChange={(e) => setField("lat", e.target.value)} /></label>
+              <label className={`text-xs ${styles.muted}`}>Longitude<input className={inputClass} value={form.lng} disabled={!canSettings} placeholder="e.g. 3.3792" onChange={(e) => setField("lng", e.target.value)} /></label>
+              <label className={`text-xs ${styles.muted}`}>Contact email<input className={inputClass} value={form.contact_email} disabled={!canSettings} onChange={(e) => setField("contact_email", e.target.value)} /></label>
+              <label className={`text-xs ${styles.muted}`}>Contact phone<input className={inputClass} value={form.contact_phone} disabled={!canSettings} onChange={(e) => setField("contact_phone", e.target.value)} /></label>
               <Field label="Logo" value="Not yet supported" />
             </div>
-            {saveError ? <p className="mt-3 text-xs text-rose-300">{saveError}</p> : null}
+            {saveError ? <p className={`mt-3 text-xs ${styles.dangerText}`}>{saveError}</p> : null}
             {canSettings ? (
               <div className="mt-4 flex items-center gap-2">
                 <Button disabled={!dirty || saving} onClick={() => void saveFacility()}>{saving ? "Saving..." : "Save changes"}</Button>
-                {saved ? <span className="text-xs text-emerald-300">Saved.</span> : null}
+                {saved ? <span className={`text-xs ${styles.positive}`}>Saved.</span> : null}
               </div>
             ) : (
-              <p className="mt-4 text-xs text-zinc-500">Permission required: settings.manage</p>
+              <p className={`mt-4 text-xs ${styles.muted}`}>Permission required: settings.manage</p>
             )}
-          </OisCard>
+          </Card>
         )}
       </div>
     </section>
