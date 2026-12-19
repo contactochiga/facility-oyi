@@ -79,6 +79,8 @@ assert.equal((page.match(/>Create Automation<\/Button>/g) || []).length, 1);
 assert.match(page, /<Button onClick=\{openCreate\}/);
 assert.match(page, /data-column=\{column\}/);
 assert.equal((page.match(/appearance="workspace"/g) || []).length, 2);
+assert.match(page, /data-automation-card/);
+assert.doesNotMatch(page, /OisCard/);
 assert.doesNotMatch(page, /bg-zinc-900|bg-\[#0c1017\]|text-zinc-600/);
 
 // Action controls are fully and distinctly represented: Run now is

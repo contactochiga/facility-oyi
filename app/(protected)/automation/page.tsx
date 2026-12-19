@@ -42,7 +42,6 @@ import {
   Trash2,
   XCircle,
 } from "lucide-react";
-import OisCard from "@/components/ois/OisCard";
 import OisDrawer from "@/components/ois/OisDrawer";
 import OisStatusBadge, { type OisStatus } from "@/components/ois/OisStatusBadge";
 import Topbar from "@/components/shell/Topbar";
@@ -301,7 +300,7 @@ function AutomationMetric({ icon, label, value, detail, accent }: { icon: React.
 
 function Panel({ title, subtitle, children, action }: { title: string; subtitle?: string; children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <OisCard className="p-4 sm:p-5">
+    <section data-automation-card className={`${styles.card} p-4 sm:p-5`}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-sm font-semibold text-[var(--ink)]">{title}</h2>
@@ -310,12 +309,12 @@ function Panel({ title, subtitle, children, action }: { title: string; subtitle?
         {action}
       </div>
       <div className="mt-4">{children}</div>
-    </OisCard>
+    </section>
   );
 }
 function Registry({ title, subtitle, toolbar, dense, children }: { title: string; subtitle?: string; toolbar?: React.ReactNode; dense?: boolean; children: React.ReactNode }) {
   return (
-    <OisCard className="overflow-hidden">
+    <section data-automation-card className={`${styles.card} overflow-hidden`}>
       <header className={`flex flex-wrap items-start justify-between gap-3 ${dense ? "px-3.5 pb-2.5 pt-3.5" : "px-4 pb-3 pt-4"}`}>
         <div>
           <h2 className={dense ? "text-[13px] font-semibold text-[var(--ink)]" : "text-sm font-semibold text-[var(--ink)]"}>{title}</h2>
@@ -324,7 +323,7 @@ function Registry({ title, subtitle, toolbar, dense, children }: { title: string
         {toolbar}
       </header>
       {children}
-    </OisCard>
+    </section>
   );
 }
 const TableColumns = createContext<string[]>([]);
@@ -765,7 +764,7 @@ export default function AutomationWorkspace() {
                 </Table>
               </Registry>
 
-              <OisCard className="p-3.5">
+              <section data-automation-card className={`${styles.card} p-3.5`}>
                 <h3 className="text-[13px] font-semibold text-[var(--ink)]">Governance Summary</h3>
                 <div className="mt-3 grid grid-cols-2 gap-2.5">
                   <div>
@@ -785,7 +784,7 @@ export default function AutomationWorkspace() {
                     <p className="mt-0.5 text-base font-semibold text-[var(--ois-status-stable)]">Protected</p>
                   </div>
                 </div>
-              </OisCard>
+              </section>
               </div>
             </details>
           </div>
@@ -2092,7 +2091,7 @@ function AutomationBuilder({ open, onClose, devices, capabilities, editingRule, 
         <div className="space-y-4">
           <p className="text-sm text-[var(--muted)]">This shows whether the selected action runs automatically or needs approval. The policy is managed in Settings.</p>
           {selectedAction ? (
-            <OisCard variant="evidence" className="p-4">
+            <section data-automation-card className={`${styles.card} p-4`}>
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="text-sm text-[var(--ink)] capitalize">{selectedAction.execution_level.replace(/_/g, " ")}</p>
@@ -2107,7 +2106,7 @@ function AutomationBuilder({ open, onClose, devices, capabilities, editingRule, 
                 </div>
                 <OisStatusBadge status={selectedAction.execution_level === "auto_allowed" ? "stable" : selectedAction.execution_level === "approval_required" ? "attention" : "unavailable"} label={selectedAction.execution_level.replace(/_/g, " ")} />
               </div>
-            </OisCard>
+            </section>
           ) : (
             <p className="text-xs text-[var(--muted)]">Choose an action first to see how it may execute.</p>
           )}
@@ -2121,24 +2120,24 @@ function AutomationBuilder({ open, onClose, devices, capabilities, editingRule, 
 
       {step === "review" ? (
         <div className="space-y-3">
-          <OisCard variant="evidence" className="p-4 text-sm">
+          <section data-automation-card className={`${styles.card} p-4 text-sm`}>
             <p className="text-xs font-medium text-[var(--muted)]">When</p>
             <p className="mt-1 break-words text-[var(--ink)]">{triggerSummaryText()}</p>
-          </OisCard>
+          </section>
           {triggerMode === "event" ? (
-            <OisCard variant="evidence" className="p-4 text-sm">
+            <section data-automation-card className={`${styles.card} p-4 text-sm`}>
               <p className="text-xs font-medium text-[var(--muted)]">If</p>
               <p className="mt-1 break-words text-[var(--ink)]">{conditionsSummaryText()}</p>
-            </OisCard>
+            </section>
           ) : null}
-          <OisCard variant="evidence" className="p-4 text-sm">
+          <section data-automation-card className={`${styles.card} p-4 text-sm`}>
             <p className="text-xs font-medium text-[var(--muted)]">Then</p>
             <p className="mt-1 break-words text-[var(--ink)]">{reviewTargetLabel()}</p>
-          </OisCard>
-          <OisCard variant="evidence" className="p-4 text-sm">
+          </section>
+          <section data-automation-card className={`${styles.card} p-4 text-sm`}>
             <p className="text-xs font-medium text-[var(--muted)]">Execution mode</p>
             <p className="mt-1 capitalize text-[var(--ink)]">{selectedAction ? selectedAction.execution_level.replace(/_/g, " ") : "—"} · {triggerMode === "schedule" ? (enabled ? "Enabled" : "Disabled") + " on save" : "Enabled on save"}</p>
-          </OisCard>
+          </section>
           {saveError ? <p role="alert" className="text-sm text-[var(--ois-status-failed)]">{saveError}</p> : null}
         </div>
       ) : null}
