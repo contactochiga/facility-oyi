@@ -33,7 +33,7 @@ try {
       if(path==="/me/context") json={ok:true,user:usr};
       else if(path==="/me/context/resolved") json={context:{actor_id:actor,surface:"facility",estate_id:mismatched?other:estate,home_id:null,role:usr.role,permissions,estate:{id:estate,name:"Fixture Facility"}}};
       else if(path==="/oyi/threads") json={ok:true,threads:[thread,{...thread,id:bad,estate_id:other,module:"security",title:"Other estate"}]};
-      else if(path===`/oyi/threads/${direct}/messages`) json={ok:true,thread,messages:[]};
+      else if(path===`/oyi/threads/${direct}/messages`) json={ok:true,thread,messages:[{id:id(6),thread_id:direct,role:"assistant",content:"Saved fixture transcript."}]};
       else if(path==="/oyi/runtime/conversation"&&req.method()==="POST"){
         sends++;
         const body=req.postDataJSON();
@@ -48,6 +48,15 @@ try {
     await p.goto(app+"/overview?mode=Twin");
     await p.waitForURL(url=>url.pathname==="/home");
     await p.getByRole("group",{name:"Conversation starters"}).waitFor();
+    assert.equal(visited.filter(x=>x===`/oyi/threads/${direct}/messages`).length,0,"No saved conversation is fetched on entry");
+    assert.equal(await p.getByText("Saved fixture transcript.",{exact:true}).count(),0);
+    if(width===390) await p.getByRole("button",{name:"Open menu",exact:true}).click();
+    await p.getByRole("button",{name:"Scoped discussion",exact:true}).click();
+    await p.getByText("Saved fixture transcript.",{exact:true}).waitFor();
+    await p.reload();
+    await p.getByRole("group",{name:"Conversation starters"}).waitFor();
+    assert.equal(await p.getByText("Saved fixture transcript.",{exact:true}).count(),0,"Reload lands in a fresh conversation");
+    assert.equal(visited.filter(x=>x===`/oyi/threads/${direct}/messages`).length,1,"Only explicit history selection reads the transcript");
     assert.equal(visited.filter(x=>x==="/facility/overview").length,0,"Dashboard feed must not load");
     assert.equal(visited.filter(x=>x==="/oyi/home/suggestions").length,0,"Do not call the Consumer-only feed");
     assert.equal(await p.getByText("Other estate",{exact:true}).count(),0);
