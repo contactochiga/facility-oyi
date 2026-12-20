@@ -79,7 +79,7 @@ async function walk(width){
     const askAbout=page.getByRole("button",{name:"Ask Oyi about Device health",exact:true});
     await askAbout.click();
     await askAbout.waitFor({state:"hidden"});
-    assert.match(await input.inputValue(), /Device health/);
+    await page.waitForFunction(() => document.querySelector('.fcp-shared-oyi-dock textarea')?.value.includes("Device health"));
     assert.equal(requests.length,1,"Opening an inspection prompt never sends it");
     await page.goto(app+"/home");
     await page.getByRole("textbox",{name:"Message Oyi",exact:true}).waitFor();
