@@ -14,8 +14,8 @@ export const metadata: Metadata = {
     title: "Oyi Facility",
   },
   icons: {
-    icon: "/oyi-orb.png",
-    apple: "/oyi-orb.png",
+    icon: "/oyi-pearl-orb-512.png",
+    apple: "/oyi-pearl-orb-180.png",
   },
 };
 
