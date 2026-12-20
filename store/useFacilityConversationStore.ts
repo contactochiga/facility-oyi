@@ -250,6 +250,7 @@ export const useFacilityConversationStore = create<ConversationState>()((set, ge
         },
       });
       if (!isCurrent(scope, request)) return null;
+      if (response.ok === false) throw new Error("Oyi conversation was unsuccessful");
       if (requestedThread && response.thread_id && response.thread_id !== requestedThread) {
         throw new Error("Conversation changed while sending");
       }

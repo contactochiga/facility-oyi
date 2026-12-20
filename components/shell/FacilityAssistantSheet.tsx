@@ -54,7 +54,7 @@ export default function FacilityAssistantSheet({ inline = false, dock = false }:
 
   const pageFilters = useMemo(() => facilityAssistantFilters(searchParams), [searchParams]);
   const safeParams = useMemo(() => new URLSearchParams(pageFilters), [pageFilters]);
-  const scopedActiveContext = !inline && activeContext?.route.split(/[?#]/, 1)[0] === pathname &&
+  const scopedActiveContext = activeContext?.route.split(/[?#]/, 1)[0] === pathname &&
     activeContext.scope.estate_id === context?.estate_id ? activeContext : null;
   const moduleContext = useMemo(() => pathname.replace(/^\//, "").split("/")[0] || "home", [pathname]);
   const operationalObject = useMemo(() => deriveFacilityOperationalObject({ module: moduleContext, pathname, estate_id: context?.estate_id || (user as any)?.estate_id || null, home_id: context?.home_id || null, searchParams: safeParams }), [context?.estate_id, context?.home_id, moduleContext, pathname, safeParams, user]);
@@ -76,7 +76,7 @@ export default function FacilityAssistantSheet({ inline = false, dock = false }:
   useEffect(() => {
     if (!inline && searchParams.get("oyi") === "open" && !open) openAssistant();
   }, [inline, open, openAssistant, searchParams]);
-  useEffect(() => { if (!inline && open && (!dock || (focusHint && scopedActiveContext))) setInput(focusHint || ""); }, [focusHint, open, inline, dock, scopedActiveContext]);
+  useEffect(() => { if (open && ((!needsVerifiedScope && !inline) || (focusHint && scopedActiveContext))) setInput(focusHint || ""); }, [focusHint, open, inline, needsVerifiedScope, scopedActiveContext]);
   useEffect(() => {
     if (!shown || (needsVerifiedScope && !scopeKey)) return;
     void hydrate({ context, estateId: context?.estate_id || (user as any)?.estate_id || null, homeId: context?.home_id || null, userId: (user as any)?.id || null });
@@ -99,7 +99,7 @@ export default function FacilityAssistantSheet({ inline = false, dock = false }:
     if (!message || busy || (needsVerifiedScope && !inlineReady)) return;
     if (dock) openAssistant();
     setInput("");
-    await sendMessage({ message, context, estateId: context?.estate_id || (user as any)?.estate_id || null, homeId: context?.home_id || null, role: user?.role || null, module: moduleContext, page: pathname, route: pathname, filters: pageFilters, focusHint: inline || !scopedActiveContext ? null : focusHint || null, operationalObject: activeOperationalObject || operationalObject, activeIntelligenceContext: scopedActiveContext });
+    await sendMessage({ message, context, estateId: context?.estate_id || (user as any)?.estate_id || null, homeId: context?.home_id || null, role: user?.role || null, module: moduleContext, page: pathname, route: pathname, filters: pageFilters, focusHint: !scopedActiveContext ? null : focusHint || null, operationalObject: activeOperationalObject || operationalObject, activeIntelligenceContext: scopedActiveContext });
   }
   function handleAction(action: Record<string, any>) {
     // PHASE 3 (Milestone 1): a Confirm/Cancel tap re-sends a plain reply

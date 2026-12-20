@@ -75,6 +75,12 @@ async function walk(width){
     assert.equal(await dock.getByText("Verified fixture response.",{exact:true}).count(),0);
     await dock.getByRole("button",{name:"Expand Oyi conversation"}).click();
     await dock.getByText("Verified fixture response.",{exact:true}).waitFor();
+    await page.evaluate(()=>window.dispatchEvent(new CustomEvent("facility:open-infrastructure",{detail:{source:"devices"}})));
+    const askAbout=page.getByRole("button",{name:"Ask Oyi about Device health",exact:true});
+    await askAbout.click();
+    await askAbout.waitFor({state:"hidden"});
+    assert.match(await input.inputValue(), /Device health/);
+    assert.equal(requests.length,1,"Opening an inspection prompt never sends it");
     await page.goto(app+"/home");
     await page.getByRole("textbox",{name:"Message Oyi",exact:true}).waitFor();
     assert.equal(await dock.count(),0);

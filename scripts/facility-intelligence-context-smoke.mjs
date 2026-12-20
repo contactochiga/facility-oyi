@@ -51,7 +51,7 @@ check("Facility renders global and object-specific Oyi entry points", () => {
   assert.match(workspaceShellSource, /showWorkspaceDock && <FacilityAssistantSheet dock/);
   assert.doesNotMatch(workspaceShellSource, /<FacilityOyiHubLauncher/);
   assert.doesNotMatch(topbarSource, /FacilityContextualOyiButton/);
-  assert.match(infrastructureDrawerSource, /targetLabel=\{title\[source\]\}/);
+  assert.match(infrastructureDrawerSource, /targetLabel=\{title\[source\]\} onOpened=\{onClose\}/);
 });
 
 check("Facility assistant stores structured active context instead of text-only target identity", () => {
