@@ -107,8 +107,11 @@ assert.equal(state().threads.length,0);
 assert.equal(await state().sendMessage({message:"test",operationalObject:{estate_id:"estate-a"}}),null);
 assert.equal(calls.length,1);
 // Exercise the real scoped binding, not a stub of the helper.
+list = async () => ({ ok: true, threads: [row("rule-thread", "estate-b")] });
 read = async id => history(id, "estate-b");
+await state().hydrate({ force: true });
 await state().restoreThread("rule-thread");
+assert.equal(state().threadId, "rule-thread");
 const decisionIds = { workflow_id: "wf-test", action_id: "act-test" };
 chat = async args => {
   calls.push(args);
