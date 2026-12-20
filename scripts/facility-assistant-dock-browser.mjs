@@ -11,7 +11,8 @@ const token=`fixture.${Buffer.from(JSON.stringify(user)).toString("base64url")}.
 const site={id:estate,name:"Facility fixture"};
 const cabin={id:home,estate_id:estate,name:"Fixture home"};
 const conversation={id:thread,title:"Fixture reply",surface:"facility",estate_id:estate,home_id:null};
-const routes=["/alerts","/automation","/cameras","/community","/digital-twin","/environment","/estate-structure","/facility-administration","/hardware-devices","/maintenance","/messages","/security-access","/services","/traffic","/wallets","/water",`/homes/${home}/rooms`,`/homes/${home}/users`];
+const approvalOnly = process.env.FACILITY_FIXTURE_SCOPE === "approval";
+const routes=approvalOnly ? ["/hardware-devices"] : ["/alerts","/automation","/cameras","/community","/digital-twin","/environment","/estate-structure","/facility-administration","/hardware-devices","/maintenance","/messages","/security-access","/services","/traffic","/wallets","/water",`/homes/${home}/rooms`,`/homes/${home}/users`];
 
 async function walk(width){
   const ctx=await browser.newContext({viewport:{width,height:820},colorScheme:width===390?"dark":"light"});
@@ -44,14 +45,16 @@ async function walk(width){
         if (body.message === "Fixture proposal only") {
           const ids = { workflow_id:id(11), action_id:id(12) };
           assert.equal(body.thread_id,null);
+          assert.equal(body.conversation_context?.facility_decision,undefined);
           json={ok:true,response:{thread_id:thread,message:"Fixture pending decision.",approvalRequired:true,requiresConfirmation:true,
             display_mode:"detail",execution:{status:"pending_confirmation",...ids},
-            confirmations:[{label:"Fixture only",...ids}],
+            confirmations:[{label:"Fixture only",capability_key:"facility.automations.event_rule.pause.confirmed",...ids}],
             suggested_actions:[{label:"Confirm",action_type:"approval",...ids},{label:"Cancel",action_type:"cancel",...ids}],
           }};
         } else {
           assert.equal(body.thread_id,thread);
           assert.equal(body.message,"cancel");
+          assert.deepEqual(body.conversation_context?.facility_decision,{workflow_id:id(11),action_id:id(12),decision:"cancel"});
           json={ok:true,response:{thread_id:thread,message:"Fixture cancellation recorded."}};
         }
       } else {
@@ -124,6 +127,7 @@ async function walk(width){
     await page.getByText("Fixture cancellation recorded.",{exact:true}).waitFor();
     assert.equal(requests.length,3);
     assert.equal(await draftCancel.count(),0,"A completed turn leaves old approval cards non-interactive");
+    if (approvalOnly) { console.log(`Verified exact approval-card binding at ${width}px.`); return; }
     await page.goto(app+"/first-run");
     await page.getByRole("button",{name:"Skip for now"}).waitFor();
     assert.equal(await dock.count(),0);
@@ -134,4 +138,4 @@ async function walk(width){
     console.log(`Covered ${routes.length} Facility workspaces at ${width}px; one contextual send, collapse and scope denial verified.`);
   }finally{await ctx.close();}
 }
-try { await Promise.all([walk(1440),walk(390)]); } finally { await browser.close(); }
+try { if (approvalOnly) { await walk(1440); await walk(390); } else { await Promise.all([walk(1440),walk(390)]); } } finally { await browser.close(); }

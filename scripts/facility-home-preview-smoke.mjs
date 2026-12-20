@@ -19,7 +19,7 @@ assert.match(view, /if \(!props.open \|\| props.inline\) return;/);
 const { outputText } = ts.transpileModule(read("lib/facilityConversationConfirmation.ts"), { compilerOptions: { module: ts.ModuleKind.CommonJS } });
 const exports = {};
 runInNewContext(outputText, { exports });
-const { activeFacilityConfirmation, isFacilityDecisionAction } = exports;
+const { activeFacilityConfirmation, bindFacilityDecision, facilityDecisionForMessage, isFacilityDecisionAction } = exports;
 const ids = { workflow_id: "workflow", action_id: "action" };
 const awaiting = {
   id: "message", role: "assistant", requiresConfirmation: true,
@@ -44,3 +44,12 @@ assert.equal(isFacilityDecisionAction({ type: "confirm_reply", prompt: "Other" }
 assert.equal(isFacilityDecisionAction({ prompt: "Cancel." }), true);
 assert.equal(isFacilityDecisionAction({ route: "/automation", label: "Review automations" }), false);
 console.log("Facility Home guarded inline integration and stale approval checks passed.");
+
+assert.equal(facilityDecisionForMessage(" Confirm! "), "confirm");
+assert.equal(facilityDecisionForMessage("Confirm and run it"), null);
+const pauseAwaiting = { ...awaiting, confirmations: [{ ...ids, capability_key: "facility.automations.event_rule.pause.confirmed" }] };
+assert.equal(bindFacilityDecision([awaiting], "thread", "/home", "confirm"), null);
+assert.deepEqual({ ...bindFacilityDecision([pauseAwaiting], "thread", "/home", "confirm", "message") }, { ...ids, decision: "confirm" });
+assert.equal(bindFacilityDecision([pauseAwaiting], "thread", "/home", "confirm", "old-message"), null);
+assert.equal(bindFacilityDecision([pauseAwaiting], "wrong-thread", "/home", "cancel"), null);
+assert.equal(bindFacilityDecision([pauseAwaiting], "thread", "/automation", "cancel"), null);

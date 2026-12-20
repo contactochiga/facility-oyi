@@ -1,3 +1,4 @@
+import type { FacilityDecisionBinding } from "@/lib/facilityConversationConfirmation";
 import API from "./api";
 import type { OisContext } from "@/store/useContextStore";
 
@@ -112,7 +113,7 @@ export const oyiService = {
     return res.data as OyiAwareness & { ok?: boolean };
   },
 
-  async chat(input: { message: string; estate_id?: string | null; home_id?: string | null; module?: string | null; role?: string | null; thread_id?: string | null; context?: OisContext | null; page?: string | null; route?: string | null; filters?: Record<string, string>; runtime_context?: Record<string, any> | null; operational_object?: Partial<OperationalObject> | null }) {
+  async chat(input: { message: string; decisionBinding?: FacilityDecisionBinding | null; estate_id?: string | null; home_id?: string | null; module?: string | null; role?: string | null; thread_id?: string | null; context?: OisContext | null; page?: string | null; route?: string | null; filters?: Record<string, string>; runtime_context?: Record<string, any> | null; operational_object?: Partial<OperationalObject> | null }) {
     const res = await API.post("/oyi/runtime/conversation", {
       message: input.message,
       surface: "facility",
@@ -121,6 +122,7 @@ export const oyiService = {
       module: input.module || input.context?.module || null,
       role: input.role || null,
       thread_id: input.thread_id || null,
+      ...(input.decisionBinding ? { conversation_context: { facility_decision: input.decisionBinding } } : {}),
       operational_object: input.operational_object || null,
       context: {
         ...(input.context || {}),
