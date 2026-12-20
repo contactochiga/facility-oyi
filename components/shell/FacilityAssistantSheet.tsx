@@ -6,6 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { OyiComposer as SharedOyiComposer } from "oyi-interaction";
 import OyiInteractionShell from "@/components/oyi-shell/OyiInteractionShell";
 import type { OyiShellCapability, OyiShellMessage } from "@/components/oyi-shell/types";
+import { activeFacilityConfirmation, isFacilityDecisionAction, type FacilityDecision } from "@/lib/facilityConversationConfirmation";
 import FacilityConversationFeed from "@/components/assistant/FacilityConversationFeed";
 import { useSpeechComposer } from "@/hooks/useSpeechComposer";
 import { useViewportDockLayout } from "@/hooks/useViewportDockLayout";
@@ -33,13 +34,23 @@ export default function FacilityAssistantSheet({ inline = false, dock = false }:
   const firstName = user?.full_name?.trim().split(/\s+/)[0];
   const { context } = useContextStore();
   const { open, focusHint, source, activeContext, openAssistant, closeAssistant } = useFacilityAssistantStore();
-  const { messages, threads, busy, loading, hydratedFor, error, hydrate, restoreThread, sendMessage } = useFacilityConversationStore();
+  const { messages, threads, threadId, busy, loading, hydratedFor, error, hydrate, restoreThread, sendMessage } = useFacilityConversationStore();
   const shown = inline || dock || open;
   const needsVerifiedScope = inline || dock;
   const scopeKey = getFacilityConversationScopeKey();
   const inlineReady = Boolean(scopeKey && hydratedFor === scopeKey && !loading);
   const visibleMessages = !needsVerifiedScope || inlineReady ? messages : [];
   const [input, setInput] = useState("");
+  const [decisionDraft, setDecisionDraft] = useState<{ messageId: string; decision: FacilityDecision } | null>(null);
+  const activeConfirmationId = !busy && inlineReady ? activeFacilityConfirmation(visibleMessages, threadId, pathname) : null;
+  const draftDecision = (messageId: string, decision: FacilityDecision) => {
+    const current = useFacilityConversationStore.getState();
+    if (!inlineReady || current.busy || current.hydratedFor !== getFacilityConversationScopeKey() ||
+      activeFacilityConfirmation(current.messages, current.threadId, pathname) !== messageId) return;
+    setDecisionDraft({ messageId, decision });
+    setInput(decision);
+    composerRef.current?.querySelector("textarea")?.focus();
+  };
   const starters = inline && inlineReady && !error && !busy
     ? facilityHomeStarters(context?.permissions || [], threads)
     : [];
@@ -100,16 +111,21 @@ export default function FacilityAssistantSheet({ inline = false, dock = false }:
   async function send(value = input) {
     const message = value.trim();
     if (!message || busy || (needsVerifiedScope && !inlineReady)) return;
+    const current = useFacilityConversationStore.getState();
+    if (decisionDraft && message.toLowerCase() === decisionDraft.decision &&
+      activeFacilityConfirmation(current.messages, current.threadId, pathname) !== decisionDraft.messageId) {
+      setInput("");
+      setDecisionDraft(null);
+      return;
+    }
     if (dock) openAssistant();
+    setDecisionDraft(null);
     setInput("");
     await sendMessage({ message, context, estateId: context?.estate_id || (user as any)?.estate_id || null, homeId: context?.home_id || null, role: user?.role || null, module: moduleContext, page: pathname, route: pathname, filters: pageFilters, focusHint: !scopedActiveContext ? null : focusHint || null, operationalObject: activeOperationalObject || operationalObject, activeIntelligenceContext: scopedActiveContext });
   }
   function handleAction(action: Record<string, any>) {
-    // PHASE 3 (Milestone 1): a Confirm/Cancel tap re-sends a plain reply
-    // through the same conversation call as typing it -- no separate
-    // execution path.
-    if (action.type === "confirm_reply") { void send(String(action.reply || "confirm")); return; }
     if (action.route) { if (isFacilityAssistantPageLink(action.route)) { closeAssistant(); router.push(action.route); } return; }
+    if (isFacilityDecisionAction(action)) return;
     if (action.prompt || action.label) void send(String(action.prompt || action.label));
   }
 
@@ -122,7 +138,7 @@ export default function FacilityAssistantSheet({ inline = false, dock = false }:
     onKeyDown={event => { if (event.key === "Escape" && open) { event.stopPropagation(); closeAssistant(); } }}
   >
     {open ? <div id="facility-oyi-dock-replies" className="fcp-shared-oyi-replies" ref={feedRef} role="log" aria-label="Oyi conversation">
-      {visibleMessages.length > 0 ? <FacilityConversationFeed messages={visibleMessages.filter(message => !message.pending)} emptyMessage="" onAction={handleAction} interactive={false} compact />
+      {visibleMessages.length > 0 ? <FacilityConversationFeed messages={visibleMessages.filter(message => !message.pending)} emptyMessage="" onAction={handleAction} activeConfirmationId={activeConfirmationId} onDecision={draftDecision} interactive={false} compact />
         : <p>{inlineReady ? "Ask Oyi about this workspace." : "Verifying Facility context…"}</p>}
       {busy && <p role="status">Checking Facility records…</p>}
       {error && <p role="status">{error}</p>}
@@ -170,6 +186,6 @@ export default function FacilityAssistantSheet({ inline = false, dock = false }:
         </button>;
       })}</div>}
     </section> : <div className="rounded-[5px] border border-white/[0.09] bg-white/[0.03] p-3.5"><p className="text-[12.5px] text-white">Facility intelligence is ready.</p><p className="mt-1 text-[11.5px] leading-5 text-zinc-400">Ask about this domain, buildings, assets, utilities, security, maintenance, or finance.</p><button type="button" onClick={() => void send(starter)} className="mt-3 rounded-[4px] border border-sky-300/20 bg-sky-400/10 px-2.5 py-1.5 text-[11.5px] text-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/70">Start intelligence brief</button></div>}
-    renderMessage={(message: OyiShellMessage) => <FacilityConversationFeed key={message.id} messages={[message as FacilityChatMessage]} emptyMessage="" onAction={handleAction} interactive={false} compact />}
+    renderMessage={(message: OyiShellMessage) => <FacilityConversationFeed key={message.id} messages={[message as FacilityChatMessage]} emptyMessage="" onAction={handleAction} activeConfirmationId={activeConfirmationId} onDecision={draftDecision} interactive={false} compact />}
   />;
 }

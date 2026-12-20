@@ -40,12 +40,28 @@ async function walk(width){
       const body=request.postDataJSON();
       requests.push(body);
       assert.equal(body.estate_id,estate);
-      assert.equal(body.context.route,"/hardware-devices");
-      assert.equal(body.module,"hardware-devices");
-      assert.equal(body.operational_object.canonical_id,device);
-      assert.equal(body.context.filters?.token,undefined);
-      assert.equal(body.context.filters?.tab,"registry");
-      json={ok:true,response:{thread_id:thread,message:"Verified fixture response."}};
+      if (body.context.route === "/home") {
+        if (body.message === "Fixture proposal only") {
+          const ids = { workflow_id:id(11), action_id:id(12) };
+          assert.equal(body.thread_id,null);
+          json={ok:true,response:{thread_id:thread,message:"Fixture pending decision.",approvalRequired:true,requiresConfirmation:true,
+            display_mode:"detail",execution:{status:"pending_confirmation",...ids},
+            confirmations:[{label:"Fixture only",...ids}],
+            suggested_actions:[{label:"Confirm",action_type:"approval",...ids},{label:"Cancel",action_type:"cancel",...ids}],
+          }};
+        } else {
+          assert.equal(body.thread_id,thread);
+          assert.equal(body.message,"cancel");
+          json={ok:true,response:{thread_id:thread,message:"Fixture cancellation recorded."}};
+        }
+      } else {
+        assert.equal(body.context.route,"/hardware-devices");
+        assert.equal(body.module,"hardware-devices");
+        assert.equal(body.operational_object.canonical_id,device);
+        assert.equal(body.context.filters?.token,undefined);
+        assert.equal(body.context.filters?.tab,"registry");
+        json={ok:true,response:{thread_id:thread,message:"Verified fixture response."}};
+      }
     }else if(request.method()!=="GET")return route.fulfill({status:405,headers,json:{ok:false}});
     return route.fulfill({json,headers});
   });
@@ -96,6 +112,18 @@ async function walk(width){
     assert.equal(await homeInput.inputValue(),"Show current maintenance requests");
     assert.equal(await page.getByRole("button",{name:"Send message",exact:true}).isEnabled(),true);
     assert.equal(requests.length,1,"Home starter prepares a draft only");
+    await homeInput.fill("Fixture proposal only");
+    await page.getByRole("button",{name:"Send message",exact:true}).click();
+    const draftCancel=page.getByRole("button",{name:"Draft cancellation",exact:true});
+    await draftCancel.waitFor();
+    assert.equal(await page.getByRole("button",{name:"Confirm",exact:true}).count(),0);
+    await draftCancel.click();
+    assert.equal(await homeInput.inputValue(),"cancel");
+    assert.equal(requests.length,2,"Tapping the pending decision must not send or execute it");
+    await page.getByRole("button",{name:"Send message",exact:true}).click();
+    await page.getByText("Fixture cancellation recorded.",{exact:true}).waitFor();
+    assert.equal(requests.length,3);
+    assert.equal(await draftCancel.count(),0,"A completed turn leaves old approval cards non-interactive");
     await page.goto(app+"/first-run");
     await page.getByRole("button",{name:"Skip for now"}).waitFor();
     assert.equal(await dock.count(),0);
