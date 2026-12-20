@@ -35,7 +35,8 @@ function useEffect(run, deps) {
   }
 }
 let contextRefreshes = 0, profileReads = 0, sockets = 0, closes = 0;
-const profile = () => { profileReads++; return Promise.resolve({ok:true, profile:{avatar_url:"fixture-avatar"}}); };
+let profileResponse = {id:"actor-a", full_name:"  Ada Example  ", avatar_url:"fixture-avatar"};
+const profile = () => { profileReads++; return Promise.resolve({ok:true, user:profileResponse}); };
 const context = {context:{estate_id:"estate-a"}, refresh:() => {contextRefreshes++;}, clear:noop};
 let session = {hydrated:true, token:"session-one", user:{id:"actor-a",estate_id:"estate-a"}, hydrate:noop,
   patchUser(patch) { session.user = {...session.user,...patch}; }};
@@ -59,6 +60,7 @@ function render() {slot=0; module.exports.default({children:null});}
 render();
 await Promise.resolve();
 assert.equal(session.user.avatar_url,"fixture-avatar");
+assert.equal(session.user.full_name,"Ada Example","Load the verified profile name consumed by Facility Home");
 render();
 assert.deepEqual([contextRefreshes,profileReads,sockets,closes],[1,1,1,0],"avatar update must not restart reads or the socket");
 context.context = {estate_id:"estate-b"};
@@ -67,4 +69,11 @@ assert.deepEqual([contextRefreshes,profileReads,sockets,closes],[1,1,2,1],"a rea
 session = {...session,token:"session-two",user:{id:"actor-b",estate_id:"estate-b"}};
 render();
 assert.deepEqual([contextRefreshes,profileReads,sockets,closes],[2,2,3,2],"a new session must bootstrap again");
+await Promise.resolve();
+assert.equal(session.user.full_name,undefined,"Never copy a different signed-in actor’s profile name");
+profileResponse = {id:"actor-c", full_name:"   ", avatar_url:"other-avatar"};
+session = {...session,token:"session-three",user:{id:"actor-c",estate_id:"estate-b"}};
+render();
+await Promise.resolve();
+assert.equal(session.user.full_name,undefined,"An absent canonical name does not invent a greeting name");
 console.log("Facility session bootstrap smoke passed.");
