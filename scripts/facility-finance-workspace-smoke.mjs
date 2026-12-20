@@ -28,4 +28,4 @@ assert.match(page, /<OisDrawer appearance="workspace"/);
 assert.match(page, /Finance records are unavailable/);
 assert.match(page, /!error && !loading && view === "overview"/);
 assert.doesNotMatch(page, /listEstateServicePayments\([^)]*\)\.catch|listInfrastructureServiceTransactions\([^)]*\)\.catch/);
-assert.match(shell, /const sharedComposer = [^;]+workspace === "wallets"/);
+assert.match(shell, /showWorkspaceDock && <FacilityAssistantSheet dock/);

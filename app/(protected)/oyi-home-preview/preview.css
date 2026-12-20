@@ -193,7 +193,7 @@
 .fcp-shared-oyi-row .oyi-icon-button,.fcp-oyi-expand{color:var(--muted);border:0;background:transparent}
 .fcp-oyi-expand{display:grid;place-items:center;flex:none;min-width:36px;min-height:40px;border-radius:14px}
 .fcp-oyi-expand:hover{color:var(--ink);background:var(--sel)}
-.fcp-shared-oyi-replies{max-height:min(40dvh,365px);overflow:auto;overscroll-behavior:contain;padding:12px;margin-bottom:5px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
+.fcp-shared-oyi-replies{max-height:min(40dvh,365px,calc(var(--oyi-visual-height, 100dvh) * .4));overflow:auto;overscroll-behavior:contain;padding:12px;margin-bottom:5px;border:1px solid var(--line);border-radius:16px;background:var(--card)}
 .fcp-oyi-error{padding:4px 10px;color:var(--muted)}
 @media(max-width:480px){.fcp-shared-oyi-row .oyi-icon-button,.fcp-shared-oyi-row .oyi-send-button{width:34px;min-width:34px}.fcp-oyi-expand{min-width:32px}}
 

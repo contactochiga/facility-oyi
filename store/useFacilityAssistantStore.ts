@@ -59,5 +59,5 @@ export const useFacilityAssistantStore = create<AssistantState>((set) => ({
   contextVersion: 0,
   openAssistant: (focusHint, activeContext) => set((state) => ({ open: true, focusHint: focusHint || null, source: "assistant", activeContext: activeContext || state.activeContext, contextVersion: activeContext ? activeContext.context_version : state.contextVersion })),
   openVoiceAssistant: (focusHint) => set({ open: true, focusHint: focusHint || null, source: "voice" }),
-  closeAssistant: () => set({ open: false, focusHint: null, source: "assistant" }),
+  closeAssistant: () => set({ open: false, focusHint: null, source: "assistant", activeContext: null, contextVersion: 0 }),
 }));

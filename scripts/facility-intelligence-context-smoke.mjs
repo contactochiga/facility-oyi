@@ -7,8 +7,7 @@ const oyiServiceSource = await readFile(new URL("../services/oyiService.ts", imp
 const realtimeSource = await readFile(new URL("../services/facilityRealtime.ts", import.meta.url), "utf8");
 const launcherSource = await readFile(new URL("../components/shell/FacilityContextualOyiButton.tsx", import.meta.url), "utf8");
 const topbarSource = await readFile(new URL("../components/shell/ShellTopbar.tsx", import.meta.url), "utf8");
-const globalLauncherSource = await readFile(new URL("../components/shell/FacilityOyiHubLauncher.tsx", import.meta.url), "utf8");
-const protectedLayoutSource = await readFile(new URL("../app/(protected)/layout.tsx", import.meta.url), "utf8");
+const workspaceShellSource = await readFile(new URL("../app/(protected)/oyi-home-preview/FacilityHomePreview.tsx", import.meta.url), "utf8");
 const infrastructureDrawerSource = await readFile(new URL("../components/modules/InfrastructureDetailDrawer.tsx", import.meta.url), "utf8");
 const assistantStoreSource = await readFile(new URL("../store/useFacilityAssistantStore.ts", import.meta.url), "utf8");
 const assistantSheetSource = await readFile(new URL("../components/shell/FacilityAssistantSheet.tsx", import.meta.url), "utf8");
@@ -49,10 +48,10 @@ check("Facility renders global and object-specific Oyi entry points", () => {
   assert.match(launcherSource, /openAssistant/);
   assert.match(launcherSource, /contextFor/);
   assert.match(launcherSource, /primary_object/);
-  assert.match(globalLauncherSource, /openAssistant/);
-  assert.match(protectedLayoutSource, /FacilityOyiHubLauncher/);
+  assert.match(workspaceShellSource, /showWorkspaceDock && <FacilityAssistantSheet dock/);
+  assert.doesNotMatch(workspaceShellSource, /<FacilityOyiHubLauncher/);
   assert.doesNotMatch(topbarSource, /FacilityContextualOyiButton/);
-  assert.match(infrastructureDrawerSource, /targetLabel=\{title\[source\]\}/);
+  assert.match(infrastructureDrawerSource, /targetLabel=\{title\[source\]\} onOpened=\{onClose\}/);
 });
 
 check("Facility assistant stores structured active context instead of text-only target identity", () => {

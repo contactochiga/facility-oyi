@@ -66,7 +66,6 @@ assert.ok(service.includes("`/facility/homes/${homeId}/rooms`"));
 console.log("Facility Buildings workspace smoke passed.");
 
 const shell = await readFile(new URL("../app/(protected)/oyi-home-preview/FacilityHomePreview.tsx", import.meta.url), "utf8");
-assert.match(shell, /buildingsComposer = workspace === "estate-structure" && pathname === "\/estate-structure"/);
 assert.doesNotMatch(workspace, /bg-\[#0|Move-in date|No recorded issues/);
 assert.match(workspace, /sources\.memberships === "available"/);
 assert.match(workspace, /response\.estate_id !== structure\.estate\.id/);
@@ -91,3 +90,4 @@ assert.match(workspace, /disabled title="Calling is not available yet"/);
 assert.doesNotMatch(workspace, /tel:|sms:|openDirect\(|sendMessage\(/);
 assert.match(messages, /residentFocus \? threads\.filter\(thread => thread\.kind === "direct" && thread\.peer\?\.id\?\.toLowerCase\(\) === residentFocus\)/);
 assert.match(messages, /Showing existing conversations with the selected resident/);
+assert.match(shell, /showWorkspaceDock && <FacilityAssistantSheet dock/);
