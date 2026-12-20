@@ -5,9 +5,7 @@ type Starter = { key: string; permission: string; prompt: string; modules: reado
 const STARTERS: readonly Starter[] = [
   { key: "maintenance", permission: "support.read", prompt: "Show current maintenance requests", modules: ["maintenance"] },
   { key: "access", permission: "visitors.manage", prompt: "Show visitor passes", modules: ["security-access", "security", "traffic", "visitors"] },
-  { key: "utilities", permission: "services.read", prompt: "Show active utility accounts", modules: ["services", "utilities", "water"] },
   { key: "community", permission: "community.read", prompt: "Show the latest community posts", modules: ["community"] },
-  { key: "security", permission: "cameras.view", prompt: "Show current security incidents", modules: ["cameras", "alerts", "digital-twin"] },
 ];
 
 export function facilityHomeStarters(
