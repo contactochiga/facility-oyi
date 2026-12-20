@@ -48,6 +48,12 @@ function isExpiredOrMalformed(token: string) {
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  if (pathname === "/overview" || pathname === "/facility-intelligence") {
+    const home = req.nextUrl.clone();
+    home.pathname = "/home";
+    home.search = "";
+    return NextResponse.redirect(home);
+  }
 
   const isProtected = PROTECTED.some((p) => pathname.startsWith(p));
   if (!isProtected) return NextResponse.next();

@@ -23,7 +23,7 @@ import { FACILITY_MODULES, facilityModuleForPath, visibleModules } from "@/lib/m
 import { useContextStore } from "@/store/useContextStore";
 import { useSessionStore } from "@/store/useSessionStore";
 
-const icons = { overview: Activity, "estate-structure": Building2, "hardware-devices": LayoutGrid, "security-access": ShieldCheck, utilities: Zap, "environment-sensors": FlaskConical, "traffic-mobility": DoorOpen, maintenance: Wrench, community: Users, wallets: Wallet, automation: Zap, "facility-administration": Settings };
+const icons = { "estate-structure": Building2, "hardware-devices": LayoutGrid, "security-access": ShieldCheck, utilities: Zap, "environment-sensors": FlaskConical, "traffic-mobility": DoorOpen, maintenance: Wrench, community: Users, wallets: Wallet, automation: Zap, "facility-administration": Settings };
 const prime = ["hardware-devices", "security-access", "community", "wallets", "maintenance"];
 const path = "/home";
 
@@ -119,6 +119,7 @@ function Preview({ context, modules, workspace, children }: {
       window.location.assign("/login");
     }
   }
+  const rechecking = useContextStore(state => state.switching || state.loading);
   const [historyOpen, setHistoryOpen] = useState(true);
   const [sectionHost, setSectionHost] = useState<HTMLDivElement | null>(null);
   const [mobile, setMobile] = useState(false);
@@ -254,7 +255,7 @@ function Preview({ context, modules, workspace, children }: {
       {workspace ? <FacilityShellProvider openMenu={() => setNavOpen(true)}>
         <main className="fcp-workspace-content">{securityChild && securityBack(true)}<FacilitySectionTarget.Provider value={{ host: sectionHost, mobile, closeMenu: () => setNavOpen(false) }}>{children}</FacilitySectionTarget.Provider></main>
         {sharedComposer ? context && <FacilityAssistantSheet dock /> : buildingsComposer ? context && <FacilityAssistantSheet dock /> : <><FacilityOyiHubLauncher /><FacilityAssistantSheet /></>}
-      </FacilityShellProvider> : context ? <FacilityAssistantSheet inline /> : <div className="fcp-intro" role="status"><p>Facility chat requires verified facility context.</p><Link href="/overview">Open Facility Overview</Link></div>}
+      </FacilityShellProvider> : context ? <FacilityAssistantSheet inline /> : <div className="fcp-intro" role="status"><p>Facility chat requires verified facility context.</p><button type="button" className="fcp-context-recheck" disabled={rechecking} onClick={() => void useContextStore.getState().refresh()}>Recheck facility access</button></div>}
     </div>
     {!workspace && context && <><WorkflowDetailDrawerHost /><InfrastructureDetailDrawerHost /></>}
     {navOpen && <div className="fcp-drawer-wrap"><button className="fcp-backdrop" aria-label="Close menu" onClick={() => setNavOpen(false)}/><aside ref={drawerRef} className="fcp-drawer" role="dialog" aria-modal="true" aria-label="Facility navigation" onKeyDown={(event) => {

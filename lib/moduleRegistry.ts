@@ -47,7 +47,6 @@ export function visibleTabs<T extends TabDefinition>(user: OyiIdentity | null | 
 }
 
 export const FACILITY_MODULES: ModuleDefinition[] = [
-  { key: "overview", label: "Overview", href: "/overview", startsWith: ["/overview"], anyOf: ["estates.read", "homes.read"] },
   { key: "estate-structure", label: "Buildings", href: "/estate-structure", startsWith: ["/estate-structure", "/homes", "/occupancy"], anyOf: ["homes.read", "estates.read"] },
   { key: "hardware-devices", label: "Assets", href: "/hardware-devices", startsWith: ["/hardware-devices", "/devices"], anyOf: ["devices.read"] },
   { key: "security-access", label: "Security & Access", href: "/security-access", startsWith: ["/security-access", "/security", "/cameras", "/traffic", "/visitors", "/environment"], anyOf: ["cameras.view", "visitors.manage", "visitors.create", "estates.read", "devices.read"] },

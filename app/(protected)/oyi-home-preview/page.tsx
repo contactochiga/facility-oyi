@@ -5,6 +5,6 @@ export const dynamic = "force-dynamic";
 export const metadata = { robots: { index: false, follow: false } };
 
 export default function Page() {
-  if (process.env.VERCEL_ENV !== "preview" && !(process.env.NODE_ENV === "development" && process.env.OYI_FACILITY_SHELL_PREVIEW === "1")) redirect("/overview");
+  if (process.env.VERCEL_ENV !== "preview" && !(process.env.NODE_ENV === "development" && process.env.OYI_FACILITY_SHELL_PREVIEW === "1")) redirect("/home");
   return <FacilityHomePreview />;
 }

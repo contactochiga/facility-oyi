@@ -14,6 +14,7 @@ import { useContextStore } from "@/store/useContextStore";
 import { useFacilityAssistantStore } from "@/store/useFacilityAssistantStore";
 import { getFacilityConversationScopeKey, useFacilityConversationStore, type FacilityChatMessage } from "@/store/useFacilityConversationStore";
 import { useSessionStore } from "@/store/useSessionStore";
+import { facilityHomeStarters } from "@/lib/facilityHomeStarters";
 
 function facilityGreeting() {
   const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
@@ -22,8 +23,8 @@ function facilityGreeting() {
 
 export default function FacilityAssistantSheet({ inline = false, dock = false }: { inline?: boolean; dock?: boolean } = {}) {
   const router = useRouter();
-  const currentPath = usePathname() || "/overview";
-  const pathname = inline ? "/overview" : currentPath;
+  const currentPath = usePathname() || "/home";
+  const pathname = inline ? "/home" : currentPath;
   const searchParams = useSearchParams();
   const { user } = useSessionStore();
   const { context } = useContextStore();
@@ -35,6 +36,13 @@ export default function FacilityAssistantSheet({ inline = false, dock = false }:
   const inlineReady = Boolean(scopeKey && hydratedFor === scopeKey && !loading);
   const visibleMessages = !needsVerifiedScope || inlineReady ? messages : [];
   const [input, setInput] = useState("");
+  const starters = inline && inlineReady && !error && !busy
+    ? facilityHomeStarters(context?.permissions || [], threads)
+    : [];
+  function chooseStarter(prompt: string) {
+    setInput(prompt);
+    composerRef.current?.querySelector("textarea")?.focus();
+  }
   const [historyOpen, setHistoryOpen] = useState(false);
   const [voiceReplyEnabled, setVoiceReplyEnabled] = useState(!needsVerifiedScope);
   const composerRef = useRef<HTMLFormElement | null>(null);
@@ -44,7 +52,7 @@ export default function FacilityAssistantSheet({ inline = false, dock = false }:
   const { viewportHeight, keyboardInset } = useViewportDockLayout({ active: shown && !needsVerifiedScope, dockRef: composerRef, lockDocument: !needsVerifiedScope });
 
   const pageFilters = useMemo(() => Object.fromEntries(Array.from(searchParams.entries()).slice(0, 12)), [searchParams]);
-  const moduleContext = useMemo(() => pathname.replace(/^\//, "").split("/")[0] || "overview", [pathname]);
+  const moduleContext = useMemo(() => pathname.replace(/^\//, "").split("/")[0] || "home", [pathname]);
   const operationalObject = useMemo(() => deriveFacilityOperationalObject({ module: moduleContext, pathname, estate_id: context?.estate_id || (user as any)?.estate_id || null, home_id: context?.home_id || null, searchParams }), [context?.estate_id, context?.home_id, moduleContext, pathname, searchParams, user]);
   const activeOperationalObject = useMemo(() => {
     const object = inline ? null : activeContext?.selected_subobject || activeContext?.primary_object;
@@ -141,7 +149,11 @@ export default function FacilityAssistantSheet({ inline = false, dock = false }:
     onToggleHistory={inline ? undefined : () => setHistoryOpen((current) => !current)} historyOpen={historyOpen}
     headerActions={<button type="button" className="oyi-shell-header-button" onClick={() => setVoiceReplyEnabled((current) => !current)} aria-label={voiceReplyEnabled ? "Disable voice replies" : "Enable voice replies"} aria-pressed={voiceReplyEnabled}>{voiceReplyEnabled ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}</button>}
     history={<div className="max-h-44 overflow-y-auto border-b border-white/[0.09] p-2.5"><p className="px-1.5 pb-1.5 text-[10px] uppercase tracking-[0.08em] text-zinc-400">Recent conversations</p>{threads.length ? <div className="space-y-1">{threads.map((thread) => <button key={thread.id} type="button" onClick={() => { void restoreThread(thread.id); setHistoryOpen(false); }} className="block w-full rounded-[4px] px-2 py-1.5 text-left text-[12px] text-zinc-300 hover:bg-white/[0.05]"><span className="block truncate">{thread.title || "Operational conversation"}</span></button>)}</div> : <p className="px-2 py-3 text-[12px] text-zinc-500">No saved conversations yet.</p>}</div>}
-    emptyState={inline ? <div className="fcp-intro fcp-welcome"><span>Oyi Facility Operations</span><h1>{inlineReady ? `${facilityGreeting()}${context?.estate?.name ? `, ${context.estate.name}` : ""}` : "What needs your attention?"}</h1><p>{error || (inlineReady ? "What would you like to manage today?" : "Verifying facility context…")}</p></div> : <div className="rounded-[5px] border border-white/[0.09] bg-white/[0.03] p-3.5"><p className="text-[12.5px] text-white">Facility intelligence is ready.</p><p className="mt-1 text-[11.5px] leading-5 text-zinc-400">Ask about this domain, buildings, assets, utilities, security, maintenance, or finance.</p><button type="button" onClick={() => void send(starter)} className="mt-3 rounded-[4px] border border-sky-300/20 bg-sky-400/10 px-2.5 py-1.5 text-[11.5px] text-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/70">Start intelligence brief</button></div>}
+    emptyState={inline ? <div className="fcp-intro fcp-welcome"><span>Oyi Facility Operations</span><h1>{inlineReady ? `${facilityGreeting()}${context?.estate?.name ? `, ${context.estate.name}` : ""}` : "What needs your attention?"}</h1><p>{error || (inlineReady ? "What would you like to manage today?" : "Verifying facility context…")}</p>
+      {starters.length > 0 && <div className="fcp-home-starters" role="group" aria-label="Suggested questions">{starters.map(item =>
+        <button type="button" key={item.key} onClick={() => chooseStarter(item.prompt)}>{item.prompt}</button>
+      )}</div>}
+    </div> : <div className="rounded-[5px] border border-white/[0.09] bg-white/[0.03] p-3.5"><p className="text-[12.5px] text-white">Facility intelligence is ready.</p><p className="mt-1 text-[11.5px] leading-5 text-zinc-400">Ask about this domain, buildings, assets, utilities, security, maintenance, or finance.</p><button type="button" onClick={() => void send(starter)} className="mt-3 rounded-[4px] border border-sky-300/20 bg-sky-400/10 px-2.5 py-1.5 text-[11.5px] text-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/70">Start intelligence brief</button></div>}
     renderMessage={(message: OyiShellMessage) => <FacilityConversationFeed key={message.id} messages={[message as FacilityChatMessage]} emptyMessage="" onAction={handleAction} interactive={false} compact />}
   />;
 }

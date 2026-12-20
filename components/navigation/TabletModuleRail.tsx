@@ -8,13 +8,13 @@ import { FACILITY_MODULES, visibleModules } from "@/lib/moduleRegistry";
 import { useSessionStore } from "@/store/useSessionStore";
 
 export default function TabletModuleRail() {
-  const pathname = usePathname() || "/overview";
+  const pathname = usePathname() || "/home";
   const { user } = useSessionStore();
   const visible = useMemo(() => new Set(visibleModules(user, FACILITY_MODULES).map((item) => item.key)), [user]);
   const items = facilityMobileModules.filter((item) => visible.has(item.key));
 
   return <aside className="hidden h-screen w-[76px] shrink-0 flex-col border-r border-white/[0.08] bg-zinc-950/92 py-4 md:flex xl:hidden">
-    <Link href="/overview" className="mx-auto grid h-10 w-10 place-items-center rounded-2xl border border-sky-300/15 bg-sky-400/10 text-xs font-semibold text-sky-100">O</Link>
+    <Link href="/home" className="mx-auto grid h-10 w-10 place-items-center rounded-2xl border border-sky-300/15 bg-sky-400/10 text-xs font-semibold text-sky-100">O</Link>
     <nav className="mt-5 flex-1 space-y-1 overflow-y-auto px-2" aria-label="Facility tablet modules">
       {items.map((item) => {
         const Icon = item.icon;

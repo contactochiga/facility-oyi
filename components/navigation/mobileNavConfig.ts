@@ -1,4 +1,5 @@
 import type { LucideIcon } from "lucide-react";
+import { House } from "lucide-react";
 import { iconForModule, OFFICE_ICON_ALIASES } from "@/lib/oisIconRegistry";
 
 export type MobileModuleItem = {
@@ -10,7 +11,7 @@ export type MobileModuleItem = {
 };
 
 export const facilityMobileModules: MobileModuleItem[] = [
-  { key: "overview", label: "Overview", href: "/overview", icon: iconForModule("overview"), activeRoutes: ["/overview"] },
+  { key: "home", label: "Home", href: "/home", icon: House, activeRoutes: ["/home"] },
   { key: "estate-structure", label: "Buildings", href: "/estate-structure", icon: iconForModule("estate-structure"), activeRoutes: ["/estate-structure", "/homes", "/occupancy"] },
   { key: "hardware-devices", label: "Assets", href: "/hardware-devices", icon: iconForModule("hardware-devices"), activeRoutes: ["/hardware-devices", "/devices"] },
   { key: "security-access", label: "Security & Access", href: "/security-access", icon: iconForModule("security-access"), activeRoutes: ["/security-access", "/security", "/cameras", "/traffic", "/visitors", "/environment"] },

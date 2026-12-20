@@ -19,14 +19,14 @@ function isActive(pathname: string, item: MobileModuleItem) {
   return (item.activeRoutes || [item.href]).some((route) => routeMatches(pathname, route));
 }
 
-const PAGE_ONE_KEYS = ["overview", "estate-structure", "hardware-devices", "security-access", "utilities"];
+const PAGE_ONE_KEYS = ["home", "estate-structure", "hardware-devices", "security-access", "utilities"];
 const PAGE_TWO_KEYS = ["environment-sensors", "traffic-mobility", "maintenance", "community", "wallets"];
 
 export default function MobileModuleFooter({ items = facilityMobileModules }: { items?: MobileModuleItem[] }) {
-  const pathname = usePathname() || "/overview";
+  const pathname = usePathname() || "/home";
   const { user } = useSessionStore();
   const visibleKeys = useMemo(() => new Set(visibleModules(user, FACILITY_MODULES).map((module) => module.key)), [user]);
-  const visibleItems = useMemo(() => items.filter((item) => visibleKeys.has(item.key)), [items, visibleKeys]);
+  const visibleItems = useMemo(() => items.filter((item) => item.key === "home" || visibleKeys.has(item.key)), [items, visibleKeys]);
   const pages = useMemo(() => [
     visibleItems.filter((item) => PAGE_ONE_KEYS.includes(item.key)),
     visibleItems.filter((item) => PAGE_TWO_KEYS.includes(item.key)),

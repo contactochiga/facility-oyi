@@ -51,7 +51,7 @@ const mocks = {
   "@/services/pushRegistrationService":{cleanupFacilityPushRegistration:noop,ensureFacilityPushRegistration:noop},
   "@/services/authService":{authService:{myContext:profile}},
   "@/services/facilityRealtime":{connectFacilityRealtime() {sockets++;}, disconnectFacilityRealtime() {closes++;}},
-  "next/navigation":{useRouter:()=>({replace:noop}),usePathname:()=>"/overview"},
+  "next/navigation":{useRouter:()=>({replace:noop}),usePathname:()=>"/home"},
 };
 runInNewContext(outputText, {exports:module.exports,require:id=>mocks[id]??{}});
 function render() {slot=0; module.exports.default({children:null});}
