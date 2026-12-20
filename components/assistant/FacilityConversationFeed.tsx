@@ -1,6 +1,7 @@
 "use client";
 
 import { ChevronRight, Copy, ThumbsUp, Volume2 } from "lucide-react";
+import { isFacilityDecisionAction, type FacilityDecision } from "@/lib/facilityConversationConfirmation";
 import type { FacilityChatMessage } from "@/store/useFacilityConversationStore";
 
 type ConversationAction = Record<string, any>;
@@ -63,25 +64,25 @@ function CardStack({
 function OperatingStatus({ execution }: { execution?: Record<string, any> }) {
   const results = Array.isArray(execution?.results) ? execution.results : [];
   const first = results[0] || {};
-  const rawStatus = String(first.status || "").replace(/_/g, " ");
+  const rawStatus = String(first.status || "").trim().toLowerCase().replace(/[_-]+/g, " ");
   if (!rawStatus) return null;
 
-  const status = /denied/.test(rawStatus)
-    ? "Action not available"
-    : /failed|error/.test(rawStatus)
-      ? "Action could not be completed"
-      : /confirmation|pending/.test(rawStatus)
-        ? "Confirmation needed"
-        : /executed|success/.test(rawStatus)
-          ? "Action completed"
-          : "Action update";
+  const denied = /\b(?:denied|restricted|not authorized|not authorised)\b/.test(rawStatus);
+  const failed = /\b(?:failed|error|not executed|not completed)\b/.test(rawStatus);
+  const verificationPending = /\b(?:pending verification|verification pending|provider accepted|awaiting verification)\b/.test(rawStatus);
+  const needsConfirmation = /^(?:pending confirmation|awaiting confirmation|approval required|pending approval)$/.test(rawStatus);
+  const completed = /^(?:executed|success|succeeded|completed|verified)$/.test(rawStatus);
+  const status = denied ? "Action not available"
+    : failed ? "Action could not be completed"
+      : verificationPending ? "Verification pending"
+        : needsConfirmation ? "Confirmation needed"
+          : completed ? "Action completed" : "Action update";
 
-  const tone =
-    /denied|failed|error/.test(status)
-      ? "border-rose-300/15 bg-rose-400/[0.055] text-rose-50/80"
-      : /confirmation|pending/.test(status)
-        ? "border-amber-300/16 bg-amber-400/[0.06] text-amber-50/82"
-        : "border-sky-300/14 bg-sky-400/[0.055] text-sky-50/82";
+  const tone = denied || failed
+    ? "border-rose-300/15 bg-rose-400/[0.055] text-[var(--ink)]"
+    : needsConfirmation || verificationPending
+      ? "border-amber-300/16 bg-amber-400/[0.06] text-[var(--ink)]"
+      : "border-sky-300/14 bg-sky-400/[0.055] text-[var(--ink)]";
 
   return (
     <div className={`mt-3 rounded-[20px] border p-3 ${tone}`}>
@@ -98,7 +99,7 @@ function AccountabilityStrip({ execution }: { execution?: Record<string, any> })
     ["Origin", first.origin || first.executionSource || first.source],
     ["Initiator", first.initiatorType || first.actorRole || first.actor],
     ["Provider", first.provider],
-    ["Approval", first.approvedBy ? `Approved by ${first.approvedBy}` : first.approvalRequired ? "Required" : "Not required"],
+    ["Approval", first.approvedBy ? `Approved by ${first.approvedBy}` : first.approvalRequired === true ? "Required" : first.approvalRequired === false ? "Not required" : null],
     ["Trust", typeof first.trustScore === "number" ? `${Math.round(first.trustScore * 100)}%` : null],
   ].filter(([, value]) => value);
 
@@ -114,44 +115,30 @@ function AccountabilityStrip({ execution }: { execution?: Record<string, any> })
   );
 }
 
-// PHASE 3 (Milestone 1) -- oyiService.chat() has always parsed
-// confirmations/approvalRequired/requiresConfirmation from the same
-// canonical /oyi/runtime/conversation response every other part of this
-// feed already renders; nothing ever displayed them before. Confirming
-// or cancelling re-sends a plain "confirm"/"cancel" message through the
-// exact same sendMessage() -> oyiService.chat() call as typing it would --
-// no second execution path, no new endpoint.
 function ConfirmationPrompt({
   message,
-  onAction,
+  current,
+  onDecision,
 }: {
   message: FacilityChatMessage;
-  onAction: (action: ConversationAction) => void;
+  current: boolean;
+  onDecision?: (id: string, decision: FacilityDecision) => void;
 }) {
   if (!message.requiresConfirmation && !message.approvalRequired && !message.confirmations?.length) return null;
   const detail = message.confirmations?.[0];
   return (
     <div className="mt-3 rounded-[20px] border border-amber-300/16 bg-amber-400/[0.06] p-3">
-      <div className="text-[10px] font-medium uppercase tracking-[0.18em] text-amber-50/82">
-        {message.approvalRequired ? "Approval required" : "Confirmation needed"}
+      <div className="text-xs font-medium text-amber-700 dark:text-amber-100">
+        {current ? "Confirmation needed" : "Approval or confirmation was requested"}
       </div>
-      {detail?.summary || detail?.label ? <p className="mt-1 text-xs leading-5 text-amber-50/90">{String(detail.summary || detail.label)}</p> : null}
-      <div className="mt-2.5 flex gap-2">
-        <button
-          type="button"
-          onClick={() => onAction({ type: "confirm_reply", reply: "confirm" })}
-          className="rounded-full border border-emerald-300/20 bg-emerald-400/10 px-3 py-1.5 text-[11px] font-medium text-emerald-100/90 transition active:scale-95"
-        >
-          Confirm
-        </button>
-        <button
-          type="button"
-          onClick={() => onAction({ type: "confirm_reply", reply: "cancel" })}
-          className="rounded-full border border-white/[0.1] bg-white/[0.04] px-3 py-1.5 text-[11px] font-medium text-zinc-300 transition active:scale-95"
-        >
-          Cancel
-        </button>
-      </div>
+      {detail?.summary || detail?.label ? <p className="mt-1 text-xs leading-5 text-zinc-400">{String(detail.summary || detail.label)}</p> : null}
+      {current && onDecision ? <>
+        <p className="mt-1 text-xs text-zinc-400">Choose a reply, then review it before sending.</p>
+        <div className="mt-2.5 flex gap-2">
+          <button type="button" onClick={() => onDecision(message.id, "confirm")} className="min-h-9 rounded-full border border-sky-500/25 px-3 text-xs text-sky-700 dark:text-sky-100">Draft confirmation</button>
+          <button type="button" onClick={() => onDecision(message.id, "cancel")} className="min-h-9 rounded-full border border-slate-500/20 px-3 text-xs text-zinc-400">Draft cancellation</button>
+        </div>
+      </> : null}
     </div>
   );
 }
@@ -163,7 +150,7 @@ function SuggestedActions({
   actions?: Array<Record<string, any>>;
   onAction: (action: ConversationAction) => void;
 }) {
-  const rows = (actions || []).filter((action) => action?.label);
+  const rows = (actions || []).filter((action) => action?.label && (!isFacilityDecisionAction(action) || action.route));
   if (!rows.length) return null;
 
   return (
@@ -191,6 +178,8 @@ export default function FacilityConversationFeed({
   onSpeak,
   onHelpful,
   helpfulResponses,
+  activeConfirmationId,
+  onDecision,
   interactive = true,
   compact = false,
 }: {
@@ -201,6 +190,8 @@ export default function FacilityConversationFeed({
   onSpeak?: (content: string) => void;
   onHelpful?: (messageId: string) => void;
   helpfulResponses?: Record<string, boolean>;
+  activeConfirmationId?: string | null;
+  onDecision?: (id: string, decision: FacilityDecision) => void;
   interactive?: boolean;
   compact?: boolean;
 }) {
@@ -221,7 +212,7 @@ export default function FacilityConversationFeed({
                   <SuggestedActions actions={message.suggested_actions} onAction={onAction} />
                 </>
               ) : null}
-              {!mine && !message.pending ? <ConfirmationPrompt message={message} onAction={onAction} /> : null}
+              {!mine && !message.pending ? <ConfirmationPrompt message={message} current={message.id === activeConfirmationId} onDecision={onDecision} /> : null}
               {!mine && interactive && !message.pending ? (
                 <div className="mt-2.5 flex items-center gap-1.5 border-t border-white/[0.055] pt-2">
                   <button type="button" onClick={() => onCopy?.(message.content)} className="grid h-7 w-7 place-items-center rounded-full text-white/30 transition hover:bg-white/[0.055] hover:text-white/72 active:scale-95" aria-label="Copy Oyi response">
