@@ -14,5 +14,4 @@ assert.match(page, /data-community-surface/);
 assert.match(page, /bg-\[var\(--card\)\]/);
 assert.doesNotMatch(page, /<OisCard|<FacilityMetricCard|bg-zinc-950/);
 assert.match(page, /<OisDrawer appearance="workspace"/);
-assert.match(shell, /sharedComposer = securityWorkspace \|\| workspace === "community"/);
-assert.match(shell, /sharedComposer \? context && <FacilityAssistantSheet dock/);
+assert.match(shell, /showWorkspaceDock && <FacilityAssistantSheet dock/);

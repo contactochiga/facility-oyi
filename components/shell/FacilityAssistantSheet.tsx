@@ -10,6 +10,7 @@ import FacilityConversationFeed from "@/components/assistant/FacilityConversatio
 import { useSpeechComposer } from "@/hooks/useSpeechComposer";
 import { useViewportDockLayout } from "@/hooks/useViewportDockLayout";
 import { deriveFacilityOperationalObject } from "@/services/operationalObjectContext";
+import { facilityAssistantFilters, isFacilityAssistantPageLink } from "@/lib/facilityAssistantRoutes";
 import { useContextStore } from "@/store/useContextStore";
 import { useFacilityAssistantStore } from "@/store/useFacilityAssistantStore";
 import { getFacilityConversationScopeKey, useFacilityConversationStore, type FacilityChatMessage } from "@/store/useFacilityConversationStore";
@@ -51,11 +52,15 @@ export default function FacilityAssistantSheet({ inline = false, dock = false }:
   const voice = useSpeechComposer(setInput);
   const { viewportHeight, keyboardInset } = useViewportDockLayout({ active: shown && !needsVerifiedScope, dockRef: composerRef, lockDocument: !needsVerifiedScope });
 
-  const pageFilters = useMemo(() => Object.fromEntries(Array.from(searchParams.entries()).slice(0, 12)), [searchParams]);
+  const pageFilters = useMemo(() => facilityAssistantFilters(searchParams), [searchParams]);
+  const safeParams = useMemo(() => new URLSearchParams(pageFilters), [pageFilters]);
+  const scopedActiveContext = !inline && activeContext?.route.split(/[?#]/, 1)[0] === pathname &&
+    activeContext.scope.estate_id === context?.estate_id ? activeContext : null;
   const moduleContext = useMemo(() => pathname.replace(/^\//, "").split("/")[0] || "home", [pathname]);
-  const operationalObject = useMemo(() => deriveFacilityOperationalObject({ module: moduleContext, pathname, estate_id: context?.estate_id || (user as any)?.estate_id || null, home_id: context?.home_id || null, searchParams }), [context?.estate_id, context?.home_id, moduleContext, pathname, searchParams, user]);
+  const operationalObject = useMemo(() => deriveFacilityOperationalObject({ module: moduleContext, pathname, estate_id: context?.estate_id || (user as any)?.estate_id || null, home_id: context?.home_id || null, searchParams: safeParams }), [context?.estate_id, context?.home_id, moduleContext, pathname, safeParams, user]);
   const activeOperationalObject = useMemo(() => {
-    const object = inline ? null : activeContext?.selected_subobject || activeContext?.primary_object;
+    const activeContext = scopedActiveContext;
+    const object = activeContext?.selected_subobject || activeContext?.primary_object;
     if (!activeContext || !object) return null;
     return {
       object_type: object.object_type, canonical_id: object.canonical_id, label: object.label,
@@ -65,13 +70,13 @@ export default function FacilityAssistantSheet({ inline = false, dock = false }:
       source_module: activeContext.primary_object?.source_module || activeContext.module,
       metadata: { active_context: { context_id: activeContext.context_id, context_version: activeContext.context_version, source: activeContext.source }, visible_state: activeContext.visible_state },
     };
-  }, [activeContext, inline]);
+  }, [scopedActiveContext]);
   const pending = messages.find((message) => message.pending);
 
   useEffect(() => {
     if (!inline && searchParams.get("oyi") === "open" && !open) openAssistant();
   }, [inline, open, openAssistant, searchParams]);
-  useEffect(() => { if (!inline && open && (!dock || focusHint)) setInput(focusHint || ""); }, [focusHint, open, inline, dock]);
+  useEffect(() => { if (!inline && open && (!dock || (focusHint && scopedActiveContext))) setInput(focusHint || ""); }, [focusHint, open, inline, dock, scopedActiveContext]);
   useEffect(() => {
     if (!shown || (needsVerifiedScope && !scopeKey)) return;
     void hydrate({ context, estateId: context?.estate_id || (user as any)?.estate_id || null, homeId: context?.home_id || null, userId: (user as any)?.id || null });
@@ -94,14 +99,14 @@ export default function FacilityAssistantSheet({ inline = false, dock = false }:
     if (!message || busy || (needsVerifiedScope && !inlineReady)) return;
     if (dock) openAssistant();
     setInput("");
-    await sendMessage({ message, context, estateId: context?.estate_id || (user as any)?.estate_id || null, homeId: context?.home_id || null, role: user?.role || null, module: moduleContext, page: pathname, route: pathname, filters: pageFilters, focusHint: inline ? null : focusHint || null, operationalObject: activeOperationalObject || operationalObject, activeIntelligenceContext: inline ? null : activeContext });
+    await sendMessage({ message, context, estateId: context?.estate_id || (user as any)?.estate_id || null, homeId: context?.home_id || null, role: user?.role || null, module: moduleContext, page: pathname, route: pathname, filters: pageFilters, focusHint: inline || !scopedActiveContext ? null : focusHint || null, operationalObject: activeOperationalObject || operationalObject, activeIntelligenceContext: scopedActiveContext });
   }
   function handleAction(action: Record<string, any>) {
     // PHASE 3 (Milestone 1): a Confirm/Cancel tap re-sends a plain reply
     // through the same conversation call as typing it -- no separate
     // execution path.
     if (action.type === "confirm_reply") { void send(String(action.reply || "confirm")); return; }
-    if (action.route) { closeAssistant(); router.push(String(action.route)); return; }
+    if (action.route) { if (isFacilityAssistantPageLink(action.route)) { closeAssistant(); router.push(action.route); } return; }
     if (action.prompt || action.label) void send(String(action.prompt || action.label));
   }
 

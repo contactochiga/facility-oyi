@@ -29,7 +29,6 @@ for (const permission of ["cameras.view", "visitors.manage", "devices.read", "es
 assert.ok(!registry.visibleModules({ permissions: ["wallets.read"] }, registry.FACILITY_MODULES).some(module => module.key === "security-access"));
 assert.match(compatibility, /redirect\("\/security-access"\)/);
 assert.match(shell, /aria-label="Security & Access sections"/);
-assert.match(shell, /sharedComposer \? context && <FacilityAssistantSheet dock/);
 assert.match(shell, /securityWorkspace && !securityChild && context/);
 assert.match(shell, /securityChild && securityBack\(\)/);
 assert.match(shell, /securityChild && securityBack\(true\)/);
@@ -53,3 +52,4 @@ assert.match(page, /aria-modal="true"/);
 assert.match(camera, /createCameraMediaReadClient/);
 assert.doesNotMatch(page, /rtsp:\/\/|storage_key|access_token|password|All clear/);
 console.log("Unified Facility Security & Access smoke passed.");
+assert.match(shell, /showWorkspaceDock && <FacilityAssistantSheet dock/);
