@@ -7,6 +7,7 @@ import { useSessionStore } from "@/store/useSessionStore";
 import { oyiService, type OperationalObject, type OyiChatResponse, type OyiThread, type OyiThreadMessage } from "@/services/oyiService";
 import type { OisContext } from "@/store/useContextStore";
 import type { FacilityActiveIntelligenceContext } from "@/store/useFacilityAssistantStore";
+import { bindFacilityDecision, type FacilityDecisionBinding } from "@/lib/facilityConversationConfirmation";
 
 export type FacilityChatMessage = {
   id: string;
@@ -35,6 +36,7 @@ type FacilityThreadSummary = {
 
 type SendArgs = {
   message: string;
+  decisionBinding?: FacilityDecisionBinding | null;
   context?: OisContext | null;
   estateId?: string | null;
   homeId?: string | null;
@@ -216,8 +218,16 @@ export const useFacilityConversationStore = create<ConversationState>()((set, ge
       set({ error: "This selection belongs to another estate. Open the record again before sending." });
       return null;
     }
-    const request = ++epoch;
     const requestedThread = get().threadId;
+    const candidate = args.decisionBinding;
+    const binding = candidate && args.route
+      ? bindFacilityDecision(get().messages, requestedThread, args.route, candidate.decision)
+      : null;
+    if (candidate && (message !== candidate.decision || !binding || candidate.workflow_id !== binding.workflow_id || candidate.action_id !== binding.action_id)) {
+      set({ error: "The pending action changed. Review the current proposal before sending." });
+      return null;
+    }
+    const request = ++epoch;
     const pendingId = id();
     set((state) => ({ busy: true, error: null, messages: [
       ...state.messages, { id: id(), role: "user", content: message },
@@ -231,6 +241,7 @@ export const useFacilityConversationStore = create<ConversationState>()((set, ge
         module: args.module || null,
         role: scope.context.role || null,
         thread_id: requestedThread,
+        decisionBinding: binding,
         context: scope.context,
         page: args.page,
         route: args.route,

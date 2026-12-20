@@ -6,7 +6,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { OyiComposer as SharedOyiComposer } from "oyi-interaction";
 import OyiInteractionShell from "@/components/oyi-shell/OyiInteractionShell";
 import type { OyiShellCapability, OyiShellMessage } from "@/components/oyi-shell/types";
-import { activeFacilityConfirmation, isFacilityDecisionAction, type FacilityDecision } from "@/lib/facilityConversationConfirmation";
+import { activeFacilityConfirmation, bindFacilityDecision, facilityDecisionForMessage, isFacilityDecisionAction, type FacilityDecision } from "@/lib/facilityConversationConfirmation";
 import FacilityConversationFeed from "@/components/assistant/FacilityConversationFeed";
 import { useSpeechComposer } from "@/hooks/useSpeechComposer";
 import { useViewportDockLayout } from "@/hooks/useViewportDockLayout";
@@ -112,16 +112,20 @@ export default function FacilityAssistantSheet({ inline = false, dock = false }:
     const message = value.trim();
     if (!message || busy || (needsVerifiedScope && !inlineReady)) return;
     const current = useFacilityConversationStore.getState();
-    if (decisionDraft && message.toLowerCase() === decisionDraft.decision &&
+    const decision = facilityDecisionForMessage(message);
+    if (decisionDraft && decision &&
       activeFacilityConfirmation(current.messages, current.threadId, pathname) !== decisionDraft.messageId) {
       setInput("");
       setDecisionDraft(null);
       return;
     }
+    const decisionBinding = decision ? bindFacilityDecision(
+      current.messages, current.threadId, pathname, decision, decisionDraft?.messageId,
+    ) : null;
     if (dock) openAssistant();
     setDecisionDraft(null);
     setInput("");
-    await sendMessage({ message, context, estateId: context?.estate_id || (user as any)?.estate_id || null, homeId: context?.home_id || null, role: user?.role || null, module: moduleContext, page: pathname, route: pathname, filters: pageFilters, focusHint: !scopedActiveContext ? null : focusHint || null, operationalObject: activeOperationalObject || operationalObject, activeIntelligenceContext: scopedActiveContext });
+    await sendMessage({ message: decisionBinding?.decision || message, decisionBinding, context, estateId: context?.estate_id || (user as any)?.estate_id || null, homeId: context?.home_id || null, role: user?.role || null, module: moduleContext, page: pathname, route: pathname, filters: pageFilters, focusHint: !scopedActiveContext ? null : focusHint || null, operationalObject: activeOperationalObject || operationalObject, activeIntelligenceContext: scopedActiveContext });
   }
   function handleAction(action: Record<string, any>) {
     if (action.route) { if (isFacilityAssistantPageLink(action.route)) { closeAssistant(); router.push(action.route); } return; }

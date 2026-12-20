@@ -1,6 +1,32 @@
 import type { FacilityChatMessage } from "@/store/useFacilityConversationStore";
 
 export type FacilityDecision = "confirm" | "cancel";
+export type FacilityDecisionBinding = {
+  workflow_id: string;
+  action_id: string;
+  decision: FacilityDecision;
+};
+
+export function facilityDecisionForMessage(message: string): FacilityDecision | null {
+  const match = /^(confirm|cancel)[.!]?$/i.exec(message.trim());
+  return match ? match[1].toLowerCase() as FacilityDecision : null;
+}
+
+export function bindFacilityDecision(
+  messages: readonly FacilityChatMessage[],
+  threadId: string | null,
+  route: string,
+  decision: FacilityDecision,
+  expectedMessageId?: string,
+): FacilityDecisionBinding | null {
+  const activeId = activeFacilityConfirmation(messages, threadId, route);
+  const latest = messages[messages.length - 1];
+  if (!activeId || (expectedMessageId && activeId !== expectedMessageId) || !latest?.execution) return null;
+  if (!latest.confirmations?.some(item => item?.capability_key === "facility.automations.event_rule.pause.confirmed" &&
+    item.workflow_id === latest.execution?.workflow_id && item.action_id === latest.execution?.action_id)) return null;
+  return { workflow_id: latest.execution.workflow_id, action_id: latest.execution.action_id, decision };
+}
+
 
 /** The backend owns workflow state. Never infer a usable decision from a badge or a restored transcript. */
 export function activeFacilityConfirmation(

@@ -18,7 +18,16 @@ const ctx = scopeStore(context());
 let list, read, chat;
 const module = {exports:{}};
 const require = createRequire(import.meta.url);
+// Evaluate the real confirmation helper: the VM does not resolve Next.js path aliases.
+const confirmationModule = { exports: {} };
+const confirmation = ts.transpileModule(fs.readFileSync("lib/facilityConversationConfirmation.ts", "utf8"), {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
+  reportDiagnostics: true,
+});
+assert.equal(confirmation.diagnostics.length, 0);
+runInNewContext(confirmation.outputText, { exports: confirmationModule.exports });
 const mocks = {
+  "@/lib/facilityConversationConfirmation": confirmationModule.exports,
   zustand:{create},
   "@/lib/auth":{isExpired:()=>false},
   "@/store/useSessionStore":{useSessionStore:session},
@@ -97,4 +106,39 @@ assert.equal(state().messages.length,0);
 assert.equal(state().threads.length,0);
 assert.equal(await state().sendMessage({message:"test",operationalObject:{estate_id:"estate-a"}}),null);
 assert.equal(calls.length,1);
+// Exercise the real scoped binding, not a stub of the helper.
+list = async () => ({ ok: true, threads: [row("rule-thread", "estate-b")] });
+read = async id => history(id, "estate-b");
+await state().hydrate({ force: true });
+await state().restoreThread("rule-thread");
+assert.equal(state().threadId, "rule-thread");
+const decisionIds = { workflow_id: "wf-test", action_id: "act-test" };
+chat = async args => {
+  calls.push(args);
+  return args.message === "confirm"
+    ? { thread_id: "rule-thread", reply: "Event rule paused." }
+    : {
+        thread_id: "rule-thread",
+        reply: "Review the event rule pause.",
+        requiresConfirmation: true,
+        execution: { ...decisionIds, status: "pending_confirmation" },
+        confirmations: [{ ...decisionIds, capability_key: "facility.automations.event_rule.pause.confirmed" }],
+        suggested_actions: [
+          { ...decisionIds, action_type: "approval" },
+          { ...decisionIds, action_type: "cancel" },
+        ],
+      };
+};
+const route = "/automation";
+await state().sendMessage({ message: 'Pause event rule "Work-order reminder"', route });
+const decisionBinding = { ...decisionIds, decision: "confirm" };
+assert.equal(await state().sendMessage({ message: "confirm", route: "/maintenance", decisionBinding }), null);
+assert.equal(await state().sendMessage({ message: "confirm", route, decisionBinding: { ...decisionBinding, action_id: "stale-action" } }), null);
+assert.equal(calls.length, 2, "A wrong route or stale action must never be sent");
+await state().sendMessage({ message: "confirm", route, decisionBinding });
+assert.equal(calls.length, 3);
+assert.equal(calls[2].thread_id, "rule-thread");
+assert.deepEqual({ ...calls[2].decisionBinding }, decisionBinding);
+assert.equal(await state().sendMessage({ message: "confirm", route, decisionBinding }), null);
+assert.equal(calls.length, 3, "A completed confirmation must not be sent again");
 console.log("Facility chat scope: wrong-scope threads, late hydration, rapid thread selection, session rollover, and duplicate Send all guarded.");
