@@ -11,6 +11,7 @@ for (const path of [
 ]) assert.match(read(path), /redirect\("\/home"\)/, path);
 assert.match(read("app/(protected)/first-run/page.tsx"), /router.replace\("\/home"\)/);
 assert.match(read("app/(protected)/layout.tsx"), /pathname \|\| "\/home"/);
+assert.ok(read("middleware.ts").includes('pathname === "/overview" || pathname === "/facility-intelligence"'));
 assert.match(read("middleware.ts"), /"\/home\/:path\*"/);
 assert.doesNotMatch(read("lib/moduleRegistry.ts"), /href: "\/overview"/);
 assert.doesNotMatch(read("components/navigation/mobileNavConfig.ts"), /href: "\/overview"/);

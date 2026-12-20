@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright-core");
 const browser = await chromium.launch({executablePath:process.env.CHROME_BINARY, headless:true});
-const app = process.env.FACILITY_FIXTURE_ORIGIN || "http://127.0.0.1:3503";
+const app = process.env.FACILITY_FIXTURE_ORIGIN || "http://localhost:3503";
 const api = "http://127.0.0.1:4497";
 const id = i => `1463e353-67f6-4156-a648-${String(i).padStart(12,"0")}`;
 const actor = id(1), estate = id(2), other = id(3), direct = id(4), bad = id(5);
