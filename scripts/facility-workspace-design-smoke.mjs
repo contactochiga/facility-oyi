@@ -53,4 +53,4 @@ assert.match(chrome, /window\.innerHeight - height - 8/);
 assert.match(chrome, /querySelectorAll<HTMLDetailsElement>\("details\.fcp-account\[open\]"\)/);
 assert.match(css, /\.fcp-more-panel\{position:fixed[^}]*overflow-y:auto/);
 assert.match(css, /\.fcp-rail \.fcp-account-menu\{bottom:4px/);
-assert.match(read("components/shell/FacilityAssistantSheet.tsx"), /Oyi Facility Operations[\s\S]*?inlineReady \? .*facilityGreeting/);
+assert.match(read("components/shell/FacilityAssistantSheet.tsx"), /inlineReady \? .*facilityGreeting.*firstName.*Oyi Facility Operations/);

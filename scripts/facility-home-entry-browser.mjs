@@ -47,12 +47,12 @@ try {
     const p=await bc.newPage();
     await p.goto(app+"/overview?mode=Twin");
     await p.waitForURL(url=>url.pathname==="/home");
-    await p.getByRole("group",{name:"Suggested questions"}).waitFor();
+    await p.getByRole("group",{name:"Conversation starters"}).waitFor();
     assert.equal(visited.filter(x=>x==="/facility/overview").length,0,"Dashboard feed must not load");
     assert.equal(visited.filter(x=>x==="/oyi/home/suggestions").length,0,"Do not call the Consumer-only feed");
     assert.equal(await p.getByText("Other estate",{exact:true}).count(),0);
     assert.equal(await p.getByRole("link",{name:"Overview",exact:true}).count(),0);
-    const choices=p.getByRole("group",{name:"Suggested questions"}).getByRole("button");
+    const choices=p.getByRole("group",{name:"Conversation starters"}).getByRole("button");
     assert.equal(await choices.count(), permissions.length>1?3:1);
     assert.equal(await choices.first().innerText(),"Show the latest community posts");
     const question=p.getByRole("textbox",{name:"Message Oyi"});
@@ -68,7 +68,7 @@ try {
     mismatched=true;
     await p.reload();
     await p.getByText("Facility chat requires verified facility context.").waitFor();
-    assert.equal(await p.getByRole("group",{name:"Suggested questions"}).count(),0);
+    assert.equal(await p.getByRole("group",{name:"Conversation starters"}).count(),0);
     assert.equal(await p.getByRole("textbox",{name:"Message Oyi"}).count(),0);
     await bc.close();
   }

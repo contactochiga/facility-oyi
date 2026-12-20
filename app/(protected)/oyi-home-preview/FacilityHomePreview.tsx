@@ -18,7 +18,7 @@ import { hasPermission } from "@/lib/oyiFoundation";
 import ConsumerIdentityOrb from "@/components/oyi-shell/ConsumerIdentityOrb";
 import FacilityAssistantSheet from "@/components/shell/FacilityAssistantSheet";
 import { getFacilityConversationScopeKey, useFacilityConversationStore } from "@/store/useFacilityConversationStore";
-import { Activity, ArrowLeft, Building2, ChevronDown, ChevronRight, Check, Plus, Ellipsis, LogOut, DoorOpen, FlaskConical, House, LayoutGrid, Menu, Settings, ShieldCheck, Users, Wallet, Wrench, X, Zap } from "lucide-react";
+import { Search, Activity, ArrowLeft, Building2, ChevronDown, ChevronRight, Check, Plus, Ellipsis, LogOut, DoorOpen, FlaskConical, House, LayoutGrid, Menu, Settings, ShieldCheck, Users, Wallet, Wrench, X, Zap } from "lucide-react";
 import { FACILITY_MODULES, facilityModuleForPath, visibleModules } from "@/lib/moduleRegistry";
 import { useContextStore } from "@/store/useContextStore";
 import { useSessionStore } from "@/store/useSessionStore";
@@ -170,7 +170,7 @@ function Preview({ context, modules, workspace, children }: {
   }
   const historyPanel = <><button className="fcp-new" type="button" disabled={!ready || busy} onClick={() => open(null)}><Plus size={18}/> New conversation</button>
     <h2>Conversations</h2>
-    <input aria-label="Search conversations" placeholder="Search conversations" value={search} onChange={event => setSearch(event.target.value)}/>
+    <label className="fcp-history-search"><Search size={15} aria-hidden="true"/><input aria-label="Search conversations" placeholder="Search conversations" value={search} onChange={event => setSearch(event.target.value)}/></label>
     <div className="fcp-history-groups">{historyGroups.some(group => group.items.length) ? historyGroups.map(({ label, items }) => items.length ? <section key={label}><h3>{label}</h3>{items.map(item => <button type="button" key={item.id} disabled={busy} className="fcp-thread" aria-current={item.id === threadId ? "true" : undefined} onClick={() => open(item.id)}>{item.title || "Conversation"}</button>)}</section> : null) : <p>{!ready ? "Verifying facility context…" : search.trim() ? "No matching conversations." : "No conversations for this facility."}</p>}</div>
   </>;
   const user = useSessionStore(state => state.user);

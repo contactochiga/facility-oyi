@@ -165,8 +165,6 @@
 .fcp .fcp-more-panel a{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 10px;border-radius:8px;color:var(--ink);font-size:13px}
 .fcp-more-panel a svg{flex:none}
 .fcp-rail .fcp-account-menu{bottom:4px;max-height:min(65dvh,410px);overflow-y:auto;overscroll-behavior:contain}
-.fcp-welcome>span{color:var(--muted);font-size:12px;font-weight:600;letter-spacing:.025em}
-.fcp-welcome h1{overflow-wrap:anywhere;max-width:100%}
 @media(min-width:1024px){
   .fcp-main>header>.fcp-brand{display:none}
   .fcp-main>header>.fcp-estate-picker{grid-column:2}
@@ -232,7 +230,40 @@
 .fcp .finance-metrics{background:var(--line)}
 .fcp .finance-metrics > div{background:var(--card)}
 
-/* Small optional chat starters, not a dashboard or a feed. */
-.fcp-home-starters{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:6px}
-.fcp .fcp-home-starters button,.fcp .fcp-context-recheck{min-height:40px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:var(--card);color:var(--ink);font-size:13px}
-.fcp .fcp-home-starters button:hover,.fcp .fcp-context-recheck:hover{background:var(--sel)}
+
+/* Consumer Home presentation with Facility's existing context and controls. */
+.fcp[data-home=true] .fcp-main>header{border-bottom:0}
+.fcp[data-home=true] .fcp-new{min-height:46px;border-radius:12px;background:transparent;font-size:16px}
+.fcp[data-home=true] .fcp-history-search{display:flex;align-items:center;gap:8px;min-height:38px;padding:0 10px;border:1px solid var(--line);border-radius:10px;color:var(--muted)}
+.fcp[data-home=true] .fcp-history-search svg{flex:none}
+.fcp[data-home=true] .fcp-history-search input{padding:0;border:0;background:transparent;font-size:13px}
+.fcp[data-home=true] .fcp-history-search input::placeholder{color:var(--muted)}
+.fcp[data-home=true] .oyi-shell-inline .oyi-shell-panel{background:radial-gradient(ellipse at 50% 35%,rgba(28,94,170,.08),transparent 60%),var(--bg)}
+.fcp[data-home=true] .oyi-shell-panel[data-welcome=true] .oyi-shell-viewport{display:flex;flex-direction:column}
+.fcp .fcp-welcome{width:min(100%,460px);margin:auto;display:flex;flex-direction:column;align-items:center;gap:14px;padding:8px 0;color:var(--ink)}
+.fcp-home-greeting{text-align:center;max-width:100%;overflow-wrap:anywhere}
+.fcp-home-greeting h1{font-size:clamp(22px,4.5vw,30px);font-weight:500;letter-spacing:-.035em;line-height:1.3;margin:0}
+.fcp-home-greeting p{font-size:clamp(15px,3vw,18px);color:var(--muted);margin:5px 0 0}
+.fcp-home-starters{display:grid;width:100%;gap:2px}
+.fcp .fcp-home-starters button{display:flex;width:100%;align-items:center;gap:10px;min-height:44px;padding:4px 12px;text-align:left;border:1px solid transparent;border-radius:12px;color:var(--ink);min-width:0}
+.fcp .fcp-home-starters button:hover{background:var(--sel)}
+.fcp-starter-icon{flex:0 0 32px;width:32px;height:32px;display:grid;place-items:center;border-radius:9px;background:var(--sel);color:var(--home-accent)}
+.fcp-home-starters strong{flex:1;min-width:0;overflow-wrap:anywhere;font-size:13px;font-weight:500;line-height:1.4}
+.fcp-starter-arrow{flex:none;color:var(--muted)}
+.fcp .fcp-context-recheck{min-height:40px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:var(--card);color:var(--ink);font-size:13px}
+.fcp .fcp-context-recheck:hover{background:var(--sel)}
+.fcp[data-home=true] .oyi-shell-inline .oyi-shell-composer{padding:8px;box-shadow:0 8px 30px rgba(0,0,0,.14)}
+.fcp[data-home=true] .oyi-shell-composer-wrap{align-items:center}
+.fcp[data-home=true] .oyi-shell-composer-wrap textarea::placeholder{color:var(--muted)}
+.fcp[data-home=true] .oyi-shell-composer :is(.oyi-shell-icon-button,.oyi-shell-send){width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.fcp[data-home=true] .oyi-shell-send[hidden]{display:none}
+.fcp[data-home=true] .oyi-shell-send:not(:disabled){background:var(--home-accent);color:var(--bg)}
+.fcp[data-home=true] .oyi-shell-send svg{transform:rotate(-90deg)}
+@media(min-width:1024px){
+  .fcp[data-home=true] .fcp-main>header{height:68px;min-height:68px}
+  .fcp[data-home=true] .oyi-shell-inline .oyi-shell-composer{margin-bottom:max(30px,env(safe-area-inset-bottom))}
+}
+@media(min-width:1024px) and (max-height:620px){
+  .fcp[data-home=true] .oyi-shell-inline .oyi-shell-composer{margin-bottom:max(16px,env(safe-area-inset-bottom))}
+}
+@media(max-height:560px){.fcp .fcp-welcome{gap:8px;padding:0}}
