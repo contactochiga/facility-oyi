@@ -176,11 +176,13 @@ export const useFacilityConversationStore = create<ConversationState>()((set, ge
       if (result.ok === false || !Array.isArray(result.threads)) throw new Error("Facility history unavailable");
       const threads = result.threads.filter(row => matchesThread(row, scope));
       const summaries = threads.map(row => ({ id: row.id, title: row.title, updated_at: row.updated_at, module: row.module }));
-      if (!threads.length) {
-        set({ threads: [], threadId: null, messages: [], hydratedFor: scope.key, loading: false });
+      // Load the sidebar on entry, not an unsolicited transcript. A refresh of
+      // an already-selected thread may retain it within this verified scope.
+      const threadId = threads.find(row => row.id === get().threadId)?.id;
+      if (!threadId) {
+        set({ threads: summaries, threadId: null, messages: [], hydratedFor: scope.key, loading: false });
         return;
       }
-      const threadId = (threads.find(row => row.id === get().threadId) || threads[0]).id;
       const history = await oyiService.getThreadMessages(threadId);
       if (!isCurrent(scope, request)) return;
       if (history.ok === false || !matchesThread(history.thread, scope, threadId) || !Array.isArray(history.messages)) {
