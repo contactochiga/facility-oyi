@@ -16,7 +16,7 @@ const sidebarContent = await readFile(new URL("../components/shell/SidebarConten
 const legacyRoute = await readFile(new URL("../app/(protected)/facility-intelligence/page.tsx", import.meta.url), "utf8");
 
 const expected = [
-  ["Overview", "/overview"], ["Buildings", "/estate-structure"],
+  ["Buildings", "/estate-structure"],
   ["Assets", "/hardware-devices"], ["Security & Access", "/security-access"], ["Utilities", "/services"],
   ["Maintenance", "/maintenance"],
   ["Community", "/community"], ["Finance", "/wallets"],
@@ -65,5 +65,5 @@ assert.match(sidebarContent, /min-h-9/);
 assert.match(sidebarContent, /size=\{16\}/);
 assert.doesNotMatch(sidebarContent, /shadow-\[0_12px_30px/);
 assert.doesNotMatch(sidebarContent, /h-7 w-7 shrink-0 items-center justify-center rounded-lg border/);
-assert.match(legacyRoute, /redirect\("\/overview\?oyi=open"\)/);
+assert.match(legacyRoute, /redirect\("\/home"\)/);
 console.log("Facility commercial shell smoke passed.");

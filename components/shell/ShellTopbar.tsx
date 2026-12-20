@@ -14,7 +14,6 @@ import { useSessionStore } from "@/store/useSessionStore";
 import { FACILITY_MODULES } from "@/lib/moduleRegistry";
 
 const DOMAIN_SUBTITLES: Record<string, string> = {
-  overview: "Real-time facility operations at a glance",
   "estate-structure": "Homes and building registry",
   "hardware-devices": "Asset registry and edge operations",
   "security-access": "Cameras, incidents and emergency operations",
@@ -40,7 +39,7 @@ export default function ShellTopbar({ actionsOnly = false, scoped = false }: { a
   useContextStore(); // Recompute the verified notification scope after context changes.
   const scopeKey = verifiedNotificationScope()?.key ?? null;
   const notificationId = useId();
-  const pathname = usePathname() || "/overview";
+  const pathname = usePathname() || "/home";
   const [openNotif, setOpenNotif] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const messageCount = useFacilityMessageInbox(canMessages).reduce((sum, item) => sum + facilityMessageUnread(item).total, 0);

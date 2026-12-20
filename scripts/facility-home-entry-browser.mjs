@@ -1,0 +1,79 @@
+// Run against an isolated Next server with NEXT_PUBLIC_API_URL=http://127.0.0.1:4497.
+// All requests except the local Next app are mocked or blocked.
+import assert from "node:assert/strict";
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || "playwright-core");
+const browser = await chromium.launch({executablePath:process.env.CHROME_BINARY, headless:true});
+const app = process.env.FACILITY_FIXTURE_ORIGIN || "http://127.0.0.1:3503";
+const api = "http://127.0.0.1:4497";
+const id = i => `1463e353-67f6-4156-a648-${String(i).padStart(12,"0")}`;
+const actor = id(1), estate = id(2), other = id(3), direct = id(4), bad = id(5);
+const all = ["support.read","visitors.manage","services.read","community.read","cameras.view"];
+const usr = {id:actor, role:"facility_manager", estate_id:estate, exp:2000000000};
+const token = `fixture.${Buffer.from(JSON.stringify(usr)).toString("base64url")}.fixture`;
+try {
+  for (const [width,theme,permissions] of [[1440,"light",all],[390,"dark",["community.read"]]]) {
+    const bc = await browser.newContext({viewport:{width,height:850},colorScheme:theme});
+    await bc.addCookies([{name:"oyi_facility_token",value:token,url:app}]);
+    await bc.addInitScript(({token,theme})=>{
+      localStorage.setItem("oyi_facility_token",token);
+      localStorage.setItem("oyi-facility-appearance",theme);
+    },{token,theme});
+    let mismatched=false, sends=0;
+    const visited=[];
+    const thread = {id:direct, module:"community", surface:"facility", estate_id:estate, home_id:null, title:"Scoped discussion"};
+    await bc.route("**/*", route=>{
+      const req=route.request(), url=new URL(req.url());
+      if(url.origin===app)return route.continue();
+      if(url.origin!==api)return route.abort();
+      const headers={"access-control-allow-origin":app,"access-control-allow-credentials":"true","access-control-allow-headers":"*","access-control-allow-methods":"GET, POST, OPTIONS"};
+      if(req.method()==="OPTIONS") return route.fulfill({status:204,headers});
+      const path=url.pathname;
+      visited.push(path);
+      let json={};
+      if(path==="/me/context") json={ok:true,user:usr};
+      else if(path==="/me/context/resolved") json={context:{actor_id:actor,surface:"facility",estate_id:mismatched?other:estate,home_id:null,role:usr.role,permissions,estate:{id:estate,name:"Fixture Facility"}}};
+      else if(path==="/oyi/threads") json={ok:true,threads:[thread,{...thread,id:bad,estate_id:other,module:"security",title:"Other estate"}]};
+      else if(path===`/oyi/threads/${direct}/messages`) json={ok:true,thread,messages:[]};
+      else if(path==="/oyi/runtime/conversation"&&req.method()==="POST"){
+        sends++;
+        const body=req.postDataJSON();
+        assert.equal(body.estate_id,estate);
+        assert.equal(body.module,"home");
+        assert.equal(body.message,"Show the latest community posts");
+        json={ok:true,response:{thread_id:direct,message:"Scoped fixture answer."}};
+      } else if(req.method()!=="GET") return route.fulfill({status:405,headers,json:{ok:false}});
+      return route.fulfill({json,headers});
+    });
+    const p=await bc.newPage();
+    await p.goto(app+"/overview?mode=Twin");
+    await p.waitForURL(url=>url.pathname==="/home");
+    await p.getByRole("group",{name:"Suggested questions"}).waitFor();
+    assert.equal(visited.filter(x=>x==="/facility/overview").length,0,"Dashboard feed must not load");
+    assert.equal(visited.filter(x=>x==="/oyi/home/suggestions").length,0,"Do not call the Consumer-only feed");
+    assert.equal(await p.getByText("Other estate",{exact:true}).count(),0);
+    assert.equal(await p.getByRole("link",{name:"Overview",exact:true}).count(),0);
+    const choices=p.getByRole("group",{name:"Suggested questions"}).getByRole("button");
+    assert.equal(await choices.count(), permissions.length>1?3:1);
+    assert.equal(await choices.first().innerText(),"Show the latest community posts");
+    const question=p.getByRole("textbox",{name:"Message Oyi"});
+    await choices.first().click();
+    assert.equal(sends,0,"Filling a suggestion cannot send it");
+    assert.equal(await question.inputValue(),"Show the latest community posts");
+    await p.getByRole("button",{name:"Send message",exact:true}).click();
+    await p.getByText("Scoped fixture answer.",{exact:true}).waitFor();
+    assert.equal(sends,1);
+    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth <= innerWidth+2));
+    await p.goto(app+"/facility-intelligence");
+    await p.waitForURL(url=>url.pathname==="/home");
+    mismatched=true;
+    await p.reload();
+    await p.getByText("Facility chat requires verified facility context.").waitFor();
+    assert.equal(await p.getByRole("group",{name:"Suggested questions"}).count(),0);
+    assert.equal(await p.getByRole("textbox",{name:"Message Oyi"}).count(),0);
+    await bc.close();
+  }
+  const unauth=await browser.newPage();
+  await unauth.goto(app+"/overview");
+  await unauth.waitForURL(url=>url.pathname==="/login");
+  console.log("Facility Home browser: redirects, permission/ranking, fill and single scoped reply, phone width, signed-out and wrong-estate fail-closed passed");
+} finally { await browser.close(); }

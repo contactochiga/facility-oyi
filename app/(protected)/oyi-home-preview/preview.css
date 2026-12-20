@@ -231,3 +231,8 @@
 /* Finance uses the same semantic surfaces as the Facility workspace. */
 .fcp .finance-metrics{background:var(--line)}
 .fcp .finance-metrics > div{background:var(--card)}
+
+/* Small optional chat starters, not a dashboard or a feed. */
+.fcp-home-starters{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:6px}
+.fcp .fcp-home-starters button,.fcp .fcp-context-recheck{min-height:40px;border:1px solid var(--line);border-radius:999px;padding:6px 12px;background:var(--card);color:var(--ink);font-size:13px}
+.fcp .fcp-home-starters button:hover,.fcp .fcp-context-recheck:hover{background:var(--sel)}

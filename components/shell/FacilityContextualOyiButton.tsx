@@ -6,7 +6,7 @@ import { useContextStore } from "@/store/useContextStore";
 import { type FacilityActiveIntelligenceContext, useFacilityAssistantStore } from "@/store/useFacilityAssistantStore";
 
 function moduleFromPath(pathname: string) {
-  return pathname.replace(/^\//, "").split("/")[0] || "overview";
+  return pathname.replace(/^\//, "").split("/")[0] || "home";
 }
 
 function starterFor(module: string, target?: string) {
@@ -16,7 +16,7 @@ function starterFor(module: string, target?: string) {
   if (/security-access/.test(module)) return `Summarize security conditions and response priorities for ${target || "this facility"}.`;
   if (/visitor|traffic/.test(module)) return `What is the access state for ${target || "this visitor/access queue"}?`;
   if (/digital-twin/.test(module)) return `Explain the selected digital twin object and active incidents.`;
-  if (/facility-intelligence|overview/.test(module)) return "Summarize current operational attention and safest next actions.";
+  if (/facility-intelligence|home/.test(module)) return "Summarize current operational attention and safest next actions.";
   return `Explain the current ${module.replace(/-/g, " ")} context.`;
 }
 
@@ -71,7 +71,7 @@ function contextFor(module: string, pathname: string, targetLabel: string | unde
 }
 
 export default function FacilityContextualOyiButton({ targetLabel, compact = false, contextOverride }: { targetLabel?: string; compact?: boolean; contextOverride?: FacilityActiveIntelligenceContext | null }) {
-  const pathname = usePathname() || "/overview";
+  const pathname = usePathname() || "/home";
   const search = useSearchParams();
   const facilityContext = useContextStore((state) => state.context);
   const openAssistant = useFacilityAssistantStore((state) => state.openAssistant);

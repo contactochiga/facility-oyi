@@ -102,7 +102,7 @@ export default function FirstRunPage() {
   }
 
   function skipToOverview() {
-    router.replace("/overview");
+    router.replace("/home");
   }
 
   return (

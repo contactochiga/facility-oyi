@@ -38,7 +38,7 @@ export default function ProtectedLayout({
     if (!hydrated) return;
     if (activeToken) return;
     const query = typeof window === "undefined" ? "" : window.location.search.replace(/^\?/, "");
-    const destination = `${pathname || "/overview"}${query ? `?${query}` : ""}`;
+    const destination = `${pathname || "/home"}${query ? `?${query}` : ""}`;
     router.replace(`/login?next=${encodeURIComponent(destination)}`);
   }, [activeToken, hydrated, pathname, router]);
 

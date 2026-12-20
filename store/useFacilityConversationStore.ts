@@ -35,6 +35,7 @@ type FacilityThreadSummary = {
   id: string;
   title?: string | null;
   updated_at?: string;
+  module?: string | null;
 };
 
 type SendArgs = {
@@ -73,7 +74,7 @@ function id() {
 
 function facilityProcessingLabel(module?: string | null) {
   const labels: Record<string, string> = {
-    overview: "Scanning facility…",
+    home: "Checking facility records…",
     "live-infrastructure": "Checking infrastructure…",
     "estate-structure": "Reviewing buildings…",
     "hardware-devices": "Reviewing assets…",
@@ -174,7 +175,7 @@ export const useFacilityConversationStore = create<ConversationState>()((set, ge
       if (!isCurrent(scope, request)) return;
       if (result.ok === false || !Array.isArray(result.threads)) throw new Error("Facility history unavailable");
       const threads = result.threads.filter(row => matchesThread(row, scope));
-      const summaries = threads.map(row => ({ id: row.id, title: row.title, updated_at: row.updated_at }));
+      const summaries = threads.map(row => ({ id: row.id, title: row.title, updated_at: row.updated_at, module: row.module }));
       if (!threads.length) {
         set({ threads: [], threadId: null, messages: [], hydratedFor: scope.key, loading: false });
         return;
@@ -257,7 +258,7 @@ export const useFacilityConversationStore = create<ConversationState>()((set, ge
         busy: false,
         threadId,
         threads: threadId
-          ? [{ id: threadId, title: message.slice(0, 96), updated_at: new Date().toISOString() }, ...state.threads.filter((thread) => thread.id !== threadId)].slice(0, 24)
+          ? [{ id: threadId, title: message.slice(0, 96), updated_at: new Date().toISOString(), module: args.module }, ...state.threads.filter((thread) => thread.id !== threadId)].slice(0, 24)
           : state.threads,
         messages: state.messages.map((item) =>
           item.id === pendingId

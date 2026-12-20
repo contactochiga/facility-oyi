@@ -8,14 +8,11 @@ export function LunaCommandHeader({ estateName }: { estateName: string }) {
   const router = useRouter();
   const { resetOverview, exploded, toggleExploded, interactionScope, setInteractionScope, selected } = useLunaTwinHost();
 
-  // Collapse semantics (Phase 9): this is an immersive mode of Facility
-  // OS, not a separate destination — returning should restore wherever
-  // the user actually came from (e.g. Overview's embedded Twin tab), not
-  // always land on a fixed page. Falls back to Overview, the primary
-  // embedded entry point, when there's no history to unwind.
+  // Return to the origin when navigating in-app; direct entries can go
+  // back to the existing Digital Twin workspace without the retired page.
   const collapse = () => {
     if (typeof window !== "undefined" && window.history.length > 1) router.back();
-    else router.push("/overview");
+    else router.push("/digital-twin");
   };
 
   return (
