@@ -58,7 +58,14 @@ export default function ProtectedLayout({
       if (!active || useSessionStore.getState().token !== activeToken) return;
       if (res?.ok && (res.user || res.profile)) {
         const profile = { ...(res.profile || {}), ...(res.user || {}) };
-        patchUser({ avatar_url: profile.avatar_url ?? null, profile_image_url: profile.profile_image_url ?? null, phone: profile.phone ?? null });
+        if (profile.id !== useSessionStore.getState().user?.id) return;
+        const fullName = typeof profile.full_name === "string" ? profile.full_name.trim() : "";
+        patchUser({
+          ...(fullName ? { full_name: fullName } : {}),
+          avatar_url: profile.avatar_url ?? null,
+          profile_image_url: profile.profile_image_url ?? null,
+          phone: profile.phone ?? null,
+        });
       }
     }).catch(() => { /* Optional profile enrichment must not break session bootstrap. */ });
     return () => { active = false; };
