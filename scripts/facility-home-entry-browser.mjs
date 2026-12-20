@@ -64,6 +64,21 @@ try {
     const choices=p.getByRole("group",{name:"Conversation starters"}).getByRole("button");
     assert.equal(await choices.count(), permissions.length>1?3:1);
     assert.equal(await choices.first().innerText(),"Show the latest community posts");
+    const rows = [
+      ["Show the latest community posts", "Community", "lucide-users"],
+      ...(permissions.length>1 ? [
+        ["Show visitor passes", "Security & Access", "lucide-shield-check"],
+        ["Show current maintenance requests", "Maintenance", "lucide-wrench"],
+      ] : []),
+    ];
+    if(width===390) await p.getByRole("button",{name:"Open menu",exact:true}).click();
+    for (const [prompt, domain, glyph] of rows) {
+      const starterIcon=p.locator(".fcp-home-starters button").filter({hasText:prompt}).locator(".fcp-starter-icon svg");
+      const sidebarIcon=p.locator(width===390?".fcp-drawer":".fcp-rail").getByRole("link",{name:domain,exact:true}).locator("svg");
+      assert.ok((await starterIcon.getAttribute("class")).split(" ").includes(glyph));
+      assert.equal((await sidebarIcon.getAttribute("class")).split(" ").includes(glyph),true);
+    }
+    if(width===390) await p.locator(".fcp-drawer").getByRole("button",{name:"Close menu",exact:true}).click();
     const question=p.getByRole("textbox",{name:"Message Oyi"});
     await choices.first().click();
     assert.equal(sends,0,"Filling a suggestion cannot send it");

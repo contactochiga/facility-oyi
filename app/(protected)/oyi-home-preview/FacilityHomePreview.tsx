@@ -18,12 +18,12 @@ import { hasPermission } from "@/lib/oyiFoundation";
 import ConsumerIdentityOrb from "@/components/oyi-shell/ConsumerIdentityOrb";
 import FacilityAssistantSheet from "@/components/shell/FacilityAssistantSheet";
 import { getFacilityConversationScopeKey, useFacilityConversationStore } from "@/store/useFacilityConversationStore";
-import { Search, Activity, ArrowLeft, Building2, ChevronDown, ChevronRight, Check, Plus, Ellipsis, LogOut, DoorOpen, FlaskConical, House, LayoutGrid, Menu, Settings, ShieldCheck, Users, Wallet, Wrench, X, Zap } from "lucide-react";
+import { Search, ArrowLeft, Building2, ChevronDown, ChevronRight, Check, Plus, Ellipsis, LogOut, House, Menu, Settings, X } from "lucide-react";
 import { FACILITY_MODULES, facilityModuleForPath, visibleModules } from "@/lib/moduleRegistry";
 import { useContextStore } from "@/store/useContextStore";
 import { useSessionStore } from "@/store/useSessionStore";
 
-const icons = { "estate-structure": Building2, "hardware-devices": LayoutGrid, "security-access": ShieldCheck, utilities: Zap, "environment-sensors": FlaskConical, "traffic-mobility": DoorOpen, maintenance: Wrench, community: Users, wallets: Wallet, automation: Zap, "facility-administration": Settings };
+import { facilityWorkspaceIcon } from "@/lib/facilityWorkspaceIcons";
 const prime = ["hardware-devices", "security-access", "community", "wallets", "maintenance"];
 const path = "/home";
 
@@ -78,7 +78,7 @@ function DesktopMore({ modules, active }: { modules: typeof FACILITY_MODULES; ac
     {position && <div ref={panel} id="facility-more-panel" aria-label="Additional workspaces" className="fcp-more-panel" style={position} onBlur={event => {
       if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== trigger.current) setPosition(null);
     }}>{modules.map(item => {
-      const Icon = icons[item.key as keyof typeof icons] ?? Activity;
+      const Icon = facilityWorkspaceIcon(item.key);
       return <Link key={item.key} href={item.href} aria-current={active === item.key ? "page" : undefined} onClick={() => { setPosition(null); trigger.current?.focus(); }}><Icon size={18}/><span>{item.label}</span></Link>;
     })}</div>}
   </>;
@@ -152,7 +152,7 @@ function Preview({ context, modules, workspace, children }: {
   const workspaceLinks = (compact = false) => <nav aria-label="Facility workspaces" className={compact ? "fcp-icons" : "fcp-domains"}>
     <Link href={path} onClick={() => setNavOpen(false)} aria-current={pathname === path ? "page" : undefined} title="Home" aria-label="Home"><House size={20}/>{!compact && "Home"}</Link>
     {prime.flatMap(key => modules.filter(item => item.key === key)).map(item => {
-      const Icon = icons[item.key as keyof typeof icons] ?? Activity;
+      const Icon = facilityWorkspaceIcon(item.key);
       return <Link key={item.key} href={item.href} onClick={() => setNavOpen(false)} title={item.label} aria-label={item.label} aria-current={currentModule?.key === item.key ? "page" : undefined}><Icon size={20}/>{!compact && item.label}</Link>;
     })}
     {moreWorkspaces.length > 0 && (compact ? <DesktopMore modules={moreWorkspaces} active={currentModule?.key} /> : <details><summary title="More workspaces"><Ellipsis size={20}/> More</summary><div>{moreWorkspaces.map(item => <Link key={item.key} href={item.href} onClick={() => setNavOpen(false)} aria-current={currentModule?.key === item.key ? "page" : undefined}>{item.label}</Link>)}</div></details>)}

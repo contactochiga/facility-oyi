@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUpRight, Bell, ChevronDown, ChevronRight, DoorOpen, Mic, Plus, Volume2, VolumeX, Wrench } from "lucide-react";
+import { ArrowUpRight, ChevronDown, ChevronRight, Mic, Plus, Volume2, VolumeX } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { OyiComposer as SharedOyiComposer } from "oyi-interaction";
 import OyiInteractionShell from "@/components/oyi-shell/OyiInteractionShell";
@@ -17,7 +17,7 @@ import { getFacilityConversationScopeKey, useFacilityConversationStore, type Fac
 import { useSessionStore } from "@/store/useSessionStore";
 import { facilityHomeStarters } from "@/lib/facilityHomeStarters";
 
-const starterIcons = { maintenance: Wrench, access: DoorOpen, community: Bell } as const;
+import { facilityWorkspaceIcon } from "@/lib/facilityWorkspaceIcons";
 
 function facilityGreeting() {
   const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
@@ -163,7 +163,7 @@ export default function FacilityAssistantSheet({ inline = false, dock = false }:
         <p>{error || (inlineReady ? "What would you like to do?" : "Verifying facility context…")}</p>
       </div>
       {starters.length > 0 && <div className="fcp-home-starters" role="group" aria-label="Conversation starters">{starters.map(item => {
-        const Icon = starterIcons[item.key];
+        const Icon = facilityWorkspaceIcon(item.domain);
         return <button type="button" key={item.key} onClick={() => chooseStarter(item.prompt)}>
           <span className="fcp-starter-icon" aria-hidden="true"><Icon size={17} /></span>
           <strong>{item.prompt}</strong><ChevronRight className="fcp-starter-arrow" size={15} aria-hidden="true" />
