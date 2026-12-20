@@ -20,6 +20,16 @@ import { facilityHomeStarters } from "@/lib/facilityHomeStarters";
 
 import { facilityWorkspaceIcon } from "@/lib/facilityWorkspaceIcons";
 
+function facilityGreetingName(fullName?: string, estateNames: readonly (string | null | undefined)[] = []) {
+  const name = typeof fullName === "string" ? fullName.trim() : "";
+  if (!name) return "";
+  const matchKey = (value: string) => value.normalize("NFKC").toLowerCase().replace(/\s+/gu, "");
+  // A shared facility identity should read as its full label, not a person's first name.
+  return estateNames.some(estate => typeof estate === "string" && matchKey(estate) === matchKey(name))
+    ? name
+    : name.split(/\s+/u)[0];
+}
+
 function facilityGreeting() {
   const hour = Number(new Intl.DateTimeFormat("en-GB", { timeZone: "Africa/Lagos", hour: "2-digit", hourCycle: "h23" }).format(new Date()));
   return hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
@@ -31,8 +41,8 @@ export default function FacilityAssistantSheet({ inline = false, dock = false }:
   const pathname = inline ? "/home" : currentPath;
   const searchParams = useSearchParams();
   const { user } = useSessionStore();
-  const firstName = user?.full_name?.trim().split(/\s+/)[0];
   const { context } = useContextStore();
+  const greetingName = facilityGreetingName(user?.full_name, [context?.estate?.name, ...(context?.available_estates ?? []).map(estate => estate.name)]);
   const { open, focusHint, source, activeContext, openAssistant, closeAssistant } = useFacilityAssistantStore();
   const { messages, threads, threadId, busy, loading, hydratedFor, error, hydrate, restoreThread, sendMessage } = useFacilityConversationStore();
   const shown = inline || dock || open;
@@ -179,7 +189,7 @@ export default function FacilityAssistantSheet({ inline = false, dock = false }:
     history={<div className="max-h-44 overflow-y-auto border-b border-white/[0.09] p-2.5"><p className="px-1.5 pb-1.5 text-[10px] uppercase tracking-[0.08em] text-zinc-400">Recent conversations</p>{threads.length ? <div className="space-y-1">{threads.map((thread) => <button key={thread.id} type="button" onClick={() => { void restoreThread(thread.id); setHistoryOpen(false); }} className="block w-full rounded-[4px] px-2 py-1.5 text-left text-[12px] text-zinc-300 hover:bg-white/[0.05]"><span className="block truncate">{thread.title || "Operational conversation"}</span></button>)}</div> : <p className="px-2 py-3 text-[12px] text-zinc-500">No saved conversations yet.</p>}</div>}
     emptyState={inline ? <section className="fcp-welcome" aria-label="Facility Home">
       <div className="fcp-home-greeting">
-        <h1>{inlineReady ? `${facilityGreeting()}${firstName ? `, ${firstName}` : ""}` : "Oyi Facility Operations"}</h1>
+        <h1>{inlineReady ? `${facilityGreeting()}${greetingName ? `, ${greetingName}` : ""}` : "Oyi Facility Operations"}</h1>
         <p>{error || (inlineReady ? "What would you like to do?" : "Verifying facility context…")}</p>
       </div>
       {starters.length > 0 && <div className="fcp-home-starters" role="group" aria-label="Conversation starters">{starters.map(item => {
