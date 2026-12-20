@@ -6,7 +6,7 @@ const app=process.env.FACILITY_FIXTURE_ORIGIN||"http://localhost:3504",api="http
 const id=i=>`1463e353-67f6-4156-a648-${String(i).padStart(12,"0")}`;
 const [estate,actor,home,thread,device]=[1,2,3,4,5].map(id);
 const permissions=["estates.read","homes.read","devices.read","devices.control","services.read","support.read","cameras.view","visitors.manage","wallets.read","community.read","notifications.read"];
-const user={id:actor,role:"estate_admin",estate_id:estate,permissions,exp:2000000000};
+const user={full_name:"Fixture Operator",id:actor,role:"estate_admin",estate_id:estate,permissions,exp:2000000000};
 const token=`fixture.${Buffer.from(JSON.stringify(user)).toString("base64url")}.fixture`;
 const site={id:estate,name:"Facility fixture"};
 const cabin={id:home,estate_id:estate,name:"Fixture home"};
@@ -15,7 +15,7 @@ const routes=["/alerts","/automation","/cameras","/community","/digital-twin","/
 
 async function walk(width){
   const ctx=await browser.newContext({viewport:{width,height:820},colorScheme:width===390?"dark":"light"});
-  const requests=[], mismatch={on:false}; 
+  const requests=[], mismatch={on:false};
   await ctx.addCookies([{name:"oyi_facility_token",value:token,url:app}]);
   await ctx.addInitScript(t=>localStorage.setItem("oyi_facility_token",t),token);
   await ctx.route("**/*",route=>{
@@ -82,8 +82,20 @@ async function walk(width){
     await page.waitForFunction(() => document.querySelector('.fcp-shared-oyi-dock textarea')?.value.includes("Device health"));
     assert.equal(requests.length,1,"Opening an inspection prompt never sends it");
     await page.goto(app+"/home");
-    await page.getByRole("textbox",{name:"Message Oyi",exact:true}).waitFor();
+    const landing=page.getByRole("region",{name:"Facility Home"});
+    const homeInput=page.getByRole("textbox",{name:"Message Oyi",exact:true});
+    await landing.getByRole("heading",{name:/^Good (morning|afternoon|evening), Fixture$/}).waitFor();
+    await landing.getByText("What would you like to do?",{exact:true}).waitFor();
+    assert.equal(await homeInput.getAttribute("placeholder"),"Write a message");
     assert.equal(await dock.count(),0);
+    const starter=landing.getByRole("button",{name:"Show current maintenance requests",exact:true});
+    const welcomeBox=await landing.boundingBox(), starterBox=await starter.boundingBox(), composerBox=await homeInput.boundingBox();
+    assert.ok(welcomeBox&&starterBox&&composerBox&&welcomeBox.x>=0&&welcomeBox.x+welcomeBox.width<=width&&starterBox.height>=44&&welcomeBox.y+welcomeBox.height<composerBox.y);
+    assert.equal(await page.getByRole("button",{name:"Send message",exact:true}).isVisible(),false);
+    await starter.click();
+    assert.equal(await homeInput.inputValue(),"Show current maintenance requests");
+    assert.equal(await page.getByRole("button",{name:"Send message",exact:true}).isEnabled(),true);
+    assert.equal(requests.length,1,"Home starter prepares a draft only");
     await page.goto(app+"/first-run");
     await page.getByRole("button",{name:"Skip for now"}).waitFor();
     assert.equal(await dock.count(),0);

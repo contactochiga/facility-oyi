@@ -8,10 +8,11 @@ function timer(seconds = 0) {
   return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 }
 
-export default function OyiComposer({ value, onChange, onSubmit, busy, disabled, capabilities = [], onStartVoice, voiceActive, voiceElapsed, voiceError, onStopVoice, onCancelVoice }: {
+export default function OyiComposer({ value, onChange, onSubmit, inline, busy, disabled, capabilities = [], onStartVoice, voiceActive, voiceElapsed, voiceError, onStopVoice, onCancelVoice }: {
   value: string;
   onChange: (value: string) => void;
   onSubmit: () => void;
+  inline?: boolean;
   busy?: boolean;
   disabled?: boolean;
   capabilities?: OyiShellCapability[];
@@ -85,11 +86,11 @@ export default function OyiComposer({ value, onChange, onSubmit, busy, disabled,
           }
         }}
         rows={1}
-        placeholder="Ask Oyi anything…"
+        placeholder={inline ? "Write a message" : "Ask Oyi anything…"}
         aria-label="Message Oyi"
       />
       {onStartVoice ? <button type="button" className="oyi-shell-icon-button" onClick={onStartVoice} disabled={busy || disabled} aria-label="Start voice input"><Mic /></button> : null}
-      <button type="button" className="oyi-shell-send" disabled={!canSend} onClick={onSubmit} aria-label="Send message"><SendHorizontal /></button>
+      <button type="button" className="oyi-shell-send" disabled={!canSend} hidden={inline && !value.trim()} onClick={onSubmit} aria-label="Send message"><SendHorizontal /></button>
       {voiceError ? <p className="oyi-shell-composer-error">{voiceError}</p> : null}
     </div>
   );

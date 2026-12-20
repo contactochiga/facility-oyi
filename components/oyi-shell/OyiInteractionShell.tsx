@@ -46,7 +46,7 @@ export default function OyiInteractionShell(props: OyiInteractionShellProps) {
   return (
     <div className={props.inline ? "oyi-shell-inline" : "oyi-shell-layer"} data-oyi-interaction-shell="true">
       {!props.inline && <button type="button" className="oyi-shell-dismiss" aria-label="Close Oyi" onClick={props.onClose} />}
-      <section ref={panelRef} id="facility-oyi-panel" className="oyi-shell-panel" style={props.panelStyle} role={props.inline ? "region" : "dialog"} aria-modal={props.inline ? undefined : true} aria-labelledby="facility-oyi-title">
+      <section ref={panelRef} id="facility-oyi-panel" className="oyi-shell-panel" data-welcome={props.inline && !visibleMessages.length ? "true" : undefined} style={props.panelStyle} role={props.inline ? "region" : "dialog"} aria-modal={props.inline ? undefined : true} aria-labelledby="facility-oyi-title">
         <header className="oyi-shell-header">
           {!props.inline && <span className="oyi-shell-avatar" aria-hidden="true"><Sparkles /></span>}
           <div className="min-w-0 flex-1">
@@ -66,7 +66,7 @@ export default function OyiInteractionShell(props: OyiInteractionShellProps) {
           {props.processingLabel ? <OyiProcessingRow label={props.processingLabel} icon={props.processingIcon} /> : null}
         </div>
         <form ref={props.composerRef} className="oyi-shell-composer" onSubmit={(event) => { event.preventDefault(); props.onSubmit(props.input); }}>
-          <OyiComposer value={props.input} onChange={props.onInputChange} onSubmit={() => props.onSubmit(props.input)} busy={props.busy} disabled={props.disabled} capabilities={props.capabilities} onStartVoice={props.onStartVoice} voiceActive={props.voiceActive} voiceElapsed={props.voiceElapsed} voiceError={props.voiceError} onStopVoice={props.onStopVoice} onCancelVoice={props.onCancelVoice} />
+          <OyiComposer inline={props.inline} value={props.input} onChange={props.onInputChange} onSubmit={() => props.onSubmit(props.input)} busy={props.busy} disabled={props.disabled} capabilities={props.capabilities} onStartVoice={props.onStartVoice} voiceActive={props.voiceActive} voiceElapsed={props.voiceElapsed} voiceError={props.voiceError} onStopVoice={props.onStopVoice} onCancelVoice={props.onCancelVoice} />
         </form>
       </section>
     </div>

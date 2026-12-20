@@ -1,4 +1,4 @@
-type Starter = { key: string; permission: string; prompt: string; modules: readonly string[] };
+type Starter = { key: "maintenance" | "access" | "community"; permission: string; prompt: string; modules: readonly string[] };
 
 // Navigation history can rank prompts, never supply prompt text or authorize a
 // capability. These are invitations to ask, not claims about live conditions.
