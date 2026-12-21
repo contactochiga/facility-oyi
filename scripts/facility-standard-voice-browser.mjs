@@ -58,7 +58,7 @@ sockets.on("connection",s=>{
 await new Promise((resolve,reject)=>{http.once("error",reject);http.listen(4407,"127.0.0.1",resolve);});
 await context.addInitScript(()=>{
   window.__fixtureMic=false;
-  Object.defineProperty(navigator.mediaDevices,"getUserMedia",{value:async()=>{window.__fixtureMic=true;return new MediaStream();}});
+  Object.defineProperty(navigator.mediaDevices,"getUserMedia",{value:async()=>{window.__fixtureMic=true;if(window.__denyMic)throw new DOMException("", "NotAllowedError");return new MediaStream();}});
   window.RTCPeerConnection=class {
     connectionState="new";remoteDescription=null;
     constructor(){window.__voicePeer=this;}
@@ -215,6 +215,23 @@ try {
   assert.ok(capRequests.length>priorCaps,"the receiver must revalidate before re-registering");
   assert.equal(registrations.length,3);
   assert.equal(starts.length,priorStarts,"re-arm must not redial");
+  const diagnostics=[];
+  page.on("console", message => { if(message.text().includes("[Facility voice]")) diagnostics.push(message.text()); });
+  await page.evaluate(()=>window.__denyMic=true);
+  active=id(75);
+  receiver.emit(wire+"incoming",{...incoming,callId:active});
+  await page.getByRole("button",{name:"Accept",exact:true}).click();
+  await page.getByText("Allow microphone access in your browser or device settings, then try again.",{exact:true}).waitFor();
+  assert.deepEqual(diagnostics,["[Facility voice] Audio setup failed: voice_microphone_denied"]);
+  assert.equal(await page.getByText("Ongoing",{exact:true}).count(),0);
+  await page.evaluate(()=>window.__denyMic=false);
+  await page.getByRole("button",{name:"Voice call",exact:true}).click();
+  await page.getByText("Ringing",{exact:true}).waitFor();
+  receiver.emit(wire+"state",{callId:active,threadId:threadA,homeId:homeA,state:"accepted",ice:{iceTransportPolicy:"all",iceServers:[]}});
+  await page.waitForFunction(()=>window.__voicePeer?.remoteDescription);
+  await page.evaluate(()=>{window.__voicePeer.connectionState="failed";window.__voicePeer.onconnectionstatechange();});
+  await page.getByText("Couldn’t establish the audio connection. Check your network and try again.",{exact:true}).waitFor();
+  assert.deepEqual(diagnostics,["[Facility voice] Audio setup failed: voice_microphone_denied","[Facility voice] Audio setup failed: voice_ice_setup_failed"]);
   await page.evaluate(()=>{
     Object.defineProperty(document,"visibilityState",{configurable:true,value:"hidden"});
     document.dispatchEvent(new Event("visibilitychange"));
