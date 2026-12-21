@@ -16,13 +16,8 @@
 //    real facility-role team member, not a shared channel.
 //  - Conversation assignment ("assigned to Utilities Team"). No
 //    assignee/team field exists on dm_threads. Omitted, not simulated.
-//  - Voice/video calling. Audited Ochiga-backend's telephony stack in
-//    full: Twilio has zero configured credentials, and more fundamentally
-//    there is no HTTP route a frontend can call to place a resident call
-//    at all (Backend's internal voice-dispatch pipeline is only invoked by
-//    internal Oyi AI/automation/goal machinery). The call control stays
-//    visible (matching the approved reference) but permanently disabled
-//    with an honest tooltip -- never wired to a fake success path.
+//  - PSTN and video calls. Standard foreground app-to-app voice is separate
+//    and gated by server authorization for the selected direct conversation.
 import { facilityMessageUnread } from "@/lib/facilityMessageUnread";
 
 import { useFacilityStandardVoice } from "@/components/messages/useFacilityStandardVoice";
@@ -534,7 +529,7 @@ export default function FacilityMessagesPage() {
                   <p className="truncate text-[10.5px] text-[var(--fm-muted)]">{activeHome ? `${activeHome.name || activeHome.unit || "Home"} · ` : ""}{activeThread.peer?.role ? String(activeThread.peer.role).replace(/_/g, " ") : "Resident"}</p>
                 </div>
                 <div className="flex items-center gap-1">
-                  {standardVoice.button || <button type="button" disabled title="Voice calling isn't available yet -- no telephony route exists for resident/team calls" className="grid h-8 w-8 cursor-not-allowed place-items-center rounded-md text-[var(--fm-muted)]" aria-label="Call (unavailable)"><Phone className="h-4 w-4" /></button>}
+                  {standardVoice.button || <button type="button" disabled title="Voice calling is not available in this conversation right now" className="grid h-8 w-8 cursor-not-allowed place-items-center rounded-md text-[var(--fm-muted)]" aria-label="Call (unavailable)"><Phone className="h-4 w-4" /></button>}
                   {activeThread.home_id ? (
                     <Link href="/estate-structure" title="View home" className="grid h-8 w-8 place-items-center rounded-md text-[var(--fm-muted)] hover:bg-[var(--fm-panel)] hover:text-[var(--fm-ink)]" aria-label="View home"><Building2 className="h-4 w-4" /></Link>
                   ) : null}

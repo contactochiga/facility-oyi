@@ -112,6 +112,12 @@ function HomeMessageShortcut({ thread }: { thread: ThreadLite }) {
   </Link>;
 }
 
+function HomeVoiceShortcut({ thread }: { thread: ThreadLite }) {
+  if (process.env.NEXT_PUBLIC_OYI_STANDARD_THREAD_VOICE !== "true") return null;
+  return <Link prefetch={false} href={homeConversationLink(thread)} title="Open resident call controls"
+    aria-label="Open resident call controls" className={styles.iconButton}><Phone className="size-4"/></Link>;
+}
+
 function HomeSummary({ home, rooms, members, roomRead, memberRead, sources, canViewUtilities, canReadMessages, actorId, conversation, onManageAccess, onManageRooms }: {
   home: HomeRecord; rooms: RoomRecord[]; members: HomeMembershipRow[]; roomRead?: ContextRead; memberRead?: ContextRead;
   sources: Record<string, string>; canViewUtilities: boolean; canReadMessages: boolean; actorId?: string; conversation?: ThreadLite | null; onManageAccess: () => void; onManageRooms: () => void;
@@ -135,7 +141,7 @@ function HomeSummary({ home, rooms, members, roomRead, memberRead, sources, canV
       <div className="min-w-0 flex-1"><p className="text-sm font-medium">{resident || (memberRead === "available" && !memberCount ? "No active resident" : "Resident details unavailable")}</p><p className="text-xs text-[var(--muted)]">{memberCount == null ? "Membership count unavailable" : `${memberCount} active member${memberCount === 1 ? "" : "s"}`}{primary?.role ? ` · ${primary.role}` : ""}</p></div>
       {contact ? <div className="flex items-center gap-1" aria-label="Resident communication">
         {conversation?.peer?.id === contact ? <HomeMessageShortcut thread={conversation}/> : <Link href="/messages" title="Open Messages" aria-label="Open Messages" className={styles.iconButton}><MessageSquare className="size-4"/></Link>}
-        <button type="button" disabled title="Calling is not available yet" aria-label="Call resident (unavailable)" className={`${styles.iconButton} cursor-not-allowed opacity-50`}><Phone className="size-4"/></button>
+        {conversation?.peer?.id === contact ? <HomeVoiceShortcut thread={conversation}/> : null}
       </div> : null}
       <button type="button" onClick={onManageAccess} className={styles.quiet}>Manage Access</button>
     </div>
@@ -362,7 +368,7 @@ export default function FacilityStructureWorkspace() {
           <span className={styles.homeStatus} data-occupied={occupancyReady && occupied(home)}>{occupancyLabel(home, occupancyReady)}</span>
           {expanded ? <ChevronDown className="size-4 shrink-0"/> : <ChevronRight className="size-4 shrink-0"/>}
         </button>
-        {conversation && !(expanded && primary?.users?.id === conversation.peer?.id) ? <HomeMessageShortcut thread={conversation}/> : null}
+        {conversation && !(expanded && primary?.users?.id === conversation.peer?.id) ? <><HomeMessageShortcut thread={conversation}/><HomeVoiceShortcut thread={conversation}/></> : null}
         <div className="relative">
           <button type="button" className={styles.iconButton} onClick={() => setMenuHome(menuOpen ? null : home.id)} aria-label={`More actions for ${home.name || "Home"}`} aria-expanded={menuOpen}><EllipsisVertical className="size-4"/></button>
           {menuOpen ? <div className={styles.homeMenu}>
