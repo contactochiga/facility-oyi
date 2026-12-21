@@ -206,6 +206,15 @@ try {
   await page.getByText("Received · Answered · 1:15",{exact:true}).waitFor();
   await page.getByText("Ready for voice calls",{exact:true}).waitFor();
   assert.equal(registrations.length,2);
+  const priorReceiver=receiver, priorStarts=starts.length, priorCaps=capRequests.length;
+  priorReceiver.disconnect(true);
+  await page.getByText("Ready for voice calls",{exact:true}).waitFor({state:"detached"});
+  await page.evaluate(()=>window.dispatchEvent(new Event("facility:realtime-connected")));
+  await page.getByText("Ready for voice calls",{exact:true}).waitFor();
+  assert.notEqual(receiver.id,priorReceiver.id);
+  assert.ok(capRequests.length>priorCaps,"the receiver must revalidate before re-registering");
+  assert.equal(registrations.length,3);
+  assert.equal(starts.length,priorStarts,"re-arm must not redial");
   await page.evaluate(()=>{
     Object.defineProperty(document,"visibilityState",{configurable:true,value:"hidden"});
     document.dispatchEvent(new Event("visibilitychange"));
