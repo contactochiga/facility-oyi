@@ -49,6 +49,7 @@ export type MaintenanceItem = {
   resident_rating?: number | null;
   resident_feedback?: string | null;
   metadata?: Record<string, any> | null;
+  communication?: { can_accept:boolean; can_message:boolean; can_call:false } | null;
 };
 
 export type MaintenanceUpdatePayload = {
@@ -74,6 +75,13 @@ function pickError(err: any, fallback: string) {
 }
 
 export const maintenanceService = {
+  async acceptCommunicationAssignment(id:string): Promise<void> {
+    await API.post(`/facility/maintenance/${encodeURIComponent(id)}/communication/accept`);
+  },
+  async openCommunicationThread(id:string): Promise<unknown> {
+    const response=await API.post(`/facility/maintenance/${encodeURIComponent(id)}/communication/thread`);
+    return response.data;
+  },
   async list(params?: { status?: string }): Promise<MaintenanceItem[]> {
     const res = await API.get("/facility/maintenance", {
       params: params?.status ? { status: params.status } : undefined,

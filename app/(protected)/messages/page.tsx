@@ -26,7 +26,7 @@
 import { facilityMessageUnread } from "@/lib/facilityMessageUnread";
 
 import { useFacilityStandardVoice } from "@/components/messages/useFacilityStandardVoice";
-import { homeConversation, isMaintenanceInboxThread, parseFacilityInboxRoute, verifiedMaintenanceInboxContext } from "@/lib/facilityInboxScope";
+import { exactFacilityInboxThread, isMaintenanceInboxThread, parseFacilityInboxRoute, verifiedMaintenanceInboxContext, type InboxShortcut } from "@/lib/facilityInboxScope";
 import { FACILITY_INBOX_CHANGED, useFacilityMessageInbox } from "@/services/useFacilityMessageInbox";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -179,7 +179,7 @@ export default function FacilityMessagesPage() {
   const [category, setCategory] = useState<Category>("all");
   const [search, setSearch] = useState("");
   const [residentFocus, setResidentFocus] = useState<string | null>(null);
-  const [shortcut, setShortcut] = useState<{ thread: string; estate: string; home: string; resident?: string } | null>(null);
+  const [shortcut, setShortcut] = useState<InboxShortcut | null>(null);
   useEffect(() => {
     // A local filter of the authorized inbox. Do not open a new thread,
     // send a message, or treat the URL as authority to read a home.
@@ -273,8 +273,7 @@ export default function FacilityMessagesPage() {
 
   useEffect(() => {
     if (!shortcut || user?.estate_id !== shortcut.estate) return;
-    const exact=shortcut.resident ? homeConversation(threads,shortcut.estate,shortcut.home,shortcut.resident)
-      : threads.find(t=>t.id===shortcut.thread&&t.estate_id===shortcut.estate&&t.home_id===shortcut.home&&t.kind==="direct");
+    const exact=exactFacilityInboxThread(threads,shortcut);
     if (exact?.id === shortcut.thread) { selectThread(exact.id); setShortcut(null); }
   }, [shortcut, threads, selectThread, user?.estate_id]);
 
@@ -298,6 +297,7 @@ export default function FacilityMessagesPage() {
 
   const activeMaintenanceContext = activeThread ? verifiedMaintenanceInboxContext(activeThread) : null;
   const threadCanWrite = canWrite && !activeMaintenanceContext?.historyOnly;
+  const threadCanAttach = threadCanWrite && !activeMaintenanceContext;
   const standardVoice = useFacilityStandardVoice(activeThread, canRead && !activeMaintenanceContext, loadMessages);
 
   useEffect(() => { void load(); }, [load]);
@@ -375,7 +375,7 @@ export default function FacilityMessagesPage() {
   }
 
   async function sendAttachment(file: File, mediaType: "image" | "file") {
-    if (!activeThreadId || !threadCanWrite) return;
+    if (!activeThreadId || !threadCanAttach) return;
     setError(null);
     try {
       const base64 = await readFileAsBase64(file);
@@ -599,8 +599,10 @@ export default function FacilityMessagesPage() {
               <div className="fm-composer border-t border-[var(--fm-line)] p-3">
                 <div className="fm-compose-row flex items-end gap-2">
                   <div className="flex gap-0.5">
+                    {threadCanAttach ? <>
                     <button type="button" title="Attach file" onClick={() => fileInputRef.current?.click()} disabled={!threadCanWrite} className="grid h-9 w-9 place-items-center rounded-md text-[var(--fm-muted)] hover:bg-[var(--fm-panel)] hover:text-[var(--fm-ink)] disabled:opacity-40"><Paperclip className="h-4 w-4" /></button>
                     <button type="button" title="Attach image" onClick={() => imageInputRef.current?.click()} disabled={!threadCanWrite} className="grid h-9 w-9 place-items-center rounded-md text-[var(--fm-muted)] hover:bg-[var(--fm-panel)] hover:text-[var(--fm-ink)] disabled:opacity-40"><ImageIcon className="h-4 w-4" /></button>
+                    </> : null}
                     <div className="relative">
                       <button type="button" title="Emoji" onClick={() => setEmojiOpen((v) => !v)} disabled={!threadCanWrite} className="grid h-9 w-9 place-items-center rounded-md text-[var(--fm-muted)] hover:bg-[var(--fm-panel)] hover:text-[var(--fm-ink)] disabled:opacity-40"><Smile className="h-4 w-4" /></button>
                       {emojiOpen && threadCanWrite ? (
