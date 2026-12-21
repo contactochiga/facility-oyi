@@ -12,3 +12,17 @@ export function homeConversationLink(thread: ThreadLite) {
     thread: thread.id, estate: thread.estate_id || "", home: thread.home_id || "", resident: thread.peer?.id || "",
   }).toString();
 }
+
+type InboxShortcut = { thread: string; estate: string; home: string; resident?: string };
+export function parseFacilityInboxRoute(value: string): {shortcut: InboxShortcut | null; residentFocus: string | null} {
+  const none = {shortcut:null,residentFocus:null};
+  const query = new URLSearchParams(value);
+  if (["thread","estate","home","resident"].some(key => query.getAll(key).length > 1)) return none;
+  const thread=query.get("thread"), estate=query.get("estate"), home=query.get("home"), resident=query.get("resident");
+  if (["thread","estate","home"].some(key=>query.has(key))) {
+    if (!thread || !estate || !home || ![thread,estate,home].every(id=>uuid.test(id)) ||
+        (resident !== null && !uuid.test(resident))) return none;
+    return {shortcut:{thread,estate,home,resident:resident ?? undefined},residentFocus:null};
+  }
+  return {shortcut:null,residentFocus:resident && uuid.test(resident) ? resident.toLowerCase() : null};
+}

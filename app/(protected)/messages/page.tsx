@@ -26,7 +26,7 @@
 import { facilityMessageUnread } from "@/lib/facilityMessageUnread";
 
 import { useFacilityStandardVoice } from "@/components/messages/useFacilityStandardVoice";
-import { homeConversation } from "@/lib/facilityInboxScope";
+import { homeConversation, parseFacilityInboxRoute } from "@/lib/facilityInboxScope";
 import { FACILITY_INBOX_CHANGED, useFacilityMessageInbox } from "@/services/useFacilityMessageInbox";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -187,15 +187,9 @@ export default function FacilityMessagesPage() {
     // A local filter of the authorized inbox. Do not open a new thread,
     // send a message, or treat the URL as authority to read a home.
     function readShortcut(value:string) {
-      const params=new URLSearchParams(value);
-      const id=params.get("resident");
-      const thread=params.get("thread"), estate=params.get("estate"), home=params.get("home");
-      const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-      if(thread&&estate&&home&&[thread,estate,home].every(v=>uuid.test(v))){
-        setShortcut({thread,estate,home,resident:id&&uuid.test(id)?id:undefined});
-        return;
-      }
-      if(id&&uuid.test(id))setResidentFocus(id.toLowerCase());
+      const {shortcut:target,residentFocus:focus}=parseFacilityInboxRoute(value);
+      setShortcut(target);
+      setResidentFocus(focus);
     }
     const pending=(event:Event)=>{const value=(event as CustomEvent)?.detail;if(typeof value==="string")readShortcut(value);};
     readShortcut(window.location.search);
@@ -329,16 +323,19 @@ export default function FacilityMessagesPage() {
   const residentPeople = useMemo(() => residents.filter((r) => !isFacilityRole(r.role)), [residents]);
   const facilityPeople = useMemo(() => residents.filter((r) => isFacilityRole(r.role)), [residents]);
 
+  const focusedThreads = useMemo(() =>
+    residentFocus ? threads.filter(thread => thread.kind === "direct" && thread.peer?.id?.toLowerCase() === residentFocus) : threads,
+  [threads, residentFocus]);
   const filteredThreads = useMemo(() => {
     const query = search.trim().toLowerCase();
-    let rows = residentFocus ? threads.filter(thread => thread.kind === "direct" && thread.peer?.id?.toLowerCase() === residentFocus) : threads;
+    let rows = focusedThreads;
     if (category === "residents") rows = rows.filter((t) => !isFacilityRole(t.peer?.role));
     else if (category === "facility_team") rows = rows.filter((t) => isFacilityRole(t.peer?.role));
     else if (category === "maintenance") rows = rows.filter((t) => isMaintenanceRole(t.peer?.role));
     else if (category === "security") rows = rows.filter((t) => isSecurityRole(t.peer?.role));
     if (query) rows = rows.filter((t) => nameOf(t.peer).toLowerCase().includes(query) || (t.last_message?.body || "").toLowerCase().includes(query));
     return rows;
-  }, [threads, category, search, residentFocus]);
+  }, [focusedThreads, category, search]);
 
   const totalUnread = useMemo(() => threads.reduce((sum, t) => sum + facilityMessageUnread(t).total, 0), [threads]);
   const homeMaintenance = useMemo(() => {
@@ -470,11 +467,11 @@ export default function FacilityMessagesPage() {
             </div> : null}
             <FacilitySectionSlot><nav className="fm-lanes" aria-label="Message filters">
               {CATEGORIES.map((item) => {
-                const count = item.key === "all" ? threads.length
-                  : item.key === "residents" ? threads.filter((t) => !isFacilityRole(t.peer?.role)).length
-                  : item.key === "facility_team" ? threads.filter((t) => isFacilityRole(t.peer?.role)).length
-                  : item.key === "maintenance" ? threads.filter((t) => isMaintenanceRole(t.peer?.role)).length
-                  : threads.filter((t) => isSecurityRole(t.peer?.role)).length;
+                const count = item.key === "all" ? focusedThreads.length
+                  : item.key === "residents" ? focusedThreads.filter((t) => !isFacilityRole(t.peer?.role)).length
+                  : item.key === "facility_team" ? focusedThreads.filter((t) => isFacilityRole(t.peer?.role)).length
+                  : item.key === "maintenance" ? focusedThreads.filter((t) => isMaintenanceRole(t.peer?.role)).length
+                  : focusedThreads.filter((t) => isSecurityRole(t.peer?.role)).length;
                 return (
                   <button
                     key={item.key}

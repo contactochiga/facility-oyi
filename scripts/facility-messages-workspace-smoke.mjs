@@ -114,3 +114,23 @@ for (const invalid of ["javascript:alert(0)", "data:image/svg+xml,bad", "//remot
   assert.deepEqual(urls({ avatar_url: invalid }), []);
 }
 console.log("Facility Message avatars accept real safe URLs and preserve the missing/invalid fallback.");
+
+const scopeSource = await readFile(new URL("../lib/facilityInboxScope.ts", import.meta.url), "utf8");
+const scopeExports = {};
+runInNewContext(ts.transpileModule(scopeSource, { compilerOptions: { module: ts.ModuleKind.CommonJS } }).outputText,
+  { exports: scopeExports, URLSearchParams });
+const {homeConversation, homeConversationLink, parseFacilityInboxRoute} = scopeExports;
+const id = suffix => "1463e353-67f6-4156-a648-" + String(suffix).padStart(12,"0");
+const row = {id:id(1),estate_id:id(2),home_id:id(3),kind:"direct",peer:{id:id(4)}};
+assert.equal(homeConversation([row],row.estate_id,row.home_id,row.peer.id),row);
+assert.equal(homeConversation([row],row.estate_id,id(5),row.peer.id),null,"another home with the same resident must not match");
+assert.equal(homeConversation([row,{...row,id:id(6)}],row.estate_id,row.home_id,row.peer.id),null,"ambiguous threads must not match");
+const search = new URL(homeConversationLink(row),"https://facility.invalid").search;
+assert.equal(parseFacilityInboxRoute(search).shortcut?.resident,row.peer.id);
+assert.equal(parseFacilityInboxRoute(search+"&resident="+id(5)).shortcut,null);
+assert.equal(parseFacilityInboxRoute(search.replace(row.peer.id,"malformed")).shortcut,null);
+assert.equal(parseFacilityInboxRoute("?thread="+row.id+"&resident="+row.peer.id).residentFocus,null,"partial exact route must not fall back to a wider resident search");
+assert.equal(parseFacilityInboxRoute("?resident="+row.peer.id).residentFocus,row.peer.id);
+assert.match(page,/category === "maintenance"\) rows = rows.filter\(\(t\) => isMaintenanceRole\(t.peer\?\.role\)\)/);
+assert.match(page,/item.key === "maintenance" \? focusedThreads\.filter/);
+console.log("Exact Buildings conversation routing and Maintenance lane counters use only the scoped shared inbox.");
