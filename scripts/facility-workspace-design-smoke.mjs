@@ -53,4 +53,6 @@ assert.match(chrome, /window\.innerHeight - height - 8/);
 assert.match(chrome, /querySelectorAll<HTMLDetailsElement>\("details\.fcp-account\[open\]"\)/);
 assert.match(css, /\.fcp-more-panel\{position:fixed[^}]*overflow-y:auto/);
 assert.match(css, /\.fcp-rail \.fcp-account-menu\{bottom:4px/);
-assert.match(read("components/shell/FacilityAssistantSheet.tsx"), /inlineReady \? .*facilityGreeting.*firstName.*Oyi Facility Operations/);
+const assistant = read("components/shell/FacilityAssistantSheet.tsx");
+assert.match(assistant, /const greetingName = facilityGreetingName\(user\?\.full_name, \[context\?\.estate\?\.name, \.\.\.\(context\?\.available_estates \?\? \[\]\)\.map\(estate => estate\.name\)\]\)/);
+assert.match(assistant, /inlineReady \? .*facilityGreeting\(\).*greetingName.*Oyi Facility Operations/);
