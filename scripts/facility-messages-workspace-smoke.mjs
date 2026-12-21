@@ -49,12 +49,14 @@ assert.doesNotMatch(page, /John Doe|Jane Smith|Estate Manager|Water Utility|Secu
 assert.match(page, /messagesService\.openDirect/);
 assert.doesNotMatch(page, /kind:\s*"group"|createGroupThread|createChannel/);
 
-// Telephony: audited and found to have no callable route at all (not
-// just missing credentials) -- the control stays visible but is
-// permanently disabled with an honest reason, never wired to a fake
-// success path.
-assert.match(page, /<Phone /);
-assert.match(page, /disabled title="Voice calling isn't available yet/);
+// Unavailable threads must not present a working handset. Buildings only
+// navigates to the exact DM; dialing remains an explicit in-thread action.
+assert.match(page, /standardVoice\.button \|\| <button type="button" disabled title="Voice calling is not available in this conversation right now"/);
+const buildings = await readFile(new URL("../components/buildings/FacilityStructureWorkspace.tsx", import.meta.url), "utf8");
+const shortcut = buildings.match(/function HomeVoiceShortcut[\s\S]+?(?=\nfunction HomeSummary)/)?.[0] || "";
+assert.match(shortcut, /NEXT_PUBLIC_OYI_STANDARD_THREAD_VOICE !== "true"/);
+assert.match(shortcut, /<Link prefetch=\{false\} href=\{homeConversationLink\(thread\)\} title="Open resident call controls"/);
+assert.doesNotMatch(shortcut, /\bonClick\b|\bstart\s*\(/);
 assert.doesNotMatch(page, /communicationRuntime|TwilioVoiceAdapter|\/calls["'`]|placeCall\(/);
 
 // Conversation assignment has no backing field on dm_threads and must
