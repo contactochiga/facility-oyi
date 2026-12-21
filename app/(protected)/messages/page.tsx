@@ -26,7 +26,7 @@
 import { facilityMessageUnread } from "@/lib/facilityMessageUnread";
 
 import { useFacilityStandardVoice } from "@/components/messages/useFacilityStandardVoice";
-import { homeConversation, parseFacilityInboxRoute } from "@/lib/facilityInboxScope";
+import { homeConversation, isMaintenanceInboxThread, parseFacilityInboxRoute, verifiedMaintenanceInboxContext } from "@/lib/facilityInboxScope";
 import { FACILITY_INBOX_CHANGED, useFacilityMessageInbox } from "@/services/useFacilityMessageInbox";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -81,9 +81,6 @@ const CATEGORIES: Array<{ key: Category; label: string }> = [
 
 function isFacilityRole(role?: string | null) {
   return /operator|staff|manager|facility|security|admin|owner/.test(String(role || "").toLowerCase());
-}
-function isMaintenanceRole(role?: string | null) {
-  return /maintenance/.test(String(role || "").toLowerCase());
 }
 function isSecurityRole(role?: string | null) {
   return /security/.test(String(role || "").toLowerCase());
@@ -299,7 +296,9 @@ export default function FacilityMessagesPage() {
     }
   }, [canRead]);
 
-  const standardVoice = useFacilityStandardVoice(activeThread, canRead, loadMessages);
+  const activeMaintenanceContext = activeThread ? verifiedMaintenanceInboxContext(activeThread) : null;
+  const threadCanWrite = canWrite && !activeMaintenanceContext?.historyOnly;
+  const standardVoice = useFacilityStandardVoice(activeThread, canRead && !activeMaintenanceContext, loadMessages);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { void loadMessages(activeThreadId); return () => { threadVersion.current++; }; }, [activeThreadId, loadMessages]);
@@ -331,9 +330,9 @@ export default function FacilityMessagesPage() {
     let rows = focusedThreads;
     if (category === "residents") rows = rows.filter((t) => !isFacilityRole(t.peer?.role));
     else if (category === "facility_team") rows = rows.filter((t) => isFacilityRole(t.peer?.role));
-    else if (category === "maintenance") rows = rows.filter((t) => isMaintenanceRole(t.peer?.role));
+    else if (category === "maintenance") rows = rows.filter(isMaintenanceInboxThread);
     else if (category === "security") rows = rows.filter((t) => isSecurityRole(t.peer?.role));
-    if (query) rows = rows.filter((t) => nameOf(t.peer).toLowerCase().includes(query) || (t.last_message?.body || "").toLowerCase().includes(query));
+    if (query) rows = rows.filter((t) => nameOf(t.peer).toLowerCase().includes(query) || (t.last_message?.body || "").toLowerCase().includes(query) || (verifiedMaintenanceInboxContext(t)?.label || "").toLowerCase().includes(query));
     return rows;
   }, [focusedThreads, category, search]);
 
@@ -364,7 +363,7 @@ export default function FacilityMessagesPage() {
   }
 
   async function send() {
-    if (!activeThreadId || !compose.trim() || !canWrite) return;
+    if (!activeThreadId || !compose.trim() || !threadCanWrite) return;
     const body = compose.trim();
     setCompose("");
     setSending(true);
@@ -376,7 +375,7 @@ export default function FacilityMessagesPage() {
   }
 
   async function sendAttachment(file: File, mediaType: "image" | "file") {
-    if (!activeThreadId || !canWrite) return;
+    if (!activeThreadId || !threadCanWrite) return;
     setError(null);
     try {
       const base64 = await readFileAsBase64(file);
@@ -470,7 +469,7 @@ export default function FacilityMessagesPage() {
                 const count = item.key === "all" ? focusedThreads.length
                   : item.key === "residents" ? focusedThreads.filter((t) => !isFacilityRole(t.peer?.role)).length
                   : item.key === "facility_team" ? focusedThreads.filter((t) => isFacilityRole(t.peer?.role)).length
-                  : item.key === "maintenance" ? focusedThreads.filter((t) => isMaintenanceRole(t.peer?.role)).length
+                  : item.key === "maintenance" ? focusedThreads.filter(isMaintenanceInboxThread).length
                   : focusedThreads.filter((t) => isSecurityRole(t.peer?.role)).length;
                 return (
                   <button
@@ -491,6 +490,7 @@ export default function FacilityMessagesPage() {
           </div>
           <div className="fm-list" aria-label="Conversations">
             {filteredThreads.map((thread) => {
+              const maintenanceContext = verifiedMaintenanceInboxContext(thread);
               const unreadCount = facilityMessageUnread(thread);
               const unread = unreadCount.total > 0;
               return (
@@ -507,6 +507,9 @@ export default function FacilityMessagesPage() {
                       <span className="shrink-0 text-[10px] text-[var(--fm-muted)]">{relativeLabel(thread.last_message_at)}</span>
                     </span>
                     <span className="mt-0.5 flex items-center justify-between gap-2">
+                      {maintenanceContext ? <span className="truncate text-[11px] font-medium text-[var(--fm-muted)]">
+                        {maintenanceContext.label}{maintenanceContext.historyOnly ? " · History only" : ""}
+                      </span> : null}
                       <span className="truncate text-[11px] text-[var(--fm-muted)]">{thread.last_message?.body || "No messages yet"}</span>
                       {unread ? <span className="grid h-4 min-w-4 shrink-0 place-items-center rounded-full bg-sky-700 px-1 text-[9px] font-semibold text-white">{unreadCount.total}</span> : null}
                     </span>
@@ -596,11 +599,11 @@ export default function FacilityMessagesPage() {
               <div className="fm-composer border-t border-[var(--fm-line)] p-3">
                 <div className="fm-compose-row flex items-end gap-2">
                   <div className="flex gap-0.5">
-                    <button type="button" title="Attach file" onClick={() => fileInputRef.current?.click()} disabled={!canWrite} className="grid h-9 w-9 place-items-center rounded-md text-[var(--fm-muted)] hover:bg-[var(--fm-panel)] hover:text-[var(--fm-ink)] disabled:opacity-40"><Paperclip className="h-4 w-4" /></button>
-                    <button type="button" title="Attach image" onClick={() => imageInputRef.current?.click()} disabled={!canWrite} className="grid h-9 w-9 place-items-center rounded-md text-[var(--fm-muted)] hover:bg-[var(--fm-panel)] hover:text-[var(--fm-ink)] disabled:opacity-40"><ImageIcon className="h-4 w-4" /></button>
+                    <button type="button" title="Attach file" onClick={() => fileInputRef.current?.click()} disabled={!threadCanWrite} className="grid h-9 w-9 place-items-center rounded-md text-[var(--fm-muted)] hover:bg-[var(--fm-panel)] hover:text-[var(--fm-ink)] disabled:opacity-40"><Paperclip className="h-4 w-4" /></button>
+                    <button type="button" title="Attach image" onClick={() => imageInputRef.current?.click()} disabled={!threadCanWrite} className="grid h-9 w-9 place-items-center rounded-md text-[var(--fm-muted)] hover:bg-[var(--fm-panel)] hover:text-[var(--fm-ink)] disabled:opacity-40"><ImageIcon className="h-4 w-4" /></button>
                     <div className="relative">
-                      <button type="button" title="Emoji" onClick={() => setEmojiOpen((v) => !v)} disabled={!canWrite} className="grid h-9 w-9 place-items-center rounded-md text-[var(--fm-muted)] hover:bg-[var(--fm-panel)] hover:text-[var(--fm-ink)] disabled:opacity-40"><Smile className="h-4 w-4" /></button>
-                      {emojiOpen ? (
+                      <button type="button" title="Emoji" onClick={() => setEmojiOpen((v) => !v)} disabled={!threadCanWrite} className="grid h-9 w-9 place-items-center rounded-md text-[var(--fm-muted)] hover:bg-[var(--fm-panel)] hover:text-[var(--fm-ink)] disabled:opacity-40"><Smile className="h-4 w-4" /></button>
+                      {emojiOpen && threadCanWrite ? (
                         <div className="absolute bottom-10 left-0 z-20 flex gap-1 rounded-lg border border-[var(--fm-line)] bg-[var(--fm-card)] p-1.5 shadow-xl">
                           {QUICK_EMOJI.map((emoji) => <button key={emoji} type="button" onClick={() => { setCompose((c) => c + emoji); setEmojiOpen(false); }} className="grid h-7 w-7 place-items-center rounded-md text-base hover:bg-[var(--fm-panel)]">{emoji}</button>)}
                         </div>
@@ -613,11 +616,11 @@ export default function FacilityMessagesPage() {
                     onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }}
                     rows={1}
                     aria-label="Message"
-                    placeholder={canWrite ? "Type your message…" : "Permission required: community.write"}
-                    disabled={!canWrite}
+                    placeholder={activeMaintenanceContext?.historyOnly ? "This maintenance conversation is history only" : threadCanWrite ? "Type your message…" : "Permission required: community.write"}
+                    disabled={!threadCanWrite}
                     className="max-h-28 min-h-9 flex-1 resize-none rounded-lg border border-[var(--fm-line)] bg-[var(--fm-panel)] px-3 py-2 text-[12.5px] text-[var(--fm-ink)] outline-none placeholder:text-[var(--fm-muted)] focus:border-sky-400/40 disabled:opacity-50"
                   />
-                  <Button onClick={() => void send()} disabled={!canWrite || sending || !compose.trim()} className="h-9 gap-1.5 px-3"><Send className="h-3.5 w-3.5" />Send</Button>
+                  <Button onClick={() => void send()} disabled={!threadCanWrite || sending || !compose.trim()} className="h-9 gap-1.5 px-3"><Send className="h-3.5 w-3.5" />Send</Button>
                 </div>
                 <input ref={fileInputRef} type="file" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) void sendAttachment(file, "file"); e.target.value = ""; }} />
                 <input ref={imageInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => { const file = e.target.files?.[0]; if (file) void sendAttachment(file, "image"); e.target.value = ""; }} />
