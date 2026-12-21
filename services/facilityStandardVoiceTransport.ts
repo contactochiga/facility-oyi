@@ -66,6 +66,8 @@ export class FacilityStandardVoiceTransport {
     });
   }
 
+  get isClosed() { return this.closed; }
+
   get isReady() { return !this.closed && this.registered && Boolean(this.socket?.connected); }
 
   async start() {
