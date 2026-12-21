@@ -137,7 +137,12 @@ try {
   await b.getByRole("link", { name: "Open resident conversation (2 unread)" }).waitFor();
   const header = page.getByRole("button", { name: "Messages", exact: true }).first();
   await header.getByText("3", { exact: true }).waitFor();
-  await a.getByRole("link", { name: "Open resident conversation (1 unread)" }).click();
+  await a.getByRole("link", { name: "Open resident call controls", exact: true }).click();
+  await page.waitForURL(url => url.pathname === "/messages" && url.searchParams.get("thread") === threadA);
+  const opened = new URL(page.url());
+  assert.equal(opened.searchParams.get("thread"),threadA);
+  assert.equal(opened.searchParams.get("home"),homeA);
+  assert.equal(opened.searchParams.get("resident"),resident);
   await page.getByText(bodies[threadA], { exact: true }).last().waitFor();
   await header.getByText("2", { exact: true }).waitFor();
   assert.equal(capRequests[0].requested,threadA);

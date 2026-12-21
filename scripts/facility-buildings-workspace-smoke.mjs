@@ -86,7 +86,8 @@ const messages = await readFile(new URL("../app/(protected)/messages/page.tsx", 
 assert.match(workspace, /memberRead === "available" \? primaryMember/);
 assert.match(workspace, /primary\.users\.id !== actorId/);
 assert.match(workspace, /homeConversationLink\(thread\)/);
-assert.match(workspace, /disabled title="Calling is not available yet"/);
+assert.match(workspace, /NEXT_PUBLIC_OYI_STANDARD_THREAD_VOICE !== "true"/);
+assert.match(workspace, /href=\{homeConversationLink\(thread\)\} title="Open resident call controls"/);
 assert.doesNotMatch(workspace, /tel:|sms:|openDirect\(|sendMessage\(/);
 assert.match(messages, /residentFocus \? threads\.filter\(thread => thread\.kind === "direct" && thread\.peer\?\.id\?\.toLowerCase\(\) === residentFocus\)/);
 assert.match(messages, /Showing existing conversations with the selected resident/);
