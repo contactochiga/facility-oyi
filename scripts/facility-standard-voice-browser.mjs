@@ -117,7 +117,9 @@ await context.route("**/*", async route => {
     if (action === "messages") json = { messages: [
       ...(thread===threadA&&answerArrived?[{id:id(70),thread_id:thread,sender_id:null,message_type:"system_call",body:"Voice call answered",metadata:{call:{kind:"voice",mode:"standard",callerId:resident,outcome:"accepted",durationSeconds:75}},created_at:"2026-12-18T14:00:00Z"},
         {id:id(73),thread_id:thread,sender_id:null,message_type:"system_call",body:"Voice call answered",metadata:{call:{kind:"voice",mode:"standard",callerId:resident,outcome:"accepted"}},created_at:"2026-12-18T14:01:00Z"},
-        {id:id(74),thread_id:thread,sender_id:null,message_type:"system_call",body:"Voice call declined",metadata:{call:{kind:"voice",mode:"standard",callerId:resident,outcome:"declined",durationSeconds:75}},created_at:"2026-12-18T14:02:00Z"}]:[]),
+        {id:id(74),thread_id:thread,sender_id:null,message_type:"system_call",body:"Voice call declined",metadata:{call:{kind:"voice",mode:"standard",callerId:resident,outcome:"declined",durationSeconds:75}},created_at:"2026-12-18T14:02:00Z"},
+        {id:id(76),thread_id:thread,sender_id:null,message_type:"system_call",body:"Missed voice call",metadata:{call:{kind:"voice",mode:"standard",callerId:resident,outcome:"missed"}},created_at:"2026-12-18T14:03:00Z"},
+        {id:id(77),thread_id:thread,sender_id:null,message_type:"system_call",body:"Voice call unanswered",metadata:{call:{kind:"voice",mode:"standard",callerId:actor,outcome:"missed"}},created_at:"2026-12-18T14:04:00Z"}]:[]),
       { id: messageId(thread), thread_id: thread, sender_id: resident, body: bodies[thread], created_at: "2026-12-18T15:00:00Z" }] };
     else if (action === "read") {
       const through = request.postDataJSON()?.through_message_id;
@@ -188,6 +190,17 @@ try {
   await page.getByText("Received · Answered",{exact:true}).waitFor();
   await page.getByText("Declined",{exact:true}).waitFor();
   assert.equal(await page.getByLabel("Call duration 1:15").count(),1);
+  const priorCallbackStarts = starts.length;
+  const callback = page.getByRole("button",{name:"Return call",exact:true});
+  assert.equal(await callback.count(),1,"only an incoming missed call can return the call");
+  await page.getByText("Received · Answered · 1:15",{exact:true}).click();
+  assert.equal(starts.length,priorCallbackStarts);
+  await callback.click();
+  await page.getByText("Ringing",{exact:true}).waitFor();
+  assert.equal(starts.length,priorCallbackStarts+1);
+  assert.deepEqual(starts.at(-1),{threadId:threadA});
+  await page.getByRole("button",{name:"Cancel call",exact:true}).click();
+  await page.getByText("Call ended",{exact:true}).first().waitFor();
   const unrelated=page.getByRole("button").filter({hasText:bodies[threadB]});
   await unrelated.first().click();
   await page.getByText(bodies[threadB],{exact:true}).last().waitFor();
