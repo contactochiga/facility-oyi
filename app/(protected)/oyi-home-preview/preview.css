@@ -267,3 +267,11 @@
   .fcp[data-home=true] .oyi-shell-inline .oyi-shell-composer{margin-bottom:max(16px,env(safe-area-inset-bottom))}
 }
 @media(max-height:560px){.fcp .fcp-welcome{gap:8px;padding:0}}
+
+/* Mobile overflow uses the same row alignment as the pinned workspaces. */
+.fcp-mobile-overflow,.fcp-mobile-more-items{display:grid;gap:7px}
+.fcp-mobile-more-items[hidden]{display:none}
+.fcp-drawer .fcp-domains a,.fcp-mobile-more-toggle{min-height:44px}
+.fcp-mobile-more-toggle{display:flex;align-items:center;gap:10px;padding:9px;border-radius:8px;text-align:left}
+.fcp-mobile-more-toggle:hover,.fcp-mobile-more-toggle:focus-visible{background:var(--sel)}
+.fcp-mobile-more-items svg,.fcp-mobile-more-toggle svg{flex:none}

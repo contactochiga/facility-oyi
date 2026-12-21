@@ -18,7 +18,7 @@ import { hasPermission } from "@/lib/oyiFoundation";
 import ConsumerIdentityOrb from "@/components/oyi-shell/ConsumerIdentityOrb";
 import FacilityAssistantSheet from "@/components/shell/FacilityAssistantSheet";
 import { getFacilityConversationScopeKey, useFacilityConversationStore } from "@/store/useFacilityConversationStore";
-import { Search, ArrowLeft, Building2, ChevronDown, ChevronRight, Check, Plus, Ellipsis, LogOut, House, Menu, Settings, X } from "lucide-react";
+import { Search, ArrowLeft, Building2, ChevronDown, ChevronRight, ChevronUp, Check, Plus, Ellipsis, LogOut, House, Menu, Settings, X } from "lucide-react";
 import { FACILITY_MODULES, facilityModuleForPath, visibleModules } from "@/lib/moduleRegistry";
 import { useContextStore } from "@/store/useContextStore";
 import { useSessionStore } from "@/store/useSessionStore";
@@ -82,6 +82,38 @@ function DesktopMore({ modules, active }: { modules: typeof FACILITY_MODULES; ac
       return <Link key={item.key} href={item.href} aria-current={active === item.key ? "page" : undefined} onClick={() => { setPosition(null); trigger.current?.focus(); }}><Icon size={18}/><span>{item.label}</span></Link>;
     })}</div>}
   </>;
+}
+
+function MobileMore({ modules, active, onNavigate }: { modules: typeof FACILITY_MODULES; active?: string; onNavigate: () => void }) {
+  const [expanded, setExpanded] = useState(() => modules.some(item => item.key === active));
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const linksRef = useRef<HTMLDivElement>(null);
+  const moveFocus = useRef(false);
+
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    if (expanded) linksRef.current?.querySelector<HTMLAnchorElement>("a[href]")?.focus();
+    else toggleRef.current?.focus();
+  }, [expanded]);
+
+  function toggle() {
+    moveFocus.current = true;
+    setExpanded(value => !value);
+  }
+
+  return <div className="fcp-mobile-overflow">
+    <div id="facility-mobile-more-items" className="fcp-mobile-more-items" ref={linksRef} hidden={!expanded}>
+      {modules.map(item => {
+        const Icon = facilityWorkspaceIcon(item.key);
+        return <Link key={item.key} href={item.href} aria-current={active === item.key ? "page" : undefined} onClick={onNavigate}><Icon size={20} aria-hidden="true"/><span>{item.label}</span></Link>;
+      })}
+    </div>
+    <button ref={toggleRef} className="fcp-mobile-more-toggle" type="button" aria-expanded={expanded} aria-controls="facility-mobile-more-items" aria-label={expanded ? "Show less" : "More workspaces"} onClick={toggle}>
+      {expanded ? <ChevronUp size={20} aria-hidden="true"/> : <Ellipsis size={20} aria-hidden="true"/>}
+      <span>{expanded ? "Show less" : "More"}</span>
+    </button>
+  </div>;
 }
 
 function Preview({ context, modules, workspace, children }: {
@@ -155,7 +187,7 @@ function Preview({ context, modules, workspace, children }: {
       const Icon = facilityWorkspaceIcon(item.key);
       return <Link key={item.key} href={item.href} onClick={() => setNavOpen(false)} title={item.label} aria-label={item.label} aria-current={currentModule?.key === item.key ? "page" : undefined}><Icon size={20}/>{!compact && item.label}</Link>;
     })}
-    {moreWorkspaces.length > 0 && (compact ? <DesktopMore modules={moreWorkspaces} active={currentModule?.key} /> : <details><summary title="More workspaces"><Ellipsis size={20}/> More</summary><div>{moreWorkspaces.map(item => <Link key={item.key} href={item.href} onClick={() => setNavOpen(false)} aria-current={currentModule?.key === item.key ? "page" : undefined}>{item.label}</Link>)}</div></details>)}
+    {moreWorkspaces.length > 0 && (compact ? <DesktopMore modules={moreWorkspaces} active={currentModule?.key} /> : <MobileMore modules={moreWorkspaces} active={currentModule?.key} onNavigate={() => setNavOpen(false)} />)}
   </nav>;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
