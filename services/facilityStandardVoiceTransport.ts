@@ -15,9 +15,13 @@ const CONNECT_MS = 35_000;
 
 function publicError(error: unknown) {
   const value = String(error instanceof Error ? error.message : error || "").toLowerCase();
+  if (value === "voice_microphone_denied") return "Allow microphone access in your browser or device settings, then try again.";
+  if (value === "voice_microphone_unavailable") return "Oyi couldn’t open the microphone on this device. Check that a microphone is available.";
+  if (value === "voice_ice_setup_failed") return "Couldn’t establish the audio connection. Check your network and try again.";
+  if (value === "voice_negotiation_failed") return "The call was answered, but audio setup didn’t complete. Try again.";
   if (value === "peer_not_ready") return "The other person isn’t ready to receive this call. Ask them to open this conversation." ;
   if (value === "not_available") return "Calling is no longer available in this conversation.";
-  if (value === "rtc_unavailable") return "The resident accepted, but audio setup is unavailable. Try again.";
+  if (value === "rtc_unavailable") return "Oyi’s audio relay is unavailable right now. Try again later.";
   if (value === "temporarily_unavailable") return "The call service could not check this request. Try again in a moment.";
   if (value === "already_registered") return "Calls are enabled in another tab or device. Close that session first.";
   if (value === "retry_later") return "Wait a few seconds before dialing again.";
@@ -168,10 +172,10 @@ export class FacilityStandardVoiceTransport {
   private async receiveState(state: CallState) {
     if (!this.matching(state?.callId) || !standardVoicePacketMatches(state, this.input, this.callId)) return;
     if (state.state === "ended") {
-      const message = this.incoming ? (state.reason === "unanswered" ? "Missed call." : "Call ended.") : state.reason === "declined" ? "The resident declined the call."
+      const message = state.reason === "rtc_unavailable" ? "Oyi’s audio relay is unavailable right now. Try again later."
+        : this.incoming ? (state.reason === "unanswered" ? "Missed call." : "Call ended.") : state.reason === "declined" ? "The resident declined the call."
         : ["timeout", "missed", "unanswered"].includes(state.reason || "") ? "The resident didn’t answer."
         : state.reason === "disconnected" ? "The call connection dropped. Open Oyi on the iPhone and make sure it is ready before trying again."
-        : state.reason === "rtc_unavailable" ? "The resident accepted, but audio setup was unavailable."
         : ["pilot_expired", "pilot_timeout"].includes(state.reason || "") ? "The call ended after reaching its time limit."
         : state.reason === "no_longer_authorized" ? "This test pair is no longer authorized."
         : "Call ended.";
@@ -195,7 +199,7 @@ export class FacilityStandardVoiceTransport {
           clearTimeout(this.timer);
           this.update("connected");
           void this.request("media", { callId: state.callId, state: "connected" }).catch(() => {});
-        } else if (peer.connectionState === "failed" || peer.connectionState === "closed") this.fail(new Error("Call setup failed"));
+        } else if (peer.connectionState === "failed" || peer.connectionState === "closed") this.fail(new Error("voice_ice_setup_failed"));
         else if (peer.connectionState === "disconnected") {
           if (this.wasConnected) {
             this.update("reconnecting");
@@ -211,7 +215,14 @@ export class FacilityStandardVoiceTransport {
         else if (this.localCandidates.length < MAX_CANDIDATES) this.localCandidates.push(candidate);
       };
       // Do not request or transmit microphone audio until the resident accepts.
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      let stream: MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      } catch (error) {
+        const denied = error instanceof Error && ["NotAllowedError", "SecurityError"].includes(error.name);
+        this.failSetup(state.callId, denied ? "voice_microphone_denied" : "voice_microphone_unavailable");
+        return;
+      }
       if (!this.matching(state.callId)) {
         stream.getTracks().forEach(track => track.stop());
         return;
@@ -231,11 +242,11 @@ export class FacilityStandardVoiceTransport {
       if (!this.matching(state.callId)) return;
       this.offerDelivered = true;
       this.localCandidates.splice(0).forEach(candidate => this.sendCandidate(state.callId, candidate));
-    } catch (error) { if (this.matching(state.callId)) this.fail(error); }
+    } catch { this.failSetup(state.callId, "voice_negotiation_failed"); }
   }
 
   private sendCandidate(callId: string, candidate: RTCIceCandidateInit) {
-    void this.request("signal", { callId, kind: "ice", data: candidate }).catch(error => { if (this.matching(callId)) this.fail(error); });
+    void this.request("signal", { callId, kind: "ice", data: candidate }).catch(() => this.failSetup(callId, "voice_ice_setup_failed"));
   }
 
   private async receiveSignal(signal: Signal) {
@@ -254,7 +265,7 @@ export class FacilityStandardVoiceTransport {
         if (peer?.remoteDescription) await peer.addIceCandidate(candidate);
         else if (this.remoteCandidates.length < MAX_CANDIDATES) this.remoteCandidates.push(candidate);
       }
-    } catch (error) { if (this.matching(signal.callId)) this.fail(error); }
+    } catch { this.failSetup(signal.callId, signal.kind === "ice" ? "voice_ice_setup_failed" : "voice_negotiation_failed"); }
   }
 
   private async acceptOffer(callId: string, offer: RTCSessionDescriptionInit) {
@@ -291,8 +302,16 @@ export class FacilityStandardVoiceTransport {
     this.update("ended", "Call ended.");
   }
 
+  private failSetup(callId: string, reason: "voice_microphone_denied" | "voice_microphone_unavailable" | "voice_ice_setup_failed" | "voice_negotiation_failed") {
+    if (this.matching(callId)) this.fail(new Error(reason));
+  }
+
   private fail(error: unknown) {
     if (this.closed) return;
+    const reason = error instanceof Error ? error.message : "";
+    if (/^voice_(microphone_denied|microphone_unavailable|ice_setup_failed|negotiation_failed)$/.test(reason)) {
+      console.warn("[Facility voice] Audio setup failed:", reason);
+    }
     if (this.registered && this.socket?.connected) {
       if (this.callId) this.socket.emit(PREFIX + "hangup", { callId: this.callId, threadId: this.input.threadId }, () => {});
       this.resetCall();
