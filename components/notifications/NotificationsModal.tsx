@@ -148,7 +148,12 @@ export default function NotificationsModal({ open, onClose, onChanged, scopeKey,
         !items.length ? !error && <p className="fnt-empty"><Bell size={22}/>No unread notifications.</p> :
         <ol>{items.map(item => {
           const validTime = item.created_at && Number.isFinite(timeValue(item.created_at));
-          const mismatched = !scopeFor(item);
+          const itemScope = scopeFor(item);
+          const mismatched = !itemScope;
+          const target = item.routing?.target;
+          const missed = itemScope && target?.target_type === "message" && standardMissedVoiceRoute({
+            estateId:itemScope.estateId,targetId:target.target_id,notificationKey:item.notification_key,incomingHome:item.home_id,payload:item.payload,
+          });
           return <li key={item.id}><span className="fnt-dot" aria-hidden="true"/><div className="fnt-row-body">
             <h3>{item.title || "Notification"}</h3>
             {item.message && <p>{readableAlertMessage(item.message)}</p>}
@@ -156,7 +161,7 @@ export default function NotificationsModal({ open, onClose, onChanged, scopeKey,
             {item.status && <span className="fnt-status">{item.status}</span>}
             {mismatched && <p>Unavailable in the current facility.</p>}
           </div><div className="fnt-row-actions">
-            {item.routing?.target && item.routing.destination !== "none" && <button type="button" disabled={busy || loading || mismatched} onClick={() => void openNotification(item)}>Open</button>}
+            {item.routing?.target && item.routing.destination !== "none" && <button type="button" disabled={busy || loading || mismatched} onClick={() => void openNotification(item)}>{missed ? "Open conversation to call back" : "Open"}</button>}
             <button type="button" disabled={busy || loading || mismatched} onClick={() => void markRead(item)}>Mark read</button>
           </div></li>;
         })}</ol>}

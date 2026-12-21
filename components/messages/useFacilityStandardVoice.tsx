@@ -112,9 +112,12 @@ export function useFacilityStandardVoice(
     };
   },[key,token,threadId,homeId,estateId,actorId,peerId]);
   const canCall=Boolean(controller.current?.isReady && shown && shown.capUntil>Date.now() && ["ready","ended","failed"].includes(shown.status.phase));
+  function startCall(){
+    if(canCall && shown && shown.capUntil>Date.now() && !document.hidden && controller.current?.isReady) void controller.current.start();
+  }
   const button=key&&shown?<button type="button" title="Voice call" aria-label="Voice call"
     disabled={!canCall} className="grid h-8 w-8 place-items-center rounded-md text-[var(--fm-muted)] disabled:opacity-50"
-    onClick={()=>{if(shown.capUntil>Date.now())void controller.current?.start();}}><Phone className="h-4 w-4" /></button>:null;
+    onClick={startCall}><Phone className="h-4 w-4" /></button>:null;
   const notice=key?<><audio ref={audio} autoPlay className="hidden" aria-label="Voice call audio"/>
     {shown?<div className="mx-auto flex w-fit items-center gap-2 rounded-xl border border-[var(--fm-line)] bg-[var(--fm-panel)] px-3 py-2 text-xs" role="status">
       <VerifiedVoicePeerAvatar key={peerId} peer={thread?.peer}/><b>{label[shown.status.phase]}</b>
@@ -127,5 +130,5 @@ export function useFacilityStandardVoice(
       {shown.status.phase==="connected"?<button className="underline" type="button" onClick={()=>void audio.current?.play().catch(()=>{})}>Play audio</button>:null}
     </div>:null}
   </>:null;
-  return {button,notice};
+  return {button,notice,canCall,startCall};
 }
