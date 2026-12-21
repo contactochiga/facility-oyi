@@ -8,10 +8,10 @@ const api = "http://127.0.0.1:4497";
 const id = i => `1463e353-67f6-4156-a648-${String(i).padStart(12,"0")}`;
 const actor = id(1), estate = id(2), other = id(3), direct = id(4), bad = id(5);
 const all = ["support.read","visitors.manage","services.read","community.read","cameras.view","estates.read","devices.read","wallets.read"];
-const usr = {id:actor, role:"facility_manager", estate_id:estate, exp:2000000000};
-const token = `fixture.${Buffer.from(JSON.stringify(usr)).toString("base64url")}.fixture`;
 try {
   for (const [width,theme,permissions] of [[1440,"light",all],[390,"dark",all],[390,"dark",["community.read"]]]) {
+    const usr = {id:actor, role:permissions === all ? "facility_manager" : "guest", estate_id:estate, permissions, exp:2000000000};
+    const token = `fixture.${Buffer.from(JSON.stringify(usr)).toString("base64url")}.fixture`;
     const bc = await browser.newContext({viewport:{width,height:850},colorScheme:theme});
     await bc.addCookies([{name:"oyi_facility_token",value:token,url:app}]);
     await bc.addInitScript(({token,theme})=>{
@@ -76,7 +76,7 @@ try {
     const primary = await nav.locator(":scope > a").evaluateAll(links=>links.map(link=>link.getAttribute("aria-label")));
     assert.deepEqual(primary, permissions === all
       ? ["Home","Buildings","Assets","Security & Access","Maintenance","Community"]
-      : ["Home","Community"]);
+      : ["Home","Security & Access","Community"]);
     assert.equal(await nav.getByRole("link",{name:"Finance",exact:true}).count(),0);
     if (permissions === all) {
       if (width === 390) await nav.locator("summary").click();
