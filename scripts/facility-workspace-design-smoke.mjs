@@ -36,7 +36,7 @@ assert.match(css, /@media\(prefers-color-scheme:light\)/);
 assert.match(css, /\[role=dialog\] \*/);
 assert.match(css, /\[data-workspace=facility-workspace\]/);
 
-assert.match(chrome, /"hardware-devices", "security-access", "community", "wallets", "maintenance"/);
+assert.match(chrome, /const prime = \["estate-structure", "hardware-devices", "security-access", "maintenance", "community"\]/);
 assert.match(chrome, /M9 4v16/);
 assert.match(chrome, /Switching is not enabled/);
 assert.match(chrome, /aria-label="New conversation"/);

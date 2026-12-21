@@ -24,7 +24,7 @@ import { useContextStore } from "@/store/useContextStore";
 import { useSessionStore } from "@/store/useSessionStore";
 
 import { facilityWorkspaceIcon } from "@/lib/facilityWorkspaceIcons";
-const prime = ["hardware-devices", "security-access", "community", "wallets", "maintenance"];
+const prime = ["estate-structure", "hardware-devices", "security-access", "maintenance", "community"];
 const path = "/home";
 
 type Workspace = string;
