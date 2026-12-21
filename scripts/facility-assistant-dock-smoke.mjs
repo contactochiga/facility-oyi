@@ -26,3 +26,19 @@ assert.match(sheet,/activeIntelligenceContext: scopedActiveContext/);
 assert.match(sheet,/if \(!message \|\| busy \|\| \(needsVerifiedScope && !inlineReady\)\) return/);
 assert.match(sheet,/isFacilityAssistantPageLink\(action.route\)/);
 console.log("Facility shared assistant route coverage, estate guards and safe navigation passed");
+
+const greetingNameSource = sheet.match(/function facilityGreetingName\([\s\S]+?(?=function facilityGreeting\()/)?.[0];
+assert.ok(greetingNameSource, "Home greeting must retain the Facility identity formatter");
+const greetingSandbox = { exports: {} };
+const greetingCode = ts.transpileModule(greetingNameSource + "\nexports.format = facilityGreetingName;", {
+  compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2021 },
+}).outputText;
+vm.runInNewContext(greetingCode, greetingSandbox);
+const formatGreetingName = greetingSandbox.exports.format;
+assert.equal(formatGreetingName("Green smart estate", ["GreenSmart Estate"]), "Green smart estate");
+assert.equal(formatGreetingName("Green smart estate", ["Other Estate", "GREEN SMART ESTATE"]), "Green smart estate");
+assert.equal(formatGreetingName("  Ochiga Idoko  ", ["GreenSmart Estate"]), "Ochiga");
+assert.equal(formatGreetingName("   ", ["GreenSmart Estate"]), "");
+assert.equal(formatGreetingName(undefined, ["GreenSmart Estate"]), "");
+assert.match(sheet, /greetingName \? `[, ]+\${greetingName}` : ""/);
+console.log("Facility Home uses a full shared identity, first name for a named operator, and no fallback identity.");
