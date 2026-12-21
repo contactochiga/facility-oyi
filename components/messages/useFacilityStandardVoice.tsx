@@ -74,7 +74,9 @@ export function useFacilityStandardVoice(
         lastExpiry=Date.parse(cap.expiresAt);
         if(expire)clearTimeout(expire);
         expire=setTimeout(stop,Math.max(0,lastExpiry-Date.now()));
-        if(!observed){
+        // A dropped dedicated socket does not reconnect itself. Re-arm only
+        // after this exact, visible conversation passes a fresh capability read.
+        if(!observed||observed.isClosed){
           const instance=new FacilityStandardVoiceTransport({token:token!,...exact},(phase,detail)=>{
             if(mounted&&controller.current===instance){
               lastStatus={phase,detail};
