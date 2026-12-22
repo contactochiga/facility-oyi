@@ -65,6 +65,6 @@ export function exactFacilityInboxThread(inbox: ThreadLite[], target: InboxShort
 export function facilityMaintenanceContactPermissions(value: unknown) {
   if (!value || typeof value!=="object" || Array.isArray(value)) return null;
   const projection=value as Record<string,unknown>;
-  if (typeof projection.can_accept!=="boolean" || typeof projection.can_message!=="boolean" || projection.can_call!==false) return null;
-  return {canAccept:projection.can_accept,canMessage:projection.can_message};
+  if (typeof projection.can_accept!=="boolean" || typeof projection.can_message!=="boolean" || typeof projection.can_call!=="boolean" || (projection.can_call && (!projection.can_message || projection.can_accept))) return null;
+  return {canAccept:projection.can_accept,canMessage:projection.can_message,canCall:projection.can_call};
 }

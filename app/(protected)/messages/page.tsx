@@ -299,7 +299,8 @@ export default function FacilityMessagesPage() {
   const isJobThread = activeThread?.kind === "maintenance" || activeThread?.context?.kind === "maintenance";
   const threadCanWrite = canWrite && (!isJobThread || Boolean(activeMaintenanceContext && !activeMaintenanceContext.historyOnly));
   const threadCanAttach = threadCanWrite && !isJobThread;
-  const standardVoice = useFacilityStandardVoice(activeThread?.kind === "direct" ? activeThread : null, canRead && !isJobThread, loadMessages);
+  const jobVoiceAllowed = process.env.NEXT_PUBLIC_OYI_MAINTENANCE_VOICE === "true" && Boolean(activeMaintenanceContext && !activeMaintenanceContext.historyOnly);
+  const standardVoice = useFacilityStandardVoice(activeThread, canRead && (!isJobThread || jobVoiceAllowed), loadMessages);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { void loadMessages(activeThreadId); return () => { threadVersion.current++; }; }, [activeThreadId, loadMessages]);
@@ -560,7 +561,11 @@ export default function FacilityMessagesPage() {
                     {group.items.map((message) => {
                       const call = message.metadata?.call;
                       if (message.message_type === "system_call" && message.sender_id === null && !message.is_hidden &&
-                        call?.mode === "standard" && call.kind === "voice") {
+                        call?.mode === "standard" && call.kind === "voice" &&
+                        (activeThread.kind==="direct" && !call.maintenanceRequestId && !call.assignmentId ||
+                         activeThread.kind==="maintenance" && activeThread.context?.kind==="maintenance" &&
+                         call.maintenanceRequestId===activeThread.context.request_id && typeof call.assignmentId==="string" &&
+                         /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(call.assignmentId))) {
                         const mine = call.callerId === user?.id;
                         const theirs = call.callerId === activeThread.peer?.id;
                         const role = mine ? "justify-end" : theirs ? "justify-start" : "justify-center";
@@ -574,6 +579,7 @@ export default function FacilityMessagesPage() {
                           ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : null;
                         return <div key={message.id} className={`flex ${role}`}><div className="flex items-center gap-2 rounded-xl bg-[var(--fm-panel)] px-3 py-2 text-xs">
                           <Phone className="h-3.5 w-3.5" aria-hidden="true"/><div><b>Voice call</b><p>{(mine||theirs)&&outcome ? outcome : message.body}{duration ? <> · <span aria-label={`Call duration ${duration}`}>{duration}</span></> : null}</p></div><time>{timeLabel(message.created_at)}</time>
+                          {theirs&&call.outcome==="missed"&&standardVoice.canCall?<button type="button" className="min-h-10 px-1 underline" onClick={standardVoice.returnCall}>Return call</button>:null}
                         </div></div>;
                       }
                       const outgoing = String(message.sender_id || "") === String(user?.id || "");

@@ -49,7 +49,7 @@ export type MaintenanceItem = {
   resident_rating?: number | null;
   resident_feedback?: string | null;
   metadata?: Record<string, any> | null;
-  communication?: { can_accept:boolean; can_message:boolean; can_call:false } | null;
+  communication?: { can_accept:boolean; can_message:boolean; can_call:boolean } | null;
 };
 
 export type MaintenanceUpdatePayload = {

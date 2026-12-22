@@ -30,3 +30,16 @@ assert.equal(exportsOut.standardMissedVoiceRoute(missed).thread,threadId);
 assert.equal(exportsOut.standardMissedVoiceRoute({...missed,incomingHome:id(9)}),null);
 assert.equal(exportsOut.standardMissedVoiceRoute({...missed,targetId:id(9)}),null);
 assert.equal(exportsOut.standardMissedVoiceRoute({...missed,notificationKey:"internal-call:"+callId}),null);
+
+const requestId=id(7),assignmentId=id(8);
+const jobThread={...thread,kind:"maintenance",context:{kind:"maintenance",request_id:requestId,contact_state:"active"},call_capability:{...claim,maintenance:{requestId,assignmentId}}};
+assert.equal(standardVoiceCapability(jobThread,actor,now),null);
+assert.equal(standardVoiceCapability(jobThread,actor,now,true)?.maintenance?.assignmentId,assignmentId);
+assert.equal(standardVoiceCapability({...jobThread,kind:"direct"},actor,now,true),null);
+assert.equal(standardVoiceCapability({...jobThread,context:{...jobThread.context,contact_state:"history_only"}},actor,now,true),null);
+assert.equal(standardVoiceCapability({...jobThread,context:{...jobThread.context,request_id:id(9)}},actor,now,true),null);
+console.log("Facility exact active Maintenance capability marker and separate opt-in verified.");
+
+const jobMissed={...missed,payload:{...missed.payload,maintenance_request_id:id(6),message_id:callId}};
+assert.equal(exportsOut.standardMissedVoiceRoute(jobMissed).request,id(6));
+assert.equal(exportsOut.standardMissedVoiceRoute({...jobMissed,notificationKey:'thread-voice:v1:'+id(10)}),null);

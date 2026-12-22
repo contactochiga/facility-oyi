@@ -43,3 +43,8 @@ jobs:
 
       - name: Validate release gate
         run: npm run validate:release
+      - name: Exact maintenance voice controls
+        run: |
+          node scripts/facility-messages-workspace-smoke.mjs
+          node scripts/facility-standard-voice-guard-smoke.cjs
+          node scripts/maintenance-call-intent-smoke.cjs
