@@ -44,6 +44,25 @@ export function useFacilityStandardVoice(
   const shown=state?.key===key ? state : null;
   const controller=useRef<FacilityStandardVoiceTransport|null>(null);
   const audio=useRef<HTMLAudioElement|null>(null);
+  const [playback,setPlayback]=useState("");
+  const [evidence,setEvidence]=useState("");
+  const checked=useRef<symbol|null>(null);
+  async function playAudio(instance=controller.current){
+    const el=audio.current, source=el?.srcObject;
+    if(!el || !source || !instance)return;
+    try{await el.play();if(controller.current===instance&&el.srcObject===source)setPlayback("");}
+    catch {if(controller.current===instance&&el.srcObject===source)setPlayback("Playback did not start. Tap Play audio or check this browser’s sound settings.");}
+  }
+  async function checkAudio(){
+    const instance=controller.current;
+    if(!instance||checked.current)return;
+    const stamp=Symbol();checked.current=stamp;
+    setEvidence("Checking audio. Speak for a moment.");
+    const result=await instance.checkAudio();
+    if(controller.current!==instance || checked.current!==stamp)return;
+    checked.current=null;
+    setEvidence(result ? `Microphone: ${result.micState}. Packets sent: ${result.sent?"yes":"not observed"}; received: ${result.received?"yes":"not observed"}. Audio signal: mic ${result.micEnergy?"observed":"not observed"}; remote ${result.remoteEnergy?"observed":"not observed"}.` : "Call audio stats are unavailable.");
+  }
   const refresh=useRef(refreshThread);
   useEffect(()=>{refresh.current=refreshThread;},[refreshThread]);
   // Effects exchange credentials on the verified, currently visible DM only.
@@ -63,6 +82,8 @@ export function useFacilityStandardVoice(
       observed?.close();
       if(controller.current===observed)controller.current=null;
       observed=null;
+      checked.current=null;
+      if(mounted){setPlayback("");setEvidence("");}
       const el=audio.current;
       if(el){el.pause();el.srcObject=null;}
       if(mounted)setState(null);
@@ -82,6 +103,8 @@ export function useFacilityStandardVoice(
             if(mounted&&controller.current===instance){
               lastStatus={phase,detail};
               if(phase==="failed"||phase==="ended"){
+                if(document.hidden){stop();return;}
+                checked.current=null;setPlayback("");setEvidence("");
                 const el=audio.current;
                 if(el){el.pause();el.srcObject=null;}
               }
@@ -89,7 +112,7 @@ export function useFacilityStandardVoice(
             }
           },stream=>{
             const el=audio.current;
-            if(mounted&&controller.current===instance&&el){el.srcObject=stream;void el.play().catch(()=>{});}
+            if(mounted&&controller.current===instance&&el){el.srcObject=stream;void playAudio(instance);}
           },()=>{if(mounted&&controller.current===instance)void refresh.current(threadId!);});
           observed=instance;
           controller.current=instance;
@@ -100,7 +123,10 @@ export function useFacilityStandardVoice(
         if(mounted&&stamp===version)stop();
       }
     }
-    const visibility=()=>{if(document.visibilityState==="visible")void query();else stop();};
+    const visibility=()=>{
+      if(document.visibilityState==="visible")void query();
+      else if(!observed?.choosingIncomingMicrophone)stop();
+    };
     const changed=()=>{void query();};
     const timer=setInterval(changed,14_000);
     document.addEventListener("visibilitychange",visibility);
@@ -133,7 +159,10 @@ export function useFacilityStandardVoice(
         <button className="underline" type="button" onClick={()=>controller.current?.decline()}>Decline</button>
       </>:activePhases.includes(shown.status.phase)&&shown.status.phase!=="connecting"?
         <button className="underline" type="button" onClick={()=>controller.current?.hangup()}>{shown.status.phase==="ringing"?"Cancel call":"End call"}</button>:null}
-      {shown.status.phase==="connected"?<button className="underline" type="button" onClick={()=>void audio.current?.play().catch(()=>{})}>Play audio</button>:null}
+      {shown.status.phase==="connected"?<button className="underline" type="button" onClick={()=>void playAudio()}>Play audio</button>:null}
+      {shown.status.phase==="connected"?<button className="underline" type="button" onClick={()=>void checkAudio()}>Check audio</button>:null}
+      {playback?<span>{playback}</span>:null}
+      {shown.status.phase==="connected"&&evidence?<span>{evidence}</span>:null}
     </div>:null}
   </>:null;
   return {button,notice,canCall,returnCall};
