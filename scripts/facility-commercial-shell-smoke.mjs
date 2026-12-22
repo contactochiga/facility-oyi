@@ -57,7 +57,7 @@ const orbPaint = await readFile(new URL("../app/styles/consumer-orb.css", import
 assert.match(orbPaint, /#1765b6 0%,#124f99 32%,#0d3874 65%,#092b5b 100%/);
 assert.match(orbPaint, /\.oyi-orb-halo \{ display:none; \}/);
 const manifest = JSON.parse(await readFile(new URL("../package.json", import.meta.url), "utf8"));
-assert.ok(manifest.dependencies["oyi-interaction"].endsWith("#a7ae5b578bc0210ebb321134c2ebcb664b277355"));
+assert.ok(manifest.dependencies["oyi-interaction"].endsWith("#f042fe5a79a5e56d512b2c01ca27f850600bd83b"));
 assert.doesNotMatch(mobileFooter, /Sparkles/);
 assert.doesNotMatch(mobileFooter, /Open Oyi Facility Intelligence/);
 assert.match(sidebar, /w-\[236px\]/);
