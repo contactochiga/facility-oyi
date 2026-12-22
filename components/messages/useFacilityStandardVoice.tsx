@@ -33,10 +33,12 @@ export function useFacilityStandardVoice(
   const token=useSessionStore(s=>s.token), user=useSessionStore(s=>s.user);
   const threadId=thread?.id, homeId=thread?.home_id, estateId=thread?.estate_id;
   const actorId=user?.id, peerId=thread?.peer?.id;
-  const scope=ENABLED && token && readAllowed && thread?.kind==="direct" && estateId===user?.estate_id &&
+  const job=thread?.kind==="maintenance" && process.env.NEXT_PUBLIC_OYI_MAINTENANCE_VOICE==="true" &&
+    thread.context?.kind==="maintenance" && thread.context.contact_state==="active" ? thread.context.request_id : undefined;
+  const scope=ENABLED && token && readAllowed && (thread?.kind==="direct" || Boolean(job)) && estateId===user?.estate_id &&
     threadId && homeId && estateId && actorId && peerId && actorId!==peerId
     ? {threadId,homeId,estateId,actorId,peerId} : null;
-  const key=scope ? JSON.stringify([scope.estateId,scope.homeId,scope.threadId,scope.actorId,scope.peerId]) : null;
+  const key=scope ? JSON.stringify([scope.estateId,scope.homeId,scope.threadId,scope.actorId,scope.peerId,job]) : null;
   const [state,setState]=useState<Visible|null>(null);
   const shown=state?.key===key ? state : null;
   const controller=useRef<FacilityStandardVoiceTransport|null>(null);
@@ -48,7 +50,7 @@ export function useFacilityStandardVoice(
   useEffect(()=>{
     setState(null);
     if(!key||!token||!threadId||!homeId||!estateId||!actorId||!peerId)return;
-    const exact={threadId,homeId,estateId,actorId,peerId};
+    const exact={threadId,homeId,estateId,actorId,peerId,maintenanceRequestId:job};
     let mounted=true, version=0, expire:ReturnType<typeof setTimeout>|null=null;
     let lastExpiry=0;
     let lastStatus:Status={phase:"connecting"};
@@ -110,7 +112,7 @@ export function useFacilityStandardVoice(
       window.removeEventListener("facility:realtime-connected",changed);
       stop();
     };
-  },[key,token,threadId,homeId,estateId,actorId,peerId]);
+  },[key,token,threadId,homeId,estateId,actorId,peerId,job]);
   const canCall=Boolean(controller.current?.isReady && shown && shown.capUntil>Date.now() && ["ready","ended","failed"].includes(shown.status.phase));
   const button=key&&shown?<button type="button" title="Voice call" aria-label="Voice call"
     disabled={!canCall} className="grid h-8 w-8 place-items-center rounded-md text-[var(--fm-muted)] disabled:opacity-50"

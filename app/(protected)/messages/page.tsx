@@ -299,7 +299,8 @@ export default function FacilityMessagesPage() {
   const isJobThread = activeThread?.kind === "maintenance" || activeThread?.context?.kind === "maintenance";
   const threadCanWrite = canWrite && (!isJobThread || Boolean(activeMaintenanceContext && !activeMaintenanceContext.historyOnly));
   const threadCanAttach = threadCanWrite && !isJobThread;
-  const standardVoice = useFacilityStandardVoice(activeThread?.kind === "direct" ? activeThread : null, canRead && !isJobThread, loadMessages);
+  const jobVoiceAllowed = process.env.NEXT_PUBLIC_OYI_MAINTENANCE_VOICE === "true" && Boolean(activeMaintenanceContext && !activeMaintenanceContext.historyOnly);
+  const standardVoice = useFacilityStandardVoice(activeThread, canRead && (!isJobThread || jobVoiceAllowed), loadMessages);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { void loadMessages(activeThreadId); return () => { threadVersion.current++; }; }, [activeThreadId, loadMessages]);

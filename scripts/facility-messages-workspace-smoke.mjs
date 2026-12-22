@@ -150,7 +150,7 @@ assert.match(page,/verifiedMaintenanceInboxContext\(t\)\?\.label/);
 const residentAndJob = {...job,id:id(10)};
 assert.equal(homeConversation([residentAndJob],row.estate_id,row.home_id,row.peer.id),null,"a maintenance case is not a general resident conversation");
 assert.equal(homeConversation([residentAndJob,row],row.estate_id,row.home_id,row.peer.id),row);
-assert.match(page,/useFacilityStandardVoice\(activeThread\?\.kind === "direct" \? activeThread : null, canRead && !isJobThread, loadMessages\)/);
+assert.match(page,/useFacilityStandardVoice\(activeThread, canRead && \(!isJobThread \|\| jobVoiceAllowed\), loadMessages\)/);
 assert.match(page,/const threadCanWrite = canWrite && \(!isJobThread \|\| Boolean\(activeMaintenanceContext && !activeMaintenanceContext.historyOnly\)\)/);
 const {maintenanceConversationLink,exactFacilityInboxThread,facilityMaintenanceContactPermissions}=scopeExports;
 const caseReceipt={thread_id:job.id,estate_id:job.estate_id,home_id:job.home_id,request_id:job.context.request_id};
