@@ -296,9 +296,10 @@ export default function FacilityMessagesPage() {
   }, [canRead]);
 
   const activeMaintenanceContext = activeThread ? verifiedMaintenanceInboxContext(activeThread) : null;
-  const threadCanWrite = canWrite && !activeMaintenanceContext?.historyOnly;
-  const threadCanAttach = threadCanWrite && !activeMaintenanceContext;
-  const standardVoice = useFacilityStandardVoice(activeThread, canRead && !activeMaintenanceContext, loadMessages);
+  const isJobThread = activeThread?.kind === "maintenance" || activeThread?.context?.kind === "maintenance";
+  const threadCanWrite = canWrite && (!isJobThread || Boolean(activeMaintenanceContext && !activeMaintenanceContext.historyOnly));
+  const threadCanAttach = threadCanWrite && !isJobThread;
+  const standardVoice = useFacilityStandardVoice(activeThread?.kind === "direct" ? activeThread : null, canRead && !isJobThread, loadMessages);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { void loadMessages(activeThreadId); return () => { threadVersion.current++; }; }, [activeThreadId, loadMessages]);
@@ -328,10 +329,10 @@ export default function FacilityMessagesPage() {
   const filteredThreads = useMemo(() => {
     const query = search.trim().toLowerCase();
     let rows = focusedThreads;
-    if (category === "residents") rows = rows.filter((t) => !isFacilityRole(t.peer?.role));
-    else if (category === "facility_team") rows = rows.filter((t) => isFacilityRole(t.peer?.role));
+    if (category === "residents") rows = rows.filter((t) => t.kind !== "maintenance" && !isFacilityRole(t.peer?.role));
+    else if (category === "facility_team") rows = rows.filter((t) => t.kind !== "maintenance" && isFacilityRole(t.peer?.role));
     else if (category === "maintenance") rows = rows.filter(isMaintenanceInboxThread);
-    else if (category === "security") rows = rows.filter((t) => isSecurityRole(t.peer?.role));
+    else if (category === "security") rows = rows.filter((t) => t.kind !== "maintenance" && isSecurityRole(t.peer?.role));
     if (query) rows = rows.filter((t) => nameOf(t.peer).toLowerCase().includes(query) || (t.last_message?.body || "").toLowerCase().includes(query) || (verifiedMaintenanceInboxContext(t)?.label || "").toLowerCase().includes(query));
     return rows;
   }, [focusedThreads, category, search]);
@@ -467,10 +468,10 @@ export default function FacilityMessagesPage() {
             <FacilitySectionSlot><nav className="fm-lanes" aria-label="Message filters">
               {CATEGORIES.map((item) => {
                 const count = item.key === "all" ? focusedThreads.length
-                  : item.key === "residents" ? focusedThreads.filter((t) => !isFacilityRole(t.peer?.role)).length
-                  : item.key === "facility_team" ? focusedThreads.filter((t) => isFacilityRole(t.peer?.role)).length
+                  : item.key === "residents" ? focusedThreads.filter((t) => t.kind !== "maintenance" && !isFacilityRole(t.peer?.role)).length
+                  : item.key === "facility_team" ? focusedThreads.filter((t) => t.kind !== "maintenance" && isFacilityRole(t.peer?.role)).length
                   : item.key === "maintenance" ? focusedThreads.filter(isMaintenanceInboxThread).length
-                  : focusedThreads.filter((t) => isSecurityRole(t.peer?.role)).length;
+                  : focusedThreads.filter((t) => t.kind !== "maintenance" && isSecurityRole(t.peer?.role)).length;
                 return (
                   <button
                     key={item.key}
@@ -513,7 +514,7 @@ export default function FacilityMessagesPage() {
                       <span className="truncate text-[11px] text-[var(--fm-muted)]">{thread.last_message?.body || "No messages yet"}</span>
                       {unread ? <span className="grid h-4 min-w-4 shrink-0 place-items-center rounded-full bg-sky-700 px-1 text-[9px] font-semibold text-white">{unreadCount.total}</span> : null}
                     </span>
-                    <span className="mt-0.5 block truncate text-[9.5px] uppercase tracking-[0.06em] text-[var(--fm-muted)]">{thread.peer?.role ? String(thread.peer.role).replace(/_/g, " ") : "Facility"}</span>
+                    <span className="mt-0.5 block truncate text-[9.5px] uppercase tracking-[0.06em] text-[var(--fm-muted)]">{maintenanceContext ? "Maintenance" : thread.peer?.role ? String(thread.peer.role).replace(/_/g, " ") : "Facility"}</span>
                   </span>
                 </button>
               );

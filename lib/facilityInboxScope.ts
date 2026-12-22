@@ -29,10 +29,10 @@ export function parseFacilityInboxRoute(value: string): {shortcut: InboxShortcut
 
 export function verifiedMaintenanceInboxContext(thread: Pick<ThreadLite, "kind" | "context">) {
   const value: unknown = thread.context;
-  if (thread.kind !== "direct" || !value || typeof value !== "object" || Array.isArray(value)) return null;
+  if (thread.kind !== "maintenance" || !value || typeof value !== "object" || Array.isArray(value)) return null;
   const context = value as Record<string, unknown>;
   if (context.kind !== "maintenance" || typeof context.request_id !== "string" || !uuid.test(context.request_id) ||
-      (context.contact_state !== undefined && context.contact_state !== "active" && context.contact_state !== "history_only")) return null;
+      (context.contact_state !== "active" && context.contact_state !== "history_only")) return null;
   const display = typeof context.title === "string" ? context.title
     .replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g, " ")
     .replace(/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, "")
@@ -58,7 +58,7 @@ export function exactFacilityInboxThread(inbox: ThreadLite[], target: InboxShort
     return candidate?.id===target.thread ? candidate : null;
   }
   const matches=inbox.filter(row=>row.id===target.thread && row.estate_id===target.estate && row.home_id===target.home &&
-    row.kind==="direct" && (!target.request || (verifiedMaintenanceInboxContext(row) && row.context?.request_id===target.request)));
+    (target.request ? row.kind==="maintenance" && verifiedMaintenanceInboxContext(row) && row.context?.request_id===target.request : row.kind==="direct" && row.context?.kind!=="maintenance"));
   return matches.length===1 ? matches[0] : null;
 }
 

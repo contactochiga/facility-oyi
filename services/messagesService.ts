@@ -24,7 +24,7 @@ export type ResidentLite = {
 
 export type ThreadLite = {
   id: string;
-  kind: "direct" | "group";
+  kind: "direct" | "group" | "maintenance";
   estate_id?: string;
   home_id?: string | null;
   peer?: ResidentLite | null;
