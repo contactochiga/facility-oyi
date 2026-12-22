@@ -1,6 +1,7 @@
 "use client";
 
 import { io, type Socket } from "socket.io-client";
+import { facilityVoiceAudioDelta, facilityVoiceAudioSample } from "@/lib/facilityVoiceAudioEvidence";
 import { STANDARD_VOICE_PREFIX, standardVoicePacketMatches } from "@/lib/facilityStandardVoice";
 
 export type FacilityStandardVoicePhase = "ready" | "incoming" | "connecting" | "ringing" | "negotiating" | "connected" | "reconnecting" | "ended" | "failed";
@@ -12,9 +13,12 @@ const PREFIX = STANDARD_VOICE_PREFIX;
 const MAX_CANDIDATES = 48;
 const RING_MS = 35_000;
 const CONNECT_MS = 35_000;
+const MIC_CHOICE_MS = 18_000;
 
 function publicError(error: unknown) {
   const value = String(error instanceof Error ? error.message : error || "").toLowerCase();
+  if (value === "microphone_selection_expired") return "Microphone selection timed out. Answer again and choose your microphone promptly.";
+  if (value === "microphone_hidden") return "Return to this conversation before answering and choosing a microphone.";
   if (value === "peer_not_ready") return "The other person isn’t ready to receive this call. Ask them to open this conversation." ;
   if (value === "not_available") return "Calling is no longer available in this conversation.";
   if (value === "rtc_unavailable") return "The resident accepted, but audio setup is unavailable. Try again.";
@@ -42,6 +46,8 @@ export class FacilityStandardVoiceTransport {
   private registered = false;
   private starting = false;
   private incoming = false;
+  private acceptIntent: string | null = null;
+  private micChoice: {callId:string; until:number; timer:ReturnType<typeof setTimeout>} | null = null;
   private mediaReady = false;
   private wasConnected = false;
   private offerWaiting: RTCSessionDescriptionInit | null = null;
@@ -146,7 +152,19 @@ export class FacilityStandardVoiceTransport {
 
   answer() {
     const callId = this.callId;
-    if (this.incoming && callId) void this.request("accept", { callId }).catch(error => { if (this.matching(callId)) this.fail(error); });
+    if (!this.incoming || !callId || document.hidden || this.acceptIntent === callId) return;
+    this.acceptIntent = callId;
+    void this.request("accept", { callId }).catch(error => { if (this.matching(callId)) this.fail(error); });
+  }
+
+  get choosingIncomingMicrophone() {
+    const choice=this.micChoice;
+    return Boolean(choice && this.matching(choice.callId) && this.acceptIntent===choice.callId && Date.now()<choice.until);
+  }
+
+  private clearMicChoice() {
+    if(this.micChoice)clearTimeout(this.micChoice.timer);
+    this.micChoice=null;
   }
 
   decline() {
@@ -178,6 +196,9 @@ export class FacilityStandardVoiceTransport {
       return;
     }
     if (state.state !== "accepted" || this.peer) return;
+    if (this.incoming && (this.acceptIntent!==state.callId || document.hidden)) {
+      this.fail(new Error("microphone_hidden")); return;
+    }
     this.update("negotiating");
     this.deadline(CONNECT_MS);
     try {
@@ -209,9 +230,27 @@ export class FacilityStandardVoiceTransport {
         else if (this.localCandidates.length < MAX_CANDIDATES) this.localCandidates.push(candidate);
       };
       // Do not request or transmit microphone audio until the resident accepts.
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-      if (!this.matching(state.callId)) {
-        stream.getTracks().forEach(track => track.stop());
+      const choice = this.incoming ? {
+        callId:state.callId, until:Date.now()+MIC_CHOICE_MS,
+        timer:setTimeout(()=>{if(this.matching(state.callId))this.fail(new Error("microphone_selection_expired"));},MIC_CHOICE_MS),
+      } : null;
+      this.micChoice=choice;
+      let stream:MediaStream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+      } catch(error) {
+        if(this.matching(state.callId) && (!choice || this.micChoice===choice)) {
+          const denied=error instanceof Error && ["NotAllowedError","SecurityError"].includes(error.name);
+          this.fail(denied ? new Error("microphone permission denied") : error);
+        }
+        return;
+      }
+      const matchesChoice=!choice || (choice===this.micChoice && this.acceptIntent===state.callId && Date.now()<choice.until);
+      const choiceWasCurrent=choice!==null && choice===this.micChoice;
+      if(choiceWasCurrent)this.clearMicChoice();
+      if (!this.matching(state.callId) || !matchesChoice || document.hidden) {
+        stream.getTracks().forEach(track=>track.stop());
+        if(this.matching(state.callId) && (choiceWasCurrent || matchesChoice))this.fail(new Error(matchesChoice?"microphone_hidden":"microphone_selection_expired"));
         return;
       }
       this.local = stream;
@@ -272,6 +311,26 @@ export class FacilityStandardVoiceTransport {
     this.localCandidates.splice(0).forEach(candidate => this.sendCandidate(callId, candidate));
   }
 
+  async checkAudio() {
+    const peer=this.peer, callId=this.callId;
+    if(!peer || !callId || peer.connectionState!=="connected")return null;
+    const sample=async()=>{
+      const stats=await peer.getStats();
+      const rows: Record<string,unknown>[]=[];
+      stats.forEach(row=>rows.push(row));
+      return facilityVoiceAudioSample(rows);
+    };
+    try {
+      const first=await sample();
+      await new Promise(resolve=>setTimeout(resolve,1600));
+      if(this.peer!==peer || !this.matching(callId) || peer.connectionState!=="connected")return null;
+      const second=await sample();
+      if(this.peer!==peer || !this.matching(callId))return null;
+      const live=this.local?.getAudioTracks().filter(track=>track.readyState==="live") || [];
+      return {...facilityVoiceAudioDelta(first,second),micState:!live.length ? "Unavailable" : live.every(track=>!track.enabled) ? "Off" : live.every(track=>track.muted) ? "Not supplying audio" : "Enabled"};
+    } catch { return null; }
+  }
+
   setMuted(muted: boolean) {
     const tracks = this.local?.getAudioTracks() || [];
     tracks.forEach(track => { track.enabled = !muted; });
@@ -280,6 +339,8 @@ export class FacilityStandardVoiceTransport {
 
   hangup() {
     if (this.closed) return;
+    this.acceptIntent=null;
+    this.clearMicChoice();
     if (this.callId) {
       const callId = this.callId;
       void this.request("hangup", { callId }).catch(error => { if (this.matching(callId)) this.fail(error); });
@@ -316,6 +377,8 @@ export class FacilityStandardVoiceTransport {
 
   private resetCall() {
     clearTimeout(this.timer);
+    this.clearMicChoice();
+    this.acceptIntent=null;
     this.callId = null;
     this.incoming = false;
     this.mediaReady = false;
