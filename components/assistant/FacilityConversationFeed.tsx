@@ -1,5 +1,8 @@
 "use client";
 
+import {readMaintenanceCard,readOperationalBlock,OyiOperationalBlock,actionResultView,OyiActionResult} from "oyi-interaction";
+import ConversationMaintenanceCard from "./ConversationMaintenanceCard";
+import "oyi-interaction/styles.css";
 import { ChevronRight, Copy, ThumbsUp, Volume2 } from "lucide-react";
 import { isFacilityDecisionAction, type FacilityDecision } from "@/lib/facilityConversationConfirmation";
 import type { FacilityChatMessage } from "@/store/useFacilityConversationStore";
@@ -22,8 +25,9 @@ function shouldRenderSupport(displayMode?: string) {
 
 function CardStack({
   cards,
-  onAction,
+  onAction,live,
 }: {
+  live:boolean;
   cards?: Array<Record<string, any>>;
   onAction: (action: ConversationAction) => void;
 }) {
@@ -33,6 +37,8 @@ function CardStack({
   return (
     <div className="mt-3 grid gap-2">
       {visibleCards.slice(0, 3).map((card, index) => {
+        if(card.type==="maintenance_request"){const parsed=readMaintenanceCard(card);return parsed?<ConversationMaintenanceCard key={parsed.request_id+":"+index} card={parsed} live={live}/>:null;}
+        const block=readOperationalBlock(card);if(block)return <OyiOperationalBlock key={card.type+":"+index} block={block}/>;
         const items = Array.isArray(card.items) ? card.items : [];
         return (
           <div key={`${card.type || card.title || "card"}-${index}`} className="rounded-[22px] border border-white/[0.075] bg-white/[0.045] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.07)]">
@@ -62,6 +68,8 @@ function CardStack({
 }
 
 function OperatingStatus({ execution }: { execution?: Record<string, any> }) {
+  const canonical = actionResultView({execution});
+  if(canonical)return <OyiActionResult view={canonical}/>;
   const results = Array.isArray(execution?.results) ? execution.results : [];
   const first = results[0] || {};
   const rawStatus = String(first.status || "").trim().toLowerCase().replace(/[_-]+/g, " ");
@@ -179,6 +187,7 @@ export default function FacilityConversationFeed({
   onHelpful,
   helpfulResponses,
   activeConfirmationId,
+  latestMessageId,
   onDecision,
   interactive = true,
   compact = false,
@@ -191,6 +200,7 @@ export default function FacilityConversationFeed({
   onHelpful?: (messageId: string) => void;
   helpfulResponses?: Record<string, boolean>;
   activeConfirmationId?: string | null;
+  latestMessageId?: string | null;
   onDecision?: (id: string, decision: FacilityDecision) => void;
   interactive?: boolean;
   compact?: boolean;
@@ -202,11 +212,11 @@ export default function FacilityConversationFeed({
         const mine = message.role === "user";
         return (
           <div key={message.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
-            <div className={`${compact ? "max-w-[88%] rounded-[5px] px-3 py-2 text-[12.5px] leading-[1.55]" : "max-w-[94%] rounded-[24px] px-4 py-3 text-sm leading-6 shadow-[0_14px_40px_rgba(0,0,0,0.22)] sm:max-w-[88%]"} overflow-hidden ${mine ? (compact ? "bg-sky-400/20 text-white" : "bg-sky-400 text-slate-950") : "border border-white/[0.09] bg-white/[0.045] text-zinc-100"}`}>
+            <div className={`${mine ? (compact ? "max-w-[88%] rounded-[5px] px-3 py-2 text-[12.5px] leading-[1.55] bg-sky-400/20 text-white" : "max-w-[88%] rounded-[24px] px-4 py-3 text-sm leading-6 bg-sky-400 text-slate-950") : "w-full min-w-0 text-sm leading-6 text-[var(--ink)]"} overflow-hidden`} style={!mine?{"--oyi-text":"var(--ink)","--oyi-text-muted":"var(--muted)","--oyi-border":"var(--line)","--oyi-border-strong":"var(--line)","--oyi-surface":"var(--card)","--oyi-surface-hover":"var(--sel)"} as React.CSSProperties:undefined}>
               <p className={`whitespace-pre-wrap break-words ${message.pending ? "animate-pulse text-zinc-400" : ""}`}>{message.content}</p>
               {!mine && shouldRenderSupport(message.display_mode) ? (
                 <>
-                  <CardStack cards={message.cards} onAction={onAction} />
+                  <CardStack cards={message.cards} onAction={onAction} live={!message.pending&&message.id===latestMessageId} />
                   <OperatingStatus execution={message.execution} />
                   <AccountabilityStrip execution={message.execution} />
                   <SuggestedActions actions={message.suggested_actions} onAction={onAction} />
