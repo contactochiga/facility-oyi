@@ -16,7 +16,7 @@ const label: Record<FacilityStandardVoicePhase,string> = {
   ended:"Call ended",failed:"Failed",
 };
 const activePhases=["incoming","connecting","ringing","negotiating","connected","reconnecting"];
-type Visible = { key:string; status:Status; capUntil:number };
+type Visible = { key:string; status:Status; capUntil:number; canStart:boolean; canReceive:boolean };
 function VerifiedVoicePeerAvatar({peer}:{peer?:MessageAvatarSource|null}) {
   const [failed,setFailed]=useState<string[]>([]);
   const src=messageAvatarUrls(peer).find(url=>!failed.includes(url));
@@ -101,9 +101,11 @@ export function useFacilityStandardVoice(
     const exact={threadId,homeId,estateId,actorId,peerId,maintenanceRequestId:job};
     let mounted=true, version=0, expire:ReturnType<typeof setTimeout>|null=null;
     let lastExpiry=0;
+    let direction={canStart:false,canReceive:false};
+    let assignmentId:string|undefined;
     let lastStatus:Status={phase:"connecting"};
     let observed:FacilityStandardVoiceTransport|null=null;
-    const publish=()=>{ if(mounted) setState({key,status:lastStatus,capUntil:lastExpiry}); };
+    const publish=()=>{ if(mounted) setState({key,status:lastStatus,capUntil:lastExpiry,...direction}); };
     function stop(){
       version++;
       if(expire)clearTimeout(expire);
@@ -123,10 +125,15 @@ export function useFacilityStandardVoice(
         const cap=await loadStandardVoiceCapability(exact);
         if(!mounted||stamp!==version||document.visibilityState!=="visible")return;
         if(!cap||cap.peerId!==peerId){stop();return;}
+        if(observed && assignmentId!==cap.maintenance?.assignmentId){observed.close();observed=null;lastStatus={phase:"connecting"};}
+        assignmentId=cap.maintenance?.assignmentId;
+        direction={canStart:cap.canStart,canReceive:cap.canReceive};
         lastExpiry=Date.parse(cap.expiresAt);
+        const liveGrant={...direction,expiresAt:lastExpiry};
+        observed?.updateCapability(liveGrant);
         if(expire)clearTimeout(expire);
         expire=setTimeout(stop,Math.max(0,lastExpiry-Date.now()));
-        if(!observed){
+        if(!observed || observed.isClosed){
           const instance=new FacilityStandardVoiceTransport({token:token!,...exact},(phase,detail)=>{
             if(mounted&&controller.current===instance){
               lastStatus={phase,detail};
@@ -144,6 +151,7 @@ export function useFacilityStandardVoice(
           },()=>{if(mounted&&controller.current===instance)void refresh.current(threadId!);});
           observed=instance;
           controller.current=instance;
+          instance.updateCapability(liveGrant);
           instance.armReceiver();
         }
         publish();
@@ -168,7 +176,7 @@ export function useFacilityStandardVoice(
       stop();
     };
   },[key,token,threadId,homeId,estateId,actorId,peerId,job]);
-  const canCall=Boolean(controller.current?.isReady && shown && shown.capUntil>Date.now() && ["ready","ended","failed"].includes(shown.status.phase));
+  const canCall=Boolean(controller.current?.isReady && shown?.canStart && shown.capUntil>Date.now() && ["ready","ended","failed"].includes(shown.status.phase));
   useEffect(()=>{
     if(!canCall||!job||!threadId||!homeId||!estateId||!actorId||!peerId||!token||document.hidden)return;
     if(takeMaintenanceCallIntent({threadId,requestId:job,homeId,estateId,actorId,peerId,sessionToken:token}))void controller.current?.start(selectedDevice());
@@ -177,10 +185,11 @@ export function useFacilityStandardVoice(
   const returnCall=()=>{if(canCall&&!document.hidden&&shown&&shown.capUntil>Date.now())void controller.current?.start(selectedDevice());};
   const button=key&&shown?<button type="button" title="Voice call" aria-label="Voice call"
     disabled={!canCall} className="grid h-8 w-8 place-items-center rounded-md text-[var(--fm-muted)] disabled:opacity-50"
-    onClick={()=>{if(shown.capUntil>Date.now())void controller.current?.start(selectedDevice());}}><Phone className="h-4 w-4" /></button>:null;
+    onClick={returnCall}><Phone className="h-4 w-4" /></button>:null;
   const notice=key?<><audio ref={audio} autoPlay className="hidden" aria-label="Voice call audio"/>
     {shown?<div className="mx-auto flex w-fit items-center gap-2 rounded-xl border border-[var(--fm-line)] bg-[var(--fm-panel)] px-3 py-2 text-xs" role="status">
-      <VerifiedVoicePeerAvatar key={peerId} peer={thread?.peer}/><b>{label[shown.status.phase]}</b>
+      <VerifiedVoicePeerAvatar key={peerId} peer={thread?.peer}/><b>{shown.status.phase==="ready" && !shown.canReceive ? "Ready to place voice calls" :
+        shown.status.phase==="ready" && !shown.canStart ? "Ready to receive voice calls" : label[shown.status.phase]}</b>
       {shown.status.detail?<span>{shown.status.detail}</span>:null}
       {canCall || shown.status.phase==="incoming" ? <button className="underline" type="button" aria-expanded={Boolean(settings)}
         onClick={()=>settings?closeMicSettings():void showMicSettings()}>Microphone settings</button> : null}
@@ -193,7 +202,7 @@ export function useFacilityStandardVoice(
         {settings.notice?<p>{settings.notice}</p>:null}
       </div>:null}
       {shown.status.phase==="connected" && controller.current?.capturedMicrophoneLabel ? <span>Microphone: {controller.current.capturedMicrophoneLabel}</span> : null}
-      {shown.status.phase==="incoming"?<>
+      {shown.status.phase==="incoming" && shown.canReceive?<>
         <button className="underline" type="button" onClick={()=>{closeMicSettings();controller.current?.answer(selectedDevice());}}>Accept</button>
         <button className="underline" type="button" onClick={()=>controller.current?.decline()}>Decline</button>
       </>:activePhases.includes(shown.status.phase)&&shown.status.phase!=="connecting"?

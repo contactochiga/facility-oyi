@@ -1,7 +1,7 @@
 export const STANDARD_VOICE_PREFIX = "thread-voice:v1:";
 const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 type Context = {threadId:string;estateId:string;homeId:string;actorId:string;peerId:string};
-type Capability = Context & {version:1;mode:"standard";canStart:true;canReceive:true;expiresAt:string;maintenance?:{requestId:string;assignmentId:string}};
+type Capability = Context & {version:1;mode:"standard";canStart:boolean;canReceive:boolean;expiresAt:string;maintenance?:{requestId:string;assignmentId:string}};
 type DirectThread = { id:string;estate_id?:string|null;home_id?:string|null;kind:string;context?:unknown;peer?: {id:string}|null;call_capability?:unknown };
 const read=(value:unknown)=>value && typeof value==="object" && !Array.isArray(value) ? value as Record<string,unknown> : {};
 const ids = ["threadId","estateId","homeId","actorId","peerId"] as const;
@@ -16,13 +16,14 @@ export function standardVoiceCapability(thread: DirectThread|null, actor: {id:st
     if(!allowMaintenance||job.kind!=="maintenance"||job.contact_state!=="active"||typeof job.request_id!=="string"||!UUID.test(job.request_id)||
       marker.requestId!==job.request_id||typeof marker.assignmentId!=="string"||!UUID.test(marker.assignmentId))return null;
   }else if(thread.kind!=="direct"||job.kind==="maintenance"||candidate.maintenance!==undefined)return null;
-  if (candidate.version!==1 || candidate.mode!=="standard" || candidate.canStart!==true || candidate.canReceive!==true ||
+  if (candidate.version!==1 || candidate.mode!=="standard" || typeof candidate.canStart!=="boolean" || typeof candidate.canReceive!=="boolean" ||
+    (!candidate.canStart && !candidate.canReceive) ||
     ids.some(key=>!UUID.test(exact[key]) || candidate[key]!==exact[key])) return null;
   const expiresAt=candidate.expiresAt;
   if(typeof expiresAt!=="string"||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/.test(expiresAt))return null;
   const expires=Date.parse(expiresAt);
   if(!Number.isFinite(expires)||expires<=now||expires>now+45_000)return null;
-  return {...exact,version:1,mode:"standard",canStart:true,canReceive:true,expiresAt,...(thread.kind==="maintenance"?{maintenance:{requestId:String(marker.requestId),assignmentId:String(marker.assignmentId)}}:{})};
+  return {...exact,version:1,mode:"standard",canStart:candidate.canStart,canReceive:candidate.canReceive,expiresAt,...(thread.kind==="maintenance"?{maintenance:{requestId:String(marker.requestId),assignmentId:String(marker.assignmentId)}}:{})};
 }
 
 export function standardVoicePacketMatches(raw:unknown, scope:Context, callId?:string|null): boolean {

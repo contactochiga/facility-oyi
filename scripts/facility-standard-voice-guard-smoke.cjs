@@ -16,8 +16,12 @@ const now=Date.parse("2026-12-18T16:46:40Z");
 assert.ok(standardVoiceCapability(thread,actor,now));
 assert.equal(standardVoiceCapability(thread,actor,now+20_000),null);
 assert.equal(standardVoiceCapability(thread,actor,now-60_000),null);
-for(const mismatch of [{version:2},{mode:"pilot"},{homeId:id(9)},{estateId:id(9)},{actorId:id(9)},{peerId:id(9)},{threadId:id(9)},{canStart:false},{canReceive:false}])
+for(const mismatch of [{version:2},{mode:"pilot"},{homeId:id(9)},{estateId:id(9)},{actorId:id(9)},{peerId:id(9)},{threadId:id(9)},{canStart:"true"},{canReceive:null},{canStart:false,canReceive:false},{canReceive:undefined}])
   assert.equal(standardVoiceCapability({...thread,call_capability:{...claim,...mismatch}},actor,now),null);
+const startOnly=standardVoiceCapability({...thread,call_capability:{...claim,canReceive:false}},actor,now);
+assert.ok(startOnly?.canStart && !startOnly.canReceive);
+const receiveOnly=standardVoiceCapability({...thread,call_capability:{...claim,canStart:false}},actor,now);
+assert.ok(!receiveOnly?.canStart && receiveOnly?.canReceive);
 assert.equal(standardVoiceCapability({...thread,call_capability:null,call_target:claim},actor,now),null);
 assert.equal(standardVoiceCapability({...thread,home_id:null},actor,now),null);
 assert.equal(standardVoiceCapability({...thread,kind:"group"},actor,now),null);

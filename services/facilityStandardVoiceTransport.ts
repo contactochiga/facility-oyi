@@ -74,14 +74,27 @@ export class FacilityStandardVoiceTransport {
     });
   }
 
+  private capability: {canStart:boolean;canReceive:boolean;expiresAt:number} | null = null;
+
+  updateCapability(capability:{canStart:boolean;canReceive:boolean;expiresAt:number}) {
+    this.capability=capability;
+    if((this.starting || this.callId) && !this.allows(this.incoming?"canReceive":"canStart"))this.close();
+  }
+
+  private allows(direction:"canStart"|"canReceive") {
+    return Boolean(this.capability?.[direction] && Date.now()<this.capability.expiresAt);
+  }
+
+  get isClosed() { return this.closed; }
+
   get isReady() { return !this.closed && this.registered && Boolean(this.socket?.connected); }
 
   async start(deviceId?:string) {
-    if (!this.closed && this.registered && !document.hidden) await this.startOutgoing(deviceId);
+    if (!this.closed && this.registered && this.allows("canStart") && !document.hidden) await this.startOutgoing(deviceId);
   }
 
   armReceiver() {
-    if (this.socket || this.closed) return;
+    if (this.socket || this.closed || (!this.allows("canStart") && !this.allows("canReceive"))) return;
     this.connect();
   }
 
@@ -106,7 +119,7 @@ export class FacilityStandardVoiceTransport {
     socket.once("disconnect", () => { this.close(); this.update("failed", publicError("offline")); });
     socket.on(PREFIX + "incoming", (incoming: Incoming) => {
       const expires = Date.parse(incoming?.expiresAt);
-      if (this.closed || this.callId || !standardVoicePacketMatches(incoming, this.input) ||
+      if (this.closed || this.callId || !this.allows("canReceive") || !standardVoicePacketMatches(incoming, this.input) ||
         incoming.homeId !== this.input.homeId || incoming.threadId !== this.input.threadId ||
         incoming.callerId !== this.input.peerId || !Number.isFinite(expires) || expires <= Date.now()) return;
       this.pendingState.length = 0;
@@ -155,7 +168,7 @@ export class FacilityStandardVoiceTransport {
 
   answer(deviceId?:string) {
     const callId = this.callId;
-    if (!this.incoming || !callId || document.hidden || this.acceptIntent === callId) return;
+    if (!this.incoming || !callId || !this.allows("canReceive") || document.hidden || this.acceptIntent === callId) return;
     this.acceptIntent = callId;
     this.selectedMic=deviceId;
     void this.request("accept", { callId }).catch(error => { if (this.matching(callId)) this.fail(error); });
@@ -199,7 +212,7 @@ export class FacilityStandardVoiceTransport {
       this.update("ended", message);
       return;
     }
-    if (state.state !== "accepted" || this.peer) return;
+    if (state.state !== "accepted" || this.peer || !this.allows(this.incoming?"canReceive":"canStart")) return;
     if (this.incoming && (this.acceptIntent!==state.callId || document.hidden)) {
       this.fail(new Error("microphone_hidden")); return;
     }
