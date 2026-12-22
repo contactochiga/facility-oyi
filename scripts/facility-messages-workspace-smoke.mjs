@@ -168,6 +168,8 @@ assert.equal(parseFacilityInboxRoute(caseURL.search+"&resident="+row.peer.id).sh
 assert.equal(facilityMaintenanceContactPermissions(undefined),null);
 assert.equal(facilityMaintenanceContactPermissions({can_accept:true,can_message:true,can_call:true}),null);
 assert.equal(facilityMaintenanceContactPermissions({can_accept:false,can_message:true,can_call:false}).canMessage,true);
+assert.equal(facilityMaintenanceContactPermissions({can_accept:false,can_message:true,can_call:true}).canCall,true);
+assert.equal(facilityMaintenanceContactPermissions({can_accept:false,can_message:false,can_call:true}),null);
 const communication=await readFile(new URL("../components/maintenance/WorkOrderCommunication.tsx",import.meta.url),"utf8");
 const maintenanceApi=await readFile(new URL("../services/maintenanceService.ts",import.meta.url),"utf8");
 assert.match(communication,/if \(!actorId.*operation.current/);

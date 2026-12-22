@@ -561,7 +561,11 @@ export default function FacilityMessagesPage() {
                     {group.items.map((message) => {
                       const call = message.metadata?.call;
                       if (message.message_type === "system_call" && message.sender_id === null && !message.is_hidden &&
-                        call?.mode === "standard" && call.kind === "voice") {
+                        call?.mode === "standard" && call.kind === "voice" &&
+                        (activeThread.kind==="direct" && !call.maintenanceRequestId && !call.assignmentId ||
+                         activeThread.kind==="maintenance" && activeThread.context?.kind==="maintenance" &&
+                         call.maintenanceRequestId===activeThread.context.request_id && typeof call.assignmentId==="string" &&
+                         /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(call.assignmentId))) {
                         const mine = call.callerId === user?.id;
                         const theirs = call.callerId === activeThread.peer?.id;
                         const role = mine ? "justify-end" : theirs ? "justify-start" : "justify-center";
