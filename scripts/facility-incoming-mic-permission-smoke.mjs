@@ -14,7 +14,7 @@ class Peer {
 const exports={};
 runInNewContext(outputText,{
   exports,document,RTCPeerConnection:Peer,Error,
-  navigator:{mediaDevices:{getUserMedia:()=>new Promise((resolve,reject)=>pending.push({resolve,reject}))}},
+  navigator:{mediaDevices:{getUserMedia:constraints=>new Promise((resolve,reject)=>pending.push({resolve,reject,constraints}))}},
   require:()=>({standardVoicePacketMatches:()=>true,STANDARD_VOICE_PREFIX:"thread-voice:v1:"}),
   setTimeout(fn,ms){const i=++timerId;timers.set(i,{fn,ms});return i;},clearTimeout(i){timers.delete(i);},Date
 });
@@ -28,20 +28,23 @@ const incoming=()=>{
   return call;
 };
 const state={callId:"one",state:"accepted",ice:{}};
-const stream=n=>({getTracks:()=>[{stop:()=>stopped.push(n)}]});
+const stream=n=>({getTracks:()=>[{stop:()=>stopped.push(n)}],getAudioTracks:()=>[{label:"Built-in Microphone"}]});
 let call=incoming();
 await call.receiveState(state);
 assert.equal(pending.length,0,"server state alone cannot request capture of an inbound call");
-call=incoming();call.answer();call.answer();
+call=incoming();call.answer("built-in-fixture");call.answer("ignored-second-click");
 assert.equal(events.filter(e=>e==="accept").length,1);
 assert.equal(pending.length,0,"intent waits for server consent");
 let work=call.receiveState(state);
 assert.equal(call.choosingIncomingMicrophone,true);
+assert.equal(pending[0].constraints.audio.deviceId.exact,"built-in-fixture");
+assert.equal(call.capturedMicrophoneLabel,null);
 document.hidden=true;
 assert.equal(call.choosingIncomingMicrophone,true,"temporary hidden chooser grace is bounded to this call");
 document.hidden=false;
 pending.shift().resolve(stream(1));await work;
 assert.equal(added.length,1);
+assert.equal(call.capturedMicrophoneLabel,"Built-in Microphone");
 assert.equal(call.choosingIncomingMicrophone,false);
 call.close();
 call=incoming();call.answer();work=call.receiveState(state);
@@ -66,7 +69,15 @@ pending.shift().resolve(stream(4));await work;
 assert.ok(stopped.includes(4));
 assert.equal(added.length,1);
 assert.equal(call.choosingIncomingMicrophone,false);
+call=incoming();call.answer("removed-device");work=call.receiveState(state);
+assert.equal(pending[0].constraints.audio.deviceId.exact,"removed-device");
+pending.shift().reject(Object.assign(new Error(""),{name:"OverconstrainedError"}));await work;
+assert.match(statuses.at(-1)[1],/Selected microphone unavailable/);
+assert.equal(pending.length,0,"a missing exact input never falls back or captures automatically");
 const hook=await readFile(new URL("../components/messages/useFacilityStandardVoice.tsx",import.meta.url),"utf8");
 assert.match(hook,/else if\(!observed\?\.choosingIncomingMicrophone\)stop\(\)/);
 assert.match(hook,/expire=setTimeout\(stop,Math.max\(0,lastExpiry-Date.now\(\)\)\)/);
+assert.match(hook,/navigator.mediaDevices.enumerateDevices\(\)/);
+assert.doesNotMatch(hook,/getUserMedia\(/);
+assert.match(hook,/controller.current\?\.answer\(selectedDevice\(\)\)/);
 console.log("Facility inbound mic fixture: explicit/accepted only, bounded chooser visibility, success, denial, late capture after cancel and expiry.");

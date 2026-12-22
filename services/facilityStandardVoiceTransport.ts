@@ -18,6 +18,7 @@ const MIC_CHOICE_MS = 18_000;
 function publicError(error: unknown) {
   const value = String(error instanceof Error ? error.message : error || "").toLowerCase();
   if (value === "microphone_selection_expired") return "Microphone selection timed out. Answer again and choose your microphone promptly.";
+  if (value === "microphone_unavailable") return "Selected microphone unavailable. Choose another input or Browser default in Microphone settings.";
   if (value === "microphone_hidden") return "Return to this conversation before answering and choosing a microphone.";
   if (value === "peer_not_ready") return "The other person isn’t ready to receive this call. Ask them to open this conversation." ;
   if (value === "not_available") return "Calling is no longer available in this conversation.";
@@ -46,6 +47,7 @@ export class FacilityStandardVoiceTransport {
   private registered = false;
   private starting = false;
   private incoming = false;
+  private selectedMic: string | undefined;
   private acceptIntent: string | null = null;
   private micChoice: {callId:string; until:number; timer:ReturnType<typeof setTimeout>} | null = null;
   private mediaReady = false;
@@ -74,8 +76,8 @@ export class FacilityStandardVoiceTransport {
 
   get isReady() { return !this.closed && this.registered && Boolean(this.socket?.connected); }
 
-  async start() {
-    if (!this.closed && this.registered) await this.startOutgoing();
+  async start(deviceId?:string) {
+    if (!this.closed && this.registered && !document.hidden) await this.startOutgoing(deviceId);
   }
 
   armReceiver() {
@@ -132,9 +134,10 @@ export class FacilityStandardVoiceTransport {
     socket.connect();
   }
 
-  private async startOutgoing() {
+  private async startOutgoing(deviceId?:string) {
     if (this.closed || !this.registered || this.starting || this.callId) return;
     this.starting = true;
+    this.selectedMic=deviceId;
     this.update("connecting");
     try {
       const session = await this.request("start", {});
@@ -150,10 +153,11 @@ export class FacilityStandardVoiceTransport {
     finally { this.starting = false; }
   }
 
-  answer() {
+  answer(deviceId?:string) {
     const callId = this.callId;
     if (!this.incoming || !callId || document.hidden || this.acceptIntent === callId) return;
     this.acceptIntent = callId;
+    this.selectedMic=deviceId;
     void this.request("accept", { callId }).catch(error => { if (this.matching(callId)) this.fail(error); });
   }
 
@@ -237,11 +241,14 @@ export class FacilityStandardVoiceTransport {
       this.micChoice=choice;
       let stream:MediaStream;
       try {
-        stream = await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio:this.selectedMic ? {deviceId:{exact:this.selectedMic}} : true,video:false,
+        });
       } catch(error) {
         if(this.matching(state.callId) && (!choice || this.micChoice===choice)) {
           const denied=error instanceof Error && ["NotAllowedError","SecurityError"].includes(error.name);
-          this.fail(denied ? new Error("microphone permission denied") : error);
+          const missing=error instanceof Error && ["OverconstrainedError","NotFoundError","NotReadableError"].includes(error.name);
+          this.fail(denied ? new Error("microphone permission denied") : missing ? new Error("microphone_unavailable") : error);
         }
         return;
       }
@@ -331,6 +338,8 @@ export class FacilityStandardVoiceTransport {
     } catch { return null; }
   }
 
+  get capturedMicrophoneLabel() { return this.local?.getAudioTracks()[0]?.label.trim().slice(0,140) || null; }
+
   setMuted(muted: boolean) {
     const tracks = this.local?.getAudioTracks() || [];
     tracks.forEach(track => { track.enabled = !muted; });
@@ -379,6 +388,7 @@ export class FacilityStandardVoiceTransport {
     clearTimeout(this.timer);
     this.clearMicChoice();
     this.acceptIntent=null;
+    this.selectedMic=undefined;
     this.callId = null;
     this.incoming = false;
     this.mediaReady = false;
