@@ -152,7 +152,7 @@ export default function FacilityAssistantSheet({ inline = false, dock = false }:
     onKeyDown={event => { if (event.key === "Escape" && open) { event.stopPropagation(); closeAssistant(); } }}
   >
     {open ? <div id="facility-oyi-dock-replies" className="fcp-shared-oyi-replies" ref={feedRef} role="log" aria-label="Oyi conversation">
-      {visibleMessages.length > 0 ? <FacilityConversationFeed messages={visibleMessages.filter(message => !message.pending)} emptyMessage="" onAction={handleAction} activeConfirmationId={activeConfirmationId} onDecision={draftDecision} interactive={false} compact />
+      {visibleMessages.length > 0 ? <FacilityConversationFeed messages={visibleMessages.filter(message => !message.pending)} emptyMessage="" onAction={handleAction} activeConfirmationId={activeConfirmationId} latestMessageId={visibleMessages.at(-1)?.id||null} onDecision={draftDecision} interactive={false} compact />
         : <p>{inlineReady ? "Ask Oyi about this workspace." : "Verifying Facility context…"}</p>}
       {busy && <p role="status">Checking Facility records…</p>}
       {error && <p role="status">{error}</p>}
@@ -200,6 +200,6 @@ export default function FacilityAssistantSheet({ inline = false, dock = false }:
         </button>;
       })}</div>}
     </section> : <div className="rounded-[5px] border border-white/[0.09] bg-white/[0.03] p-3.5"><p className="text-[12.5px] text-white">Facility intelligence is ready.</p><p className="mt-1 text-[11.5px] leading-5 text-zinc-400">Ask about this domain, buildings, assets, utilities, security, maintenance, or finance.</p><button type="button" onClick={() => void send(starter)} className="mt-3 rounded-[4px] border border-sky-300/20 bg-sky-400/10 px-2.5 py-1.5 text-[11.5px] text-sky-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/70">Start intelligence brief</button></div>}
-    renderMessage={(message: OyiShellMessage) => <FacilityConversationFeed key={message.id} messages={[message as FacilityChatMessage]} emptyMessage="" onAction={handleAction} activeConfirmationId={activeConfirmationId} onDecision={draftDecision} interactive={false} compact />}
+    renderMessage={(message: OyiShellMessage) => <FacilityConversationFeed key={message.id} messages={[message as FacilityChatMessage]} emptyMessage="" onAction={handleAction} activeConfirmationId={activeConfirmationId} latestMessageId={visibleMessages.at(-1)?.id||null} onDecision={draftDecision} interactive={false} compact />}
   />;
 }

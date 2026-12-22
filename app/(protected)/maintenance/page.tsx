@@ -57,6 +57,7 @@ export default function MaintenancePage(){
  const [loading,setLoading]=useState(true),[error,setError]=useState<string|null>(null),[notice,setNotice]=useState<string|null>(null),[filter,setFilter]=useState<Filter>("all"),[query,setQuery]=useState("");
  const [selected,setSelected]=useState<MaintenanceItem|null>(null),[timeline,setTimeline]=useState<Array<Record<string,any>>>([]),[createOpen,setCreateOpen]=useState(false),[form,setForm]=useState<Form>(EMPTY),[saving,setSaving]=useState(false),[edit,setEdit]=useState({status:"",assigned_to:"",note:""});
  const selectedId=useRef<string|null>(null);
+ const openedFromChat=useRef("");
  // Messages "Create Work Order" quick action deep-links here with
  // ?action=create&home_id=... -- mirrors the same pattern /homes used to
  // support before the Home Registry consolidation.
@@ -78,6 +79,7 @@ export default function MaintenancePage(){
   }).catch(()=>{});
  }
  async function openItem(item:MaintenanceItem){selectedId.current=item.id;setSelected(item);setEdit({status:String(item.status||"open"),assigned_to:String(item.assigned_to||""),note:""});setTimeline(await maintenanceService.timeline(item.id))}
+ useEffect(()=>{const id=params.get("requestId"),estate=params.get("estateId"),home=params.get("homeId");if(!id||!estate||!home||context?.estate_id!==estate||openedFromChat.current===id||loading)return;const match=items.find(row=>row.id===id&&row.estate_id===estate&&row.home_id===home);if(match){openedFromChat.current=id;void openItem(match);}},[params,items,loading,context?.estate_id]);
  async function saveItem(){if(!selected)return;setSaving(true);const r=await maintenanceService.update(selected.id,{status:edit.status,assigned_to:edit.assigned_to||null,note:edit.note||undefined});setSaving(false);if(r.error){setError(r.error);return}setNotice("Work order updated.");setSelected(r.request||selected);await load()}
  async function createItem(){if(!form.title.trim())return;setSaving(true);const r=await maintenanceService.create({...form,home_id:form.home_id||undefined,description:form.description||undefined});setSaving(false);if(r.error){setError(r.error);return}setCreateOpen(false);setForm(EMPTY);setNotice("Work order created and added to Maintenance.");await load();if(r.request)void openItem(r.request)}
  function switchView(next:View){setView(next);window.history.replaceState(null,"",next==="overview"?"/maintenance":`/maintenance?view=${next}`)}
