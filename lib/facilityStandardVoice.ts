@@ -33,11 +33,17 @@ export function standardVoicePacketMatches(raw:unknown, scope:Context, callId?:s
 
 export function standardMissedVoiceRoute(input:{
   estateId:string;targetId?:string|null;notificationKey?:string|null;incomingHome?:string|null;payload?:unknown;
-}): {thread:string;estate:string;home:string}|null {
+}): {thread:string;estate:string;home:string;request?:string}|null {
   const data=read(input.payload);
   const thread=typeof data.thread_id==="string" ? data.thread_id : "";
   const home=typeof data.home_id==="string" ? data.home_id : "";
   if(data.kind!=="chat.dm" || !input.notificationKey?.startsWith(STANDARD_VOICE_PREFIX) || !UUID.test(thread) || !UUID.test(home) ||
     data.estate_id!==input.estateId || thread!==input.targetId || (input.incomingHome && input.incomingHome!==home))return null;
+  const job=data.maintenance_request_id;
+  if(job!==undefined){
+    if(typeof job!=="string"||!UUID.test(job)||typeof data.message_id!=="string"||!UUID.test(data.message_id)||
+      input.notificationKey!==STANDARD_VOICE_PREFIX+data.message_id)return null;
+    return {thread,estate:input.estateId,home,request:job};
+  }
   return {thread,estate:input.estateId,home};
 }

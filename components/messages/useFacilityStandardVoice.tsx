@@ -1,4 +1,5 @@
 "use client";
+import { takeMaintenanceCallIntent, clearMaintenanceCallIntent } from "@/lib/maintenanceCallIntent";
 import { useEffect, useRef, useState } from "react";
 import { Phone, UserRound } from "lucide-react";
 import { messageAvatarUrls, type MessageAvatarSource } from "@/lib/messageAvatar";
@@ -114,6 +115,12 @@ export function useFacilityStandardVoice(
     };
   },[key,token,threadId,homeId,estateId,actorId,peerId,job]);
   const canCall=Boolean(controller.current?.isReady && shown && shown.capUntil>Date.now() && ["ready","ended","failed"].includes(shown.status.phase));
+  useEffect(()=>{
+    if(!canCall||!job||!threadId||!homeId||!estateId||!actorId||!peerId||!token||document.hidden)return;
+    if(takeMaintenanceCallIntent({threadId,requestId:job,homeId,estateId,actorId,peerId,sessionToken:token}))void controller.current?.start();
+  },[canCall,job,threadId,homeId,estateId,actorId,peerId,token]);
+  useEffect(()=>()=>{if(threadId)clearMaintenanceCallIntent();},[threadId]);
+  const returnCall=()=>{if(canCall&&!document.hidden&&shown&&shown.capUntil>Date.now())void controller.current?.start();};
   const button=key&&shown?<button type="button" title="Voice call" aria-label="Voice call"
     disabled={!canCall} className="grid h-8 w-8 place-items-center rounded-md text-[var(--fm-muted)] disabled:opacity-50"
     onClick={()=>{if(shown.capUntil>Date.now())void controller.current?.start();}}><Phone className="h-4 w-4" /></button>:null;
@@ -129,5 +136,5 @@ export function useFacilityStandardVoice(
       {shown.status.phase==="connected"?<button className="underline" type="button" onClick={()=>void audio.current?.play().catch(()=>{})}>Play audio</button>:null}
     </div>:null}
   </>:null;
-  return {button,notice};
+  return {button,notice,canCall,returnCall};
 }

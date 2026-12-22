@@ -39,3 +39,7 @@ assert.equal(standardVoiceCapability({...jobThread,kind:"direct"},actor,now,true
 assert.equal(standardVoiceCapability({...jobThread,context:{...jobThread.context,contact_state:"history_only"}},actor,now,true),null);
 assert.equal(standardVoiceCapability({...jobThread,context:{...jobThread.context,request_id:id(9)}},actor,now,true),null);
 console.log("Facility exact active Maintenance capability marker and separate opt-in verified.");
+
+const jobMissed={...missed,payload:{...missed.payload,maintenance_request_id:id(6),message_id:callId}};
+assert.equal(exportsOut.standardMissedVoiceRoute(jobMissed).request,id(6));
+assert.equal(exportsOut.standardMissedVoiceRoute({...jobMissed,notificationKey:'thread-voice:v1:'+id(10)}),null);

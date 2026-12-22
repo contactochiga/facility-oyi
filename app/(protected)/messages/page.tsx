@@ -579,6 +579,7 @@ export default function FacilityMessagesPage() {
                           ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : null;
                         return <div key={message.id} className={`flex ${role}`}><div className="flex items-center gap-2 rounded-xl bg-[var(--fm-panel)] px-3 py-2 text-xs">
                           <Phone className="h-3.5 w-3.5" aria-hidden="true"/><div><b>Voice call</b><p>{(mine||theirs)&&outcome ? outcome : message.body}{duration ? <> · <span aria-label={`Call duration ${duration}`}>{duration}</span></> : null}</p></div><time>{timeLabel(message.created_at)}</time>
+                          {theirs&&call.outcome==="missed"&&standardVoice.canCall?<button type="button" className="min-h-10 px-1 underline" onClick={standardVoice.returnCall}>Return call</button>:null}
                         </div></div>;
                       }
                       const outgoing = String(message.sender_id || "") === String(user?.id || "");
