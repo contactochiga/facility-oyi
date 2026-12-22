@@ -28,6 +28,8 @@ export type ThreadLite = {
   estate_id?: string;
   home_id?: string | null;
   peer?: ResidentLite | null;
+  /** Server work-order binding; validate before displaying as context. */
+  context?: { kind: "maintenance"; request_id: string; title?: string | null; contact_state?: "active" | "history_only" } | null;
   last_message?: {
     id: string;
     body: string;
