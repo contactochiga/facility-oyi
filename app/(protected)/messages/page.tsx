@@ -26,7 +26,7 @@
 import { facilityMessageUnread } from "@/lib/facilityMessageUnread";
 
 import { useFacilityStandardVoice } from "@/components/messages/useFacilityStandardVoice";
-import { exactFacilityInboxThread, isMaintenanceInboxThread, parseFacilityInboxRoute, verifiedMaintenanceInboxContext, type InboxShortcut } from "@/lib/facilityInboxScope";
+import { exactFacilityInboxThread, isMaintenanceInboxThread, isSecurityInboxThread, parseFacilityInboxRoute, verifiedMaintenanceInboxContext, type InboxShortcut } from "@/lib/facilityInboxScope";
 import { FACILITY_INBOX_CHANGED, useFacilityMessageInbox } from "@/services/useFacilityMessageInbox";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -81,9 +81,6 @@ const CATEGORIES: Array<{ key: Category; label: string }> = [
 
 function isFacilityRole(role?: string | null) {
   return /operator|staff|manager|facility|security|admin|owner/.test(String(role || "").toLowerCase());
-}
-function isSecurityRole(role?: string | null) {
-  return /security/.test(String(role || "").toLowerCase());
 }
 function nameOf(peer: any) {
   return peer?.full_name || peer?.username || peer?.email || "Facility user";
@@ -176,7 +173,7 @@ export default function FacilityMessagesPage() {
   const threadVersion = useRef(0);
   const [reportsAvailable, setReportsAvailable] = useState(false);
   const [messages, setMessages] = useState<MessageLite[]>([]);
-  const [category, setCategory] = useState<Category>("all");
+  const [category, setCategory] = useState<Category>(()=>["security","security_operator"].includes(String(user?.role||"").toLowerCase())?"security":["maintenance_operator","maintenance"].includes(String(user?.role||"").toLowerCase())?"maintenance":"all");
   const [search, setSearch] = useState("");
   const [residentFocus, setResidentFocus] = useState<string | null>(null);
   const [shortcut, setShortcut] = useState<InboxShortcut | null>(null);
@@ -221,7 +218,9 @@ export default function FacilityMessagesPage() {
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const timelineRef = useRef<HTMLDivElement | null>(null);
 
-  const canRead = hasPermission(user, "community.read");
+  const securityOnly = ["security","security_operator"].includes(String(user?.role||"").toLowerCase()) && hasPermission(user,"visitors.manage");
+  const maintenanceOnly = ["maintenance","maintenance_operator"].includes(String(user?.role||"").toLowerCase()) && hasPermission(user,"support.read");
+  const canRead = hasPermission(user, "community.read") || securityOnly || maintenanceOnly;
   const threads = useFacilityMessageInbox(canRead);
   const canWrite = hasPermission(user, "community.write");
   const canModerate = hasPermission(user, "community.moderate") || hasPermission(user, "support.assign");
@@ -241,9 +240,9 @@ export default function FacilityMessagesPage() {
       const [people, reportRows, announcementRows, maintenanceRows, structure] = await Promise.all([
         canWrite ? messagesService.listResidents().catch(() => []) : Promise.resolve([]),
         canModerate ? messagesService.listReports("open", 80).catch(() => null) : Promise.resolve(null),
-        id ? communityService.listByEstate(id).catch(() => []) : Promise.resolve([]),
-        maintenanceService.list().catch(() => []),
-        facilityService.estateStructure().catch(() => null),
+        id && !securityOnly && !maintenanceOnly ? communityService.listByEstate(id).catch(() => []) : Promise.resolve([]),
+        securityOnly ? Promise.resolve([]) : maintenanceService.list().catch(() => []),
+        securityOnly ? Promise.resolve(null) : facilityService.estateStructure().catch(() => null),
       ]);
       setResidents(Array.isArray(people) ? people : []);
       setReports(Array.isArray(reportRows) ? reportRows : []);
@@ -256,7 +255,7 @@ export default function FacilityMessagesPage() {
     } finally {
       setLoading(false);
     }
-  }, [canRead, canWrite, canModerate, user?.estate_id]);
+  }, [canRead, canWrite, canModerate, securityOnly, maintenanceOnly, user?.estate_id]);
 
   const selectThread = useCallback((threadId: string | null) => {
     if (activeThreadRef.current !== threadId) {
@@ -297,10 +296,11 @@ export default function FacilityMessagesPage() {
 
   const activeMaintenanceContext = activeThread ? verifiedMaintenanceInboxContext(activeThread) : null;
   const isJobThread = activeThread?.kind === "maintenance" || activeThread?.context?.kind === "maintenance";
-  const threadCanWrite = canWrite && (!isJobThread || Boolean(activeMaintenanceContext && !activeMaintenanceContext.historyOnly));
-  const threadCanAttach = threadCanWrite && !isJobThread;
+  const securityThread = activeThread?.category==="security";
+  const threadCanWrite = (canWrite || (securityOnly && securityThread) || (maintenanceOnly && Boolean(activeMaintenanceContext))) && (!isJobThread || Boolean(activeMaintenanceContext && !activeMaintenanceContext.historyOnly));
+  const threadCanAttach = threadCanWrite && !isJobThread && !securityThread;
   const jobVoiceAllowed = process.env.NEXT_PUBLIC_OYI_MAINTENANCE_VOICE === "true" && Boolean(activeMaintenanceContext && !activeMaintenanceContext.historyOnly);
-  const standardVoice = useFacilityStandardVoice(activeThread, canRead && (!isJobThread || jobVoiceAllowed), loadMessages);
+  const standardVoice = useFacilityStandardVoice(activeThread, canRead && !securityThread && (!isJobThread || jobVoiceAllowed), loadMessages);
 
   useEffect(() => { void load(); }, [load]);
   useEffect(() => { void loadMessages(activeThreadId); return () => { threadVersion.current++; }; }, [activeThreadId, loadMessages]);
@@ -330,10 +330,10 @@ export default function FacilityMessagesPage() {
   const filteredThreads = useMemo(() => {
     const query = search.trim().toLowerCase();
     let rows = focusedThreads;
-    if (category === "residents") rows = rows.filter((t) => t.kind !== "maintenance" && !isFacilityRole(t.peer?.role));
-    else if (category === "facility_team") rows = rows.filter((t) => t.kind !== "maintenance" && isFacilityRole(t.peer?.role));
+    if (category === "residents") rows = rows.filter((t) => t.kind !== "maintenance" && !isSecurityInboxThread(t) && !isFacilityRole(t.peer?.role));
+    else if (category === "facility_team") rows = rows.filter((t) => t.kind !== "maintenance" && !isSecurityInboxThread(t) && isFacilityRole(t.peer?.role));
     else if (category === "maintenance") rows = rows.filter(isMaintenanceInboxThread);
-    else if (category === "security") rows = rows.filter((t) => t.kind !== "maintenance" && isSecurityRole(t.peer?.role));
+    else if (category === "security") rows = rows.filter((t) => isSecurityInboxThread(t));
     if (query) rows = rows.filter((t) => nameOf(t.peer).toLowerCase().includes(query) || (t.last_message?.body || "").toLowerCase().includes(query) || (verifiedMaintenanceInboxContext(t)?.label || "").toLowerCase().includes(query));
     return rows;
   }, [focusedThreads, category, search]);
@@ -469,10 +469,10 @@ export default function FacilityMessagesPage() {
             <FacilitySectionSlot><nav className="fm-lanes" aria-label="Message filters">
               {CATEGORIES.map((item) => {
                 const count = item.key === "all" ? focusedThreads.length
-                  : item.key === "residents" ? focusedThreads.filter((t) => t.kind !== "maintenance" && !isFacilityRole(t.peer?.role)).length
-                  : item.key === "facility_team" ? focusedThreads.filter((t) => t.kind !== "maintenance" && isFacilityRole(t.peer?.role)).length
+                  : item.key === "residents" ? focusedThreads.filter((t) => t.kind !== "maintenance" && !isSecurityInboxThread(t) && !isFacilityRole(t.peer?.role)).length
+                  : item.key === "facility_team" ? focusedThreads.filter((t) => t.kind !== "maintenance" && !isSecurityInboxThread(t) && isFacilityRole(t.peer?.role)).length
                   : item.key === "maintenance" ? focusedThreads.filter(isMaintenanceInboxThread).length
-                  : focusedThreads.filter((t) => t.kind !== "maintenance" && isSecurityRole(t.peer?.role)).length;
+                  : focusedThreads.filter((t) => isSecurityInboxThread(t)).length;
                 return (
                   <button
                     key={item.key}
@@ -515,7 +515,7 @@ export default function FacilityMessagesPage() {
                       <span className="truncate text-[11px] text-[var(--fm-muted)]">{thread.last_message?.body || "No messages yet"}</span>
                       {unread ? <span className="grid h-4 min-w-4 shrink-0 place-items-center rounded-full bg-sky-700 px-1 text-[9px] font-semibold text-white">{unreadCount.total}</span> : null}
                     </span>
-                    <span className="mt-0.5 block truncate text-[9.5px] uppercase tracking-[0.06em] text-[var(--fm-muted)]">{maintenanceContext ? "Maintenance" : thread.peer?.role ? String(thread.peer.role).replace(/_/g, " ") : "Facility"}</span>
+                    <span className="mt-0.5 block truncate text-[9.5px] uppercase tracking-[0.06em] text-[var(--fm-muted)]">{maintenanceContext ? "Maintenance" : isSecurityInboxThread(thread)?"Security":thread.peer?.role ? String(thread.peer.role).replace(/_/g, " ") : "Facility"}</span>
                   </span>
                 </button>
               );
