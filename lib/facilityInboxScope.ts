@@ -4,7 +4,7 @@ const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 export function homeConversation(threads: ThreadLite[], estateId: string | undefined, homeId: string, residentId: string | null | undefined) {
   if (!estateId || !residentId || ![estateId, homeId, residentId].every(id => uuid.test(id))) return null;
   const matches = threads.filter(t => t.kind === "direct" && t.estate_id === estateId &&
-    t.home_id === homeId && t.peer?.id === residentId && uuid.test(t.id) && t.context?.kind !== "maintenance");
+    t.home_id === homeId && t.peer?.id === residentId && uuid.test(t.id) && t.context?.kind !== "maintenance" && t.category!=="security");
   return matches.length === 1 ? matches[0] : null;
 }
 export function homeConversationLink(thread: ThreadLite) {
@@ -67,4 +67,8 @@ export function facilityMaintenanceContactPermissions(value: unknown) {
   const projection=value as Record<string,unknown>;
   if (typeof projection.can_accept!=="boolean" || typeof projection.can_message!=="boolean" || typeof projection.can_call!=="boolean" || (projection.can_call && (!projection.can_message || projection.can_accept))) return null;
   return {canAccept:projection.can_accept,canMessage:projection.can_message,canCall:projection.can_call};
+}
+
+export function isSecurityInboxThread(thread: Pick<ThreadLite,"kind"|"category"|"peer">) {
+  return thread.kind==="direct" && (thread.category==="security" || /security/.test(String(thread.peer?.role||"").toLowerCase()));
 }

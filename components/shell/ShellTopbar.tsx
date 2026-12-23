@@ -34,7 +34,7 @@ const DOMAIN_SUBTITLES: Record<string, string> = {
 export default function ShellTopbar({ actionsOnly = false, scoped = false }: { actionsOnly?: boolean; scoped?: boolean } = {}) {
   const router = useRouter();
   const user = useSessionStore(state => state.user);
-  const canMessages = !scoped || hasPermission(user, "community.read");
+  const canMessages = !scoped || hasPermission(user, "community.read") || (["security","security_operator"].includes(String(user?.role||"").toLowerCase()) && hasPermission(user,"visitors.manage")) || (["maintenance","maintenance_operator"].includes(String(user?.role||"").toLowerCase()) && hasPermission(user,"support.read"));
   const canNotifications = hasPermission(user, "notifications.read");
   useContextStore(); // Recompute the verified notification scope after context changes.
   const scopeKey = verifiedNotificationScope()?.key ?? null;
