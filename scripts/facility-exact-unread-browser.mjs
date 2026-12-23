@@ -16,10 +16,12 @@ const missedFixture = process.env.FACILITY_FIXTURE_MISSED === "true";
 const missed = { [threadA]: missedFixture ? 1 : 0, [threadB]: 0 };
 const aUnreadLabel = missedFixture ? "Open resident conversation (2 unread, 1 missed call)" : "Open resident conversation (1 unread)";
 const reads = [];
+const sends = [];
+const jobA=id(50),jobB=id(51),security=id(52);
 const names = { [homeA]: "Flat 120", [homeB]: "Flat 121" };
 const threads = { [threadA]: homeA, [threadB]: homeB };
 const bodies = { [threadA]: "Mock note about Flat 120", [threadB]: "Mock note about Flat 121" };
-const messageId = thread => thread === threadA ? id(30) : id(31);
+const messageId = thread => thread === jobA ? id(60) : thread === jobB ? id(61) : thread === security ? id(62) : thread === threadA ? id(30) : id(31);
 const estateRecord = { id: estate, name: "Fixture estate" };
 const avatarFixture = process.env.FACILITY_FIXTURE_AVATAR === "true";
 const avatarOrigin = "https://avatar.fixture.invalid";
@@ -54,12 +56,13 @@ await context.route("**/*", async route => {
   };
   else if (path.endsWith("/residents")) json = { residents: [people] };
   else if (path === "/messages/inbox") json = { threads: Object.entries(threads).map(([id, home_id]) => ({
-    id, estate_id: estate, home_id, kind: "direct", peer: people, unread_count: counts[id], ...(missedFixture ? { unread_missed_call_count:missed[id] } : {}),
+    id, estate_id: estate, home_id, kind: id===jobA||id===jobB?"maintenance":"direct", ...(id===jobA||id===jobB?{context:{kind:"maintenance",request_id:id===jobA?"1463e353-67f6-4156-a648-000000000070":"1463e353-67f6-4156-a648-000000000071",title:"Fixture maintenance",contact_state:"active"}}:id===security?{category:"security",shared_facility_thread:true}:{}), peer: people, unread_count: counts[id], ...(missedFixture ? { unread_missed_call_count:missed[id] } : {}),
     last_message: { id: messageId(id), sender_id: resident, body: bodies[id], created_at: "2026-12-18T15:00:00Z" },
   })) };
   else if (path.startsWith("/messages/thread/")) {
     const [, , , thread, action] = path.split("/");
-    if (action === "messages") json = { messages: [
+    if (action === "messages" && request.method() === "POST") { sends.push({thread, body:request.postDataJSON()?.body}); json={ok:true}; }
+    else if (action === "messages") json = { messages: [
       ...(missedFixture && thread===threadA ? [{id:id(39),thread_id:thread,sender_id:null,message_type:"system_call",body:"Missed voice call",metadata:{call:{kind:"voice",mode:"standard",callerId:resident,outcome:"missed"}},created_at:"2026-12-18T14:30:00Z"}] : []),
       { id: messageId(thread), thread_id: thread, sender_id: resident, body: bodies[thread], created_at: "2026-12-18T15:00:00Z" }] };
     else if (action === "read") {
@@ -114,4 +117,39 @@ try {
   await b.getByRole("link", { name: "Open resident conversation (4 unread)" }).waitFor();
   await header.getByText("4", { exact: true }).waitFor();
   console.log("Browser fixtures: canonical same-resident separation, exact destination, server-acknowledged read, header/row cold load and reconnect passed.");
+  await page.goto(app + "/messages");
+  const entry = page.locator(".fm-list").getByRole("button", {name:/Same resident/});
+  await entry.waitFor();
+  assert.equal(await entry.count(),1,"one person across two homes");
+  await entry.click();
+  const timeline = page.locator(".fm-timeline");
+  await timeline.getByText(bodies[threadA],{exact:true}).waitFor();
+  await timeline.getByText(bodies[threadB],{exact:true}).waitFor();
+  assert.equal(await page.getByRole("textbox",{name:"Message",exact:true}).isDisabled(),true,"no ambiguous reply");
+  await page.getByLabel("Reply or call in").selectOption(threadB);
+  await page.getByRole("textbox",{name:"Message",exact:true}).fill("Synthetic reply to Flat 121");
+  await page.getByRole("button",{name:"Send",exact:true}).click();
+  await page.waitForFunction(()=>document.querySelector(".fm-composer textarea")?.value==="");
+  assert.deepEqual(sends,[{thread:threadB,body:"Synthetic reply to Flat 121"}]);
+  console.log("Browser fixtures: one contact, combined timeline, explicit exact-home reply passed.");
+  Object.assign(threads,{[jobA]:homeA,[jobB]:homeA,[security]:homeA});
+  Object.assign(bodies,{[jobA]:"Fixture maintenance message A",[jobB]:"Fixture maintenance message B",[security]:"Fixture visitor security message"});
+  Object.assign(counts,{[jobA]:1,[jobB]:1,[security]:1});
+  await page.goto(app + "/messages");
+  const lanes=page.getByRole("navigation",{name:"Message filters"});
+  await lanes.getByRole("button",{name:/Maintenance.*1/}).click();
+  await entry.waitFor();
+  assert.equal(await entry.count(),1);
+  await entry.click();
+  await timeline.getByText(bodies[jobA],{exact:true}).waitFor();
+  await timeline.getByText(bodies[jobB],{exact:true}).waitFor();
+  assert.equal(await timeline.getByText(bodies[threadA],{exact:true}).count(),0);
+  assert.equal(await timeline.getByText(bodies[security],{exact:true}).count(),0);
+  await lanes.getByRole("button",{name:/Security.*1/}).click();
+  await entry.waitFor();
+  assert.equal(await entry.count(),1);
+  await entry.click();
+  await timeline.getByText(bodies[security],{exact:true}).waitFor();
+  assert.equal(await timeline.getByText(bodies[jobA],{exact:true}).count(),0);
+  console.log("Browser fixtures: maintenance and security lanes each show the person once and preserve category history.");
 } finally { await browser.close(); }

@@ -27,6 +27,7 @@ import { facilityMessageUnread } from "@/lib/facilityMessageUnread";
 
 import { useFacilityStandardVoice } from "@/components/messages/useFacilityStandardVoice";
 import { exactFacilityInboxThread, isMaintenanceInboxThread, isSecurityInboxThread, parseFacilityInboxRoute, verifiedMaintenanceInboxContext, type InboxShortcut } from "@/lib/facilityInboxScope";
+import { groupPersonInbox, combinePersonMessages, isFacilityRole, type InboxCategory as Category } from "@/lib/facilityPersonInbox";
 import { FACILITY_INBOX_CHANGED, useFacilityMessageInbox } from "@/services/useFacilityMessageInbox";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -70,7 +71,6 @@ import { hasPermission } from "@/lib/oyiFoundation";
 import { messageAvatarUrls } from "@/lib/messageAvatar";
 import { useSessionStore } from "@/store/useSessionStore";
 
-type Category = "all" | "residents" | "facility_team" | "maintenance" | "security";
 const CATEGORIES: Array<{ key: Category; label: string }> = [
   { key: "all", label: "All Messages" },
   { key: "residents", label: "Residents" },
@@ -79,9 +79,6 @@ const CATEGORIES: Array<{ key: Category; label: string }> = [
   { key: "security", label: "Security" },
 ];
 
-function isFacilityRole(role?: string | null) {
-  return /operator|staff|manager|facility|security|admin|owner/.test(String(role || "").toLowerCase());
-}
 function nameOf(peer: any) {
   return peer?.full_name || peer?.username || peer?.email || "Facility user";
 }
@@ -170,6 +167,9 @@ export default function FacilityMessagesPage() {
 
   const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
   const activeThreadRef = useRef<string | null>(null);
+  const [activePersonKey, setActivePersonKey] = useState<string | null>(null);
+  const [replyConfirmed, setReplyConfirmed] = useState(false);
+  const [messagesLoading, setMessagesLoading] = useState(false);
   const threadVersion = useRef(0);
   const [reportsAvailable, setReportsAvailable] = useState(false);
   const [messages, setMessages] = useState<MessageLite[]>([]);
@@ -226,7 +226,29 @@ export default function FacilityMessagesPage() {
   const canModerate = hasPermission(user, "community.moderate") || hasPermission(user, "support.assign");
   const canAnnounce = hasPermission(user, "community.manage_announcements") || hasPermission(user, "community.broadcast");
 
+  const focusedThreads = useMemo(() =>
+    residentFocus ? threads.filter(thread => thread.kind === "direct" && thread.peer?.id?.toLowerCase() === residentFocus) : threads,
+  [threads, residentFocus]);
+  const categoryGroups = useMemo(() => groupPersonInbox(focusedThreads, user?.estate_id, category), [focusedThreads, user?.estate_id, category]);
+  const filteredGroups = useMemo(() => groupPersonInbox(focusedThreads, user?.estate_id, category, search), [focusedThreads, user?.estate_id, category, search]);
+  const allGroups = useMemo(() => groupPersonInbox(threads, user?.estate_id, "all"), [threads, user?.estate_id]);
+  const activeGroup = categoryGroups.find(group => group.key === activePersonKey);
   const activeThread = useMemo(() => threads.find((t) => t.id === activeThreadId) || null, [threads, activeThreadId]);
+  const viewThreads = activePersonKey ? (activeGroup?.threads || []) : (activeThread ? [activeThread] : []);
+  const viewIds = JSON.stringify(viewThreads.map(t => t.id).sort());
+  const replyReady = Boolean(activeThread && viewThreads.some(t => t.id === activeThread.id) &&
+    (!activePersonKey || (viewThreads.length === 1 || replyConfirmed)));
+  const viewThreadRef = useRef(viewIds);
+  viewThreadRef.current = viewIds;
+  const scopeRef = useRef({ actor: user?.id, estate: user?.estate_id });
+  scopeRef.current = { actor: user?.id, estate: user?.estate_id };
+  function contextLabel(thread: ThreadLite) {
+    const home = homes.find(h => h.id === thread.home_id);
+    const context = verifiedMaintenanceInboxContext(thread);
+    const domain = context ? `Maintenance · ${context.label}${context.historyOnly ? " · History only" : ""}` :
+      isSecurityInboxThread(thread) ? (thread.shared_facility_thread ? "Resident / Security" : "Security") : "Conversation";
+    return [home?.name || home?.unit || (thread.home_id ? "Home details unavailable" : ""), domain].filter(Boolean).join(" · ");
+  }
   const activeHome = useMemo(() => homes.find((h) => String(h.id) === String(activeThread?.home_id)) || null, [homes, activeThread]);
 
   const load = useCallback(async () => {
@@ -257,7 +279,9 @@ export default function FacilityMessagesPage() {
     }
   }, [canRead, canWrite, canModerate, securityOnly, maintenanceOnly, user?.estate_id]);
 
-  const selectThread = useCallback((threadId: string | null) => {
+  const selectThread = useCallback((threadId: string | null, personKey: string | null = null, confirmed = false) => {
+    setActivePersonKey(personKey);
+    setReplyConfirmed(confirmed);
     if (activeThreadRef.current !== threadId) {
       activeThreadRef.current = threadId;
       threadVersion.current++;
@@ -278,39 +302,52 @@ export default function FacilityMessagesPage() {
 
   const loadMessages = useCallback(async (threadId: string | null) => {
     if (!canRead || !threadId || activeThreadRef.current !== threadId) return;
+    const ids: string[] = JSON.parse(viewIds);
+    if (!ids.length || !ids.includes(threadId)) return;
     const version = ++threadVersion.current;
-    const stillActive = () => activeThreadRef.current === threadId && threadVersion.current === version;
+    const {actor, estate} = scopeRef.current;
+    const stillActive = () => activeThreadRef.current === threadId && threadVersion.current === version &&
+      viewThreadRef.current === viewIds && scopeRef.current.actor === actor && scopeRef.current.estate === estate;
+    setMessagesLoading(true);
     try {
-      const rows = await messagesService.listMessages(threadId);
+      const results = await Promise.allSettled(ids.map(async id => ({threadId:id, rows:await messagesService.listMessages(id)})));
       if (!stillActive()) return;
-      setMessages(Array.isArray(rows) ? rows : []);
-      const through = rows.at(-1)?.id;
-      if (!through) return;
-      const read = await messagesService.markRead(threadId, through);
-      if (read?.ok === true) window.dispatchEvent(new Event(FACILITY_INBOX_CHANGED));
-      else if (stillActive()) setError("Conversation opened, but its unread state could not be updated.");
+      const successful = results.flatMap(result => result.status === "fulfilled" ? [result.value] : []);
+      setMessages(combinePersonMessages(successful));
+      if (successful.length !== ids.length) setError("Some conversation history could not be loaded.");
+      // Mark only messages obtained from their exact authorized thread.
+      const reads = await Promise.all(successful.map(async ({threadId:id,rows}) => {
+        const last = rows.filter(row => row.thread_id === id).at(-1);
+        if (!last || !stillActive()) return null;
+        return messagesService.markRead(id, last.id);
+      }));
+      if (!stillActive()) return;
+      if (reads.some(read => read?.ok === true)) window.dispatchEvent(new Event(FACILITY_INBOX_CHANGED));
+      if (reads.some(read => read && read.ok !== true)) setError("Conversation opened, but its unread state could not be updated.");
     } catch {
       if (stillActive()) setError("Unable to load or mark this conversation as read.");
+    } finally {
+      if (stillActive()) setMessagesLoading(false);
     }
-  }, [canRead]);
+  }, [canRead, viewIds, user?.estate_id, user?.id]);
 
   const activeMaintenanceContext = activeThread ? verifiedMaintenanceInboxContext(activeThread) : null;
   const isJobThread = activeThread?.kind === "maintenance" || activeThread?.context?.kind === "maintenance";
   const securityThread = activeThread?.category==="security" && activeThread?.shared_facility_thread!==true;
-  const threadCanWrite = (canWrite || (securityOnly && securityThread) || (maintenanceOnly && Boolean(activeMaintenanceContext))) && (!isJobThread || Boolean(activeMaintenanceContext && !activeMaintenanceContext.historyOnly));
+  const threadCanWrite = replyReady && (canWrite || (securityOnly && securityThread) || (maintenanceOnly && Boolean(activeMaintenanceContext))) && (!isJobThread || Boolean(activeMaintenanceContext && !activeMaintenanceContext.historyOnly));
   const threadCanAttach = threadCanWrite && !isJobThread && !securityThread;
   const jobVoiceAllowed = process.env.NEXT_PUBLIC_OYI_MAINTENANCE_VOICE === "true" && Boolean(activeMaintenanceContext && !activeMaintenanceContext.historyOnly);
-  const standardVoice = useFacilityStandardVoice(activeThread, canRead && !securityThread && (!isJobThread || jobVoiceAllowed), loadMessages);
+  const standardVoice = useFacilityStandardVoice(activeThread, replyReady && canRead && !securityThread && (!isJobThread || jobVoiceAllowed), loadMessages);
 
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => { void loadMessages(activeThreadId); return () => { threadVersion.current++; }; }, [activeThreadId, loadMessages]);
+  useEffect(() => { setMessages([]); void loadMessages(activeThreadId); return () => { threadVersion.current++; }; }, [activeThreadId, loadMessages]);
   useEffect(() => { timelineRef.current?.scrollTo({ top: timelineRef.current.scrollHeight }); }, [messages]);
 
   useEffect(() => {
     if (!canRead) return;
     function onDm(event: Event) {
       const msg = (event as CustomEvent)?.detail as MessageLite | undefined;
-      if (msg?.thread_id && msg.thread_id === activeThreadRef.current) void loadMessages(msg.thread_id);
+      if (msg?.thread_id && (JSON.parse(viewThreadRef.current) as string[]).includes(msg.thread_id)) void loadMessages(activeThreadRef.current);
     }
     function onReconnect() { void loadMessages(activeThreadRef.current); }
     window.addEventListener("facility:dm-message", onDm);
@@ -323,20 +360,6 @@ export default function FacilityMessagesPage() {
 
   const residentPeople = useMemo(() => residents.filter((r) => !isFacilityRole(r.role)), [residents]);
   const facilityPeople = useMemo(() => residents.filter((r) => isFacilityRole(r.role)), [residents]);
-
-  const focusedThreads = useMemo(() =>
-    residentFocus ? threads.filter(thread => thread.kind === "direct" && thread.peer?.id?.toLowerCase() === residentFocus) : threads,
-  [threads, residentFocus]);
-  const filteredThreads = useMemo(() => {
-    const query = search.trim().toLowerCase();
-    let rows = focusedThreads;
-    if (category === "residents") rows = rows.filter((t) => t.kind !== "maintenance" && (!isSecurityInboxThread(t) || t.shared_facility_thread===true) && !isFacilityRole(t.peer?.role));
-    else if (category === "facility_team") rows = rows.filter((t) => t.kind !== "maintenance" && (!isSecurityInboxThread(t) || t.shared_facility_thread===true) && isFacilityRole(t.peer?.role));
-    else if (category === "maintenance") rows = rows.filter(isMaintenanceInboxThread);
-    else if (category === "security") rows = rows.filter((t) => isSecurityInboxThread(t));
-    if (query) rows = rows.filter((t) => nameOf(t.peer).toLowerCase().includes(query) || (t.last_message?.body || "").toLowerCase().includes(query) || (verifiedMaintenanceInboxContext(t)?.label || "").toLowerCase().includes(query));
-    return rows;
-  }, [focusedThreads, category, search]);
 
   const totalUnread = useMemo(() => threads.reduce((sum, t) => sum + facilityMessageUnread(t).total, 0), [threads]);
   const homeMaintenance = useMemo(() => {
@@ -393,7 +416,7 @@ export default function FacilityMessagesPage() {
   }
 
   async function toggleArchive() {
-    if (!activeThreadId) return;
+    if (!activeThreadId || !replyReady) return;
     setMenuOpen(false);
     const result: any = await messagesService.setArchived(activeThreadId, true);
     if (result?.error) { setError(result.error); return; }
@@ -445,7 +468,7 @@ export default function FacilityMessagesPage() {
 
       <div className="fm-toolbar">
         <div className="fm-status" aria-label="Inbox status">
-          {loading ? <span>Loading inbox…</span> : <><span>{threads.length} conversations</span><span>{totalUnread} unread</span></>}
+          {loading ? <span>Loading inbox…</span> : <><span>{allGroups.length} conversations</span><span>{totalUnread} unread</span></>}
           {canModerate && reportsAvailable && reports.length > 0 ? <span className="fm-attention"><AlertTriangle size={14}/>{reports.length} open reports</span> : null}
         </div>
         <div className="fm-toolbar-actions">
@@ -468,11 +491,7 @@ export default function FacilityMessagesPage() {
             </div> : null}
             <FacilitySectionSlot><nav className="fm-lanes" aria-label="Message filters">
               {CATEGORIES.map((item) => {
-                const count = item.key === "all" ? focusedThreads.length
-                  : item.key === "residents" ? focusedThreads.filter((t) => t.kind !== "maintenance" && (!isSecurityInboxThread(t) || t.shared_facility_thread===true) && !isFacilityRole(t.peer?.role)).length
-                  : item.key === "facility_team" ? focusedThreads.filter((t) => t.kind !== "maintenance" && (!isSecurityInboxThread(t) || t.shared_facility_thread===true) && isFacilityRole(t.peer?.role)).length
-                  : item.key === "maintenance" ? focusedThreads.filter(isMaintenanceInboxThread).length
-                  : focusedThreads.filter((t) => isSecurityInboxThread(t)).length;
+                const count = groupPersonInbox(focusedThreads, user?.estate_id, item.key).length;
                 return (
                   <button
                     key={item.key}
@@ -480,7 +499,7 @@ export default function FacilityMessagesPage() {
                     aria-pressed={category === item.key}
                     onClick={() => {
                       setCategory(item.key);
-                      if (!window.matchMedia("(min-width:1180px)").matches) selectThread(null);
+                      selectThread(null);
                     }}
                     className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] transition ${category === item.key ? "border-sky-400/35 bg-sky-500/10 text-[var(--fm-link)]" : "border-[var(--fm-line)] bg-[var(--fm-panel)] text-[var(--fm-muted)] hover:text-[var(--fm-ink)]"}`}
                   >
@@ -491,16 +510,17 @@ export default function FacilityMessagesPage() {
             </nav></FacilitySectionSlot>
           </div>
           <div className="fm-list" aria-label="Conversations">
-            {filteredThreads.map((thread) => {
+            {filteredGroups.map((group) => {
+              const thread = group.latest;
               const maintenanceContext = verifiedMaintenanceInboxContext(thread);
-              const unreadCount = facilityMessageUnread(thread);
+              const unreadCount = {total: group.threads.reduce((sum,t) => sum + facilityMessageUnread(t).total, 0)};
               const unread = unreadCount.total > 0;
               return (
                 <button
-                  key={thread.id}
+                  key={group.key}
                   type="button"
-                  onClick={() => selectThread(String(thread.id))}
-                  className={`flex w-full items-start gap-2.5 border-b border-[var(--fm-line)] px-3 py-2.5 text-left transition hover:bg-[var(--fm-panel)] ${activeThreadId === thread.id ? "bg-sky-500/[0.06]" : ""}`}
+                  onClick={() => selectThread(String(thread.id), group.key)}
+                  className={`flex w-full items-start gap-2.5 border-b border-[var(--fm-line)] px-3 py-2.5 text-left transition hover:bg-[var(--fm-panel)] ${activePersonKey === group.key || (!activePersonKey && group.threads.some(t => t.id === activeThreadId)) ? "bg-sky-500/[0.06]" : ""}`}
                 >
                   <Avatar key={thread.peer?.id} peer={thread.peer} />
                   <span className="min-w-0 flex-1">
@@ -515,12 +535,12 @@ export default function FacilityMessagesPage() {
                       <span className="truncate text-[11px] text-[var(--fm-muted)]">{thread.last_message?.body || "No messages yet"}</span>
                       {unread ? <span className="grid h-4 min-w-4 shrink-0 place-items-center rounded-full bg-sky-700 px-1 text-[9px] font-semibold text-white">{unreadCount.total}</span> : null}
                     </span>
-                    <span className="mt-0.5 block truncate text-[9.5px] uppercase tracking-[0.06em] text-[var(--fm-muted)]">{maintenanceContext ? "Maintenance" : isSecurityInboxThread(thread)?"Security":thread.peer?.role ? String(thread.peer.role).replace(/_/g, " ") : "Facility"}</span>
+                    <span className="mt-0.5 block truncate text-[9.5px] uppercase tracking-[0.06em] text-[var(--fm-muted)]">{group.threads.length > 1 ? Array.from(new Set(group.threads.map(t=>verifiedMaintenanceInboxContext(t) ? "Maintenance" : isSecurityInboxThread(t) ? "Security" : "Resident"))).join(" · ") : maintenanceContext ? "Maintenance" : isSecurityInboxThread(thread)?"Security":thread.peer?.role ? String(thread.peer.role).replace(/_/g, " ") : "Facility"}</span>
                   </span>
                 </button>
               );
             })}
-            {!filteredThreads.length ? <p className="p-6 text-center text-xs text-[var(--fm-muted)]">{loading ? "Loading conversations…" : residentFocus ? "No matching conversation is shown for this resident." : "No conversations in this lane."}</p> : null}
+            {!filteredGroups.length ? <p className="p-6 text-center text-xs text-[var(--fm-muted)]">{loading ? "Loading conversations…" : residentFocus ? "No matching conversation is shown for this resident." : "No conversations in this lane."}</p> : null}
           </div>
         </OisCard>
 
@@ -533,19 +553,19 @@ export default function FacilityMessagesPage() {
                 <Avatar key={activeThread.peer?.id} peer={activeThread.peer} />
                 <div className="min-w-0 flex-1">
                   <b className="block truncate text-[13px] font-semibold text-[var(--fm-ink)]">{nameOf(activeThread.peer)}</b>
-                  <p className="truncate text-[10.5px] text-[var(--fm-muted)]">{activeHome ? `${activeHome.name || activeHome.unit || "Home"} · ` : ""}{activeThread.peer?.role ? String(activeThread.peer.role).replace(/_/g, " ") : "Resident"}</p>
+                  <p className="truncate text-[10.5px] text-[var(--fm-muted)]">{viewThreads.length > 1 ? `${new Set(viewThreads.map(t=>t.home_id).filter(Boolean)).size} linked homes · ` : activeHome ? `${activeHome.name || activeHome.unit || "Home"} · ` : ""}{activeThread.peer?.role ? String(activeThread.peer.role).replace(/_/g, " ") : "Resident"}</p>
                 </div>
                 <div className="flex items-center gap-1">
                   {standardVoice.button || <button type="button" disabled title="Voice calling isn't available yet -- no telephony route exists for resident/team calls" className="grid h-8 w-8 cursor-not-allowed place-items-center rounded-md text-[var(--fm-muted)]" aria-label="Call (unavailable)"><Phone className="h-4 w-4" /></button>}
-                  {activeThread.home_id ? (
+                  {replyReady && activeThread.home_id ? (
                     <Link href="/estate-structure" title="View home" className="grid h-8 w-8 place-items-center rounded-md text-[var(--fm-muted)] hover:bg-[var(--fm-panel)] hover:text-[var(--fm-ink)]" aria-label="View home"><Building2 className="h-4 w-4" /></Link>
                   ) : null}
                   <div className="relative">
                     <button type="button" onClick={() => setMenuOpen((v) => !v)} title="More actions" className="grid h-8 w-8 place-items-center rounded-md text-[var(--fm-muted)] hover:bg-[var(--fm-panel)] hover:text-[var(--fm-ink)]" aria-label="More actions"><MoreVertical className="h-4 w-4" /></button>
                     {menuOpen ? (
                       <div className="absolute right-0 top-9 z-20 w-48 overflow-hidden rounded-lg border border-[var(--fm-line)] bg-[var(--fm-card)] py-1 shadow-xl">
-                        {activeThread.home_id ? <Link href="/estate-structure" onClick={() => setMenuOpen(false)} className="block px-3 py-1.5 text-left text-xs text-[var(--fm-ink)] hover:bg-[var(--fm-panel)]">View home</Link> : null}
-                        <button type="button" onClick={() => void toggleArchive()} className="block w-full px-3 py-1.5 text-left text-xs text-[var(--fm-ink)] hover:bg-[var(--fm-panel)]">Archive conversation</button>
+                        {replyReady && activeThread.home_id ? <Link href="/estate-structure" onClick={() => setMenuOpen(false)} className="block px-3 py-1.5 text-left text-xs text-[var(--fm-ink)] hover:bg-[var(--fm-panel)]">View home</Link> : null}
+                        <button type="button" onClick={() => void toggleArchive()} disabled={!replyReady} className="block w-full px-3 py-1.5 text-left text-xs text-[var(--fm-ink)] hover:bg-[var(--fm-panel)]">Archive selected thread</button>
                         <button type="button" onClick={() => { const last = messages[messages.length - 1]; if (last) { setReportTarget(last); setMenuOpen(false); } }} disabled={!messages.length} className="block w-full px-3 py-1.5 text-left text-xs text-[var(--fm-danger)] hover:bg-rose-500/10 disabled:opacity-40">Report latest message</button>
                       </div>
                     ) : null}
@@ -553,21 +573,33 @@ export default function FacilityMessagesPage() {
                 </div>
               </header>
 
+              {viewThreads.length > 1 ? <div className="flex flex-wrap items-center gap-2 border-b border-[var(--fm-line)] px-3.5 py-2 text-xs text-[var(--fm-muted)]">
+                <label htmlFor="reply-context">Reply or call in</label>
+                <select id="reply-context" value={replyConfirmed ? activeThreadId || "" : ""} onChange={e=>{if(e.target.value && viewThreads.some(t=>t.id===e.target.value)) selectThread(e.target.value,activePersonKey,true);}}
+                  className="min-w-0 flex-1 rounded-md border border-[var(--fm-line)] bg-[var(--fm-panel)] p-2 text-[var(--fm-ink)]">
+                  <option value="" disabled>Choose home or request</option>
+                  {viewThreads.map(t=><option key={t.id} value={t.id}>{contextLabel(t)}</option>)}
+                </select>
+                <span>All selected-category history is shown below.</span>
+              </div> : null}
               {standardVoice.notice}
               <div ref={timelineRef} className="fm-timeline space-y-4 px-3.5 py-3.5">
                 {groupedMessages().map((group) => (
                   <div key={group.day} className="space-y-2">
                     <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.08em] text-[var(--fm-muted)]"><span className="h-px flex-1 bg-[var(--fm-panel)]" />{group.day}<span className="h-px flex-1 bg-[var(--fm-panel)]" /></div>
                     {group.items.map((message) => {
+                      const source = viewThreads.find(t=>t.id===message.thread_id);
+                      if (!source) return null;
+                      const context = viewThreads.length > 1 ? contextLabel(source) : null;
                       const call = message.metadata?.call;
                       if (message.message_type === "system_call" && message.sender_id === null && !message.is_hidden &&
                         call?.mode === "standard" && call.kind === "voice" &&
-                        (activeThread.kind==="direct" && !call.maintenanceRequestId && !call.assignmentId ||
-                         activeThread.kind==="maintenance" && activeThread.context?.kind==="maintenance" &&
-                         call.maintenanceRequestId===activeThread.context.request_id && typeof call.assignmentId==="string" &&
+                        (source.kind==="direct" && !call.maintenanceRequestId && !call.assignmentId ||
+                         source.kind==="maintenance" && source.context?.kind==="maintenance" &&
+                         call.maintenanceRequestId===source.context.request_id && typeof call.assignmentId==="string" &&
                          /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(call.assignmentId))) {
                         const mine = call.callerId === user?.id;
-                        const theirs = call.callerId === activeThread.peer?.id;
+                        const theirs = call.callerId === source.peer?.id;
                         const role = mine ? "justify-end" : theirs ? "justify-start" : "justify-center";
                         const outcome = call.outcome === "missed" ? (mine ? "No answer" : "Missed") :
                           call.outcome === "accepted" ? (mine ? "Answered" : "Received · Answered") :
@@ -578,13 +610,13 @@ export default function FacilityMessagesPage() {
                           Number.isSafeInteger(seconds) && seconds >= 0 && seconds <= 3600
                           ? `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}` : null;
                         return <div key={message.id} className={`flex ${role}`}><div className="flex items-center gap-2 rounded-xl bg-[var(--fm-panel)] px-3 py-2 text-xs">
-                          <Phone className="h-3.5 w-3.5" aria-hidden="true"/><div><b>Voice call</b><p>{(mine||theirs)&&outcome ? outcome : message.body}{duration ? <> · <span aria-label={`Call duration ${duration}`}>{duration}</span></> : null}</p></div><time>{timeLabel(message.created_at)}</time>
-                          {theirs&&call.outcome==="missed"&&standardVoice.canCall?<button type="button" className="min-h-10 px-1 underline" onClick={standardVoice.returnCall}>Return call</button>:null}
+                          <Phone className="h-3.5 w-3.5" aria-hidden="true"/><div><b>Voice call</b>{context ? <p className="text-[10px] opacity-70">{context}</p> : null}<p>{(mine||theirs)&&outcome ? outcome : message.body}{duration ? <> · <span aria-label={`Call duration ${duration}`}>{duration}</span></> : null}</p></div><time>{timeLabel(message.created_at)}</time>
+                          {theirs&&call.outcome==="missed"&&source.id===activeThreadId&&replyReady&&standardVoice.canCall?<button type="button" className="min-h-10 px-1 underline" onClick={standardVoice.returnCall}>Return call</button>:null}
                         </div></div>;
                       }
                       const outgoing = String(message.sender_id || "") === String(user?.id || "");
-                      const peer = activeThread.peer;
-                      const isDirectPeer = !outgoing && activeThread.kind === "direct" && Boolean(peer?.id) && message.sender_id === peer?.id;
+                      const peer = source.peer;
+                      const isDirectPeer = !outgoing && source.kind === "direct" && Boolean(peer?.id) && message.sender_id === peer?.id;
                       const mediaUrl = message.metadata?.media_url || null;
                       return (
                         <div key={message.id} className={`flex items-end gap-2 ${outgoing ? "justify-end" : "justify-start"}`}>
@@ -592,6 +624,7 @@ export default function FacilityMessagesPage() {
                           <div className={`max-w-[75%] rounded-xl px-3 py-2 text-[12.5px] leading-5 ${outgoing ? "bg-sky-700 text-white" : "bg-[var(--fm-panel)] text-[var(--fm-ink)]"}`}>
                             {mediaUrl && message.message_type === "image" ? <img src={mediaUrl} alt={message.metadata?.filename || "attachment"} className="mb-1.5 max-h-56 rounded-lg object-cover" /> : null}
                             {mediaUrl && message.message_type === "file" ? <a href={mediaUrl} target="_blank" rel="noreferrer" className="mb-1.5 flex items-center gap-2 rounded-lg border border-[var(--fm-line)] bg-[var(--fm-panel)] px-2.5 py-2 text-[11px] underline"><FileText className="h-3.5 w-3.5 shrink-0" />{message.metadata?.filename || "Attachment"}</a> : null}
+                            {context ? <p className="mb-1 text-[10px] font-medium opacity-70">{context}</p> : null}
                             {message.metadata?.oyi_security_route==="visitor_security_v1" && !message.is_hidden ? <p className="mb-1 text-[10px] font-medium opacity-70">Security · Visitor access</p> : null}
                             {message.body ? <p className={message.is_hidden ? "italic text-[var(--fm-muted)]" : ""}>{message.is_hidden ? "Message hidden by moderation." : message.body}</p> : null}
                             <span className={`mt-1 block text-right text-[9.5px] ${outgoing ? "text-sky-100/70" : "text-[var(--fm-muted)]"}`}>{timeLabel(message.created_at)}</span>
@@ -601,7 +634,7 @@ export default function FacilityMessagesPage() {
                     })}
                   </div>
                 ))}
-                {!messages.length ? <p className="py-10 text-center text-xs text-[var(--fm-muted)]">No messages in this conversation yet.</p> : null}
+                {!messages.length ? <p className="py-10 text-center text-xs text-[var(--fm-muted)]">{messagesLoading ? "Loading conversation history…" : "No messages in this conversation yet."}</p> : null}
               </div>
 
               <div className="fm-composer border-t border-[var(--fm-line)] p-3">
@@ -626,7 +659,7 @@ export default function FacilityMessagesPage() {
                     onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(); } }}
                     rows={1}
                     aria-label="Message"
-                    placeholder={activeMaintenanceContext?.historyOnly ? "This maintenance conversation is history only" : threadCanWrite ? "Type your message…" : "Permission required: community.write"}
+                    placeholder={!replyReady ? "Choose a home or request to reply" : activeMaintenanceContext?.historyOnly ? "This maintenance conversation is history only" : threadCanWrite ? "Type your message…" : "Permission required: community.write"}
                     disabled={!threadCanWrite}
                     className="max-h-28 min-h-9 flex-1 resize-none rounded-lg border border-[var(--fm-line)] bg-[var(--fm-panel)] px-3 py-2 text-[12.5px] text-[var(--fm-ink)] outline-none placeholder:text-[var(--fm-muted)] focus:border-sky-400/40 disabled:opacity-50"
                   />
@@ -648,7 +681,7 @@ export default function FacilityMessagesPage() {
 
         {/* RIGHT -- operational context */}
         <details className="fm-conversation-context"><summary>Conversation and contact details</summary><div className="space-y-3">
-          {activeThread ? (
+          {activeThread && replyReady ? (
             <>
               <OisCard className="p-3.5">
                 <h3 className="flex items-center gap-1.5 text-[12px] font-semibold text-[var(--fm-ink)]"><Info className="h-3.5 w-3.5 text-[var(--fm-link)]" />Context</h3>
