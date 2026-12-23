@@ -15,7 +15,8 @@ assert.equal(homeConversation([inbound],estate,home,resident),null,"desk thread 
 assert.equal(isSecurityInboxThread({...inbound,category:undefined}),false);
 assert.equal(isSecurityInboxThread({...inbound,kind:"maintenance"}),false);
 const page=fs.readFileSync("app/(protected)/messages/page.tsx","utf8");
-assert.match(page,/category === "security".*filter\(\(t\) => isSecurityInboxThread\(t\)\)/);
+const personSource=fs.readFileSync("lib/facilityPersonInbox.ts","utf8");
+assert.match(personSource,/category === "security"\) return isSecurityInboxThread\(thread\)/);
 assert.match(page,/securityOnly && securityThread/);
 assert.match(page,/!securityThread && \(!isJobThread/);
 console.log("PASS: incoming resident messages use Security category and never ordinary building thread; desk-only write UI and gated voice.");
