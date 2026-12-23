@@ -54,7 +54,8 @@ for (const contextualContract of ["listHomeUsers", "inviteHomeUser"]) assert.mat
 assert.match(workspace, /EllipsisVertical/);
 assert.match(workspace, /WorkspacePanel/);
 assert.match(workspace, /kind: "occupancy"/);
-assert.match(workspace, /Open advanced member controls/);
+assert.match(workspace, /Manage household permissions/);
+assert.doesNotMatch(workspace,/Facility registry totals|Building services|Needs attention/);
 assert.match(workspaceStyles, /grid-template-columns: minmax\(0, 1fr\) 56px 42px 42px 16px/);
 assert.match(workspace, /facility:realtime-event/);
 assert.doesNotMatch(workspace, /Green Smart Estate|John Doe|Calorie Block|Unit 5B/);

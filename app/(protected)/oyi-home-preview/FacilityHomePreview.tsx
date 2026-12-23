@@ -237,7 +237,7 @@ function Preview({ context, modules, workspace, children }: {
       {hasPermission(user, "cameras.view") && <Link href="/cameras" aria-current={pathname === "/cameras" ? "page" : undefined} onClick={() => setNavOpen(false)}>Cameras <ChevronRight size={14} aria-hidden="true" /></Link>}
       {hasPermission(user, "devices.read") && <Link href="/environment" aria-current={pathname === "/environment" ? "page" : undefined} onClick={() => setNavOpen(false)}>Environment <ChevronRight size={14} aria-hidden="true" /></Link>}
     </nav>}
-    {!utilitiesModule && !hasSections && currentModule && modules.some(item => item.key === currentModule.key) && <nav aria-label={sectionLabel + " sections"}><Link href={currentModule.href} onClick={() => setNavOpen(false)} aria-current={pathname === currentModule.href && !alternate?.[0].includes("?") ? "page" : undefined}>Overview</Link>
+    {!utilitiesModule && !hasSections && currentModule && modules.some(item => item.key === currentModule.key) && <nav aria-label={sectionLabel + " sections"}><Link href={currentModule.href} onClick={() => setNavOpen(false)} aria-current={pathname === currentModule.href && !alternate?.[0].includes("?") ? "page" : undefined}>{currentModule.key==="estate-structure"?"Registry":"Overview"}</Link>
       {alternate && <Link href={alternate[0]} onClick={() => setNavOpen(false)} aria-current={pathname === alternate[0] ? "page" : undefined}>{alternate[1]}</Link>}</nav>}
     <div ref={setSectionHost} />
     {utilitiesModule && <nav aria-label="Utility operations">

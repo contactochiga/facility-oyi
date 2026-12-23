@@ -1,0 +1,64 @@
+// Isolated actual Facility page, synthetic records only; all mutations rejected.
+import assert from "node:assert/strict";
+import {pathToFileURL} from "node:url";
+const {chromium}=await import(pathToFileURL(process.env.PLAYWRIGHT_MODULE).href);
+const browser=await chromium.launch({headless:true,executablePath:process.env.CHROME_BINARY});
+const app=process.env.FACILITY_FIXTURE_ORIGIN||"http://localhost:3505",api="http://127.0.0.1:4497";
+const id=n=>"fad00000-0000-4000-8000-"+String(n).padStart(12,"0");
+const [actor,estate,building,home,resident,invite]=[1,2,3,4,5,6].map(id);
+const estateRecord={id:estate,name:"Fixture estate"};
+const usr={id:actor,role:"facility_manager",estate_id:estate,full_name:"Fixture Manager",permissions:["estates.read","homes.read","homes.write","staff.manage","community.read","devices.read","support.read"],exp:2000000000};
+const token=["{}",JSON.stringify(usr),"fixture"].map(x=>Buffer.from(x).toString("base64url")).join(".");
+const homeRec={id:home,estate_id:estate,building_id:building,name:"Fixture Flat",floor:"4",unit:"120",resident_id:resident,primary_resident_name:"Fixture Occupant",occupancy_status:"occupied",active_member_count:1,pending_invite_count:1,room_count:1,device_count:0,service_bindings:{}};
+const member={id:id(8),status:"active",role:"owner",users:{id:resident,full_name:"Fixture Occupant",email:"fixture@example.invalid"}};
+const invitation={id:invite,home_id:home,status:"pending",lifecycle_status:"pending",delivery_status:"sent",email:"invite@example.invalid",role:"resident"};
+try{for(const width of [320,390,1440]){
+  const ctx=await browser.newContext({viewport:{width,height:850},colorScheme:width===390?"dark":"light",serviceWorkers:"block"});
+  await ctx.addCookies([{name:"oyi_facility_token",value:token,url:app}]);
+  await ctx.addInitScript(token=>localStorage.setItem("oyi_facility_token",token),token);
+  const requests=[],errors=[];
+  await ctx.routeWebSocket("**/*",socket=>socket.close());
+  await ctx.route("**/*",async route=>{
+    const req=route.request(),url=new URL(req.url());if(url.origin===app)return route.continue();if(url.origin!==api)return route.abort();
+    const headers={"access-control-allow-origin":app,"access-control-allow-credentials":"true","access-control-allow-headers":"*","access-control-allow-methods":"GET, OPTIONS"};
+    if(req.method()==="OPTIONS")return route.fulfill({status:204,headers});
+    requests.push({method:req.method(),path:url.pathname});
+    if(req.method()!=="GET")return route.fulfill({status:405,headers,json:{ok:false}});
+    let data={ok:true,items:[],data:[]};
+    const context={actor_id:actor,surface:"facility",estate_id:estate,home_id:null,role:usr.role,permissions:usr.permissions,estate:estateRecord};
+    if(url.pathname.startsWith("/me/context"))data={ok:true,user:usr,context,estate:estateRecord};
+    else if(url.pathname==="/facility/estate-structure")data={estate:estateRecord,buildings:[{id:building,estate_id:estate,name:"Fixture Building",floors:4}],homes:[homeRec],invitations:[invitation],summary:{buildings:1,homes:1,occupied_homes:1},sources:{memberships:"available",invites:"available",rooms:"available",devices:"available",service_accounts:"available"}};
+    else if(url.pathname==="/facility/estate-users")data={estate_id:estate,users:[member]};
+    else if(url.pathname===`/facility/homes/${home}/users`)data={home_id:home,users:[member],invites:[invitation],can_manage:true};
+    else if(url.pathname===`/facility/homes/${home}/rooms`)data={rooms:[{id:id(9),name:"Fixture Room"}]};
+    return route.fulfill({json:data,headers});
+  });
+  const page=await ctx.newPage();page.on("pageerror",e=>errors.push(e.message));page.setDefaultTimeout(18000);
+  await page.goto(app+"/estate-structure");
+  const registry=page.locator("[data-buildings-registry]");await registry.getByRole("heading",{name:"Building & home registry",exact:true}).waitFor();
+  const buildingRow=registry.locator("[data-building-row]");await buildingRow.waitFor();
+  assert.equal(await registry.getByText("Building services",{exact:true}).count(),0);
+  assert.equal(await registry.getByText("Needs attention",{exact:true}).count(),0);
+  assert.equal(await registry.getByRole("region",{name:"Facility registry totals"}).count(),0);
+  assert.equal(await registry.getByText("Utilities & meters",{exact:true}).count(),0);
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  await page.screenshot({path:`/tmp/oyi-registry-first-${width}.png`});
+  await buildingRow.getByRole("button",{name:/Fixture Building/}).click();await registry.locator("[data-floor-row]").getByRole("button",{name:/Floor/}).click();
+  const unit=registry.locator("[data-home-row]");await unit.getByRole("button",{name:/^Fixture Flat/}).click();
+  const detail=unit.locator("[data-home-detail]");await detail.getByText("Utilities & meters",{exact:true}).waitFor();
+  assert.equal(await detail.getByRole("link",{name:"Open Utilities"}).getAttribute("href"),"/services?home_id="+home);
+  await unit.getByText("1 invitation needs review",{exact:true}).waitFor();
+  await detail.getByRole("button",{name:"Manage Access"}).click();
+  const access=page.getByRole("dialog",{name:"Fixture Flat access",exact:true});await access.getByText("Fixture Occupant",{exact:true}).waitFor();
+  await access.getByText("Resident invitations",{exact:true}).waitFor();
+  await page.screenshot({path:`/tmp/oyi-registry-access-${width}.png`});
+  await page.goto(app+"/occupancy");try{await page.waitForURL(/estate-structure\?panel=occupancy/);}catch(e){console.log("occupancy redirect",page.url(),errors,(await page.locator("body").innerText()).slice(0,500));throw e;}
+  await page.locator("[data-occupancy-list]").getByText("Fixture Flat",{exact:true}).waitFor();
+  await page.goto(app+"/estate-structure");
+  await registry.getByRole("button",{name:"Add Home / Unit"}).click();
+  const editor=page.locator("[data-home-editor]");await editor.waitFor();assert.equal(await editor.getByRole("button",{name:"Create Home"}).isDisabled(),true);
+  await editor.getByRole("button",{name:"Close editor"}).click();
+  assert.ok(requests.every(r=>r.method==="GET"),"fixture was read-only");assert.deepEqual(errors,[]);
+  console.log(`Registry landing, unit details, access/occupancy and registration form passed ${width}px`);
+  await ctx.close();
+}}finally{await browser.close();}

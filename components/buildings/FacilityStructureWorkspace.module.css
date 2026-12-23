@@ -163,21 +163,7 @@
   position: relative;
 }
 
-.workspace :global(aside > div) {
-  padding: 13px;
-  border-radius: 9px;
-}
 
-
-.workspace :global(aside > div > div) {
-  margin-top: 9px;
-  gap: 5px;
-}
-
-.workspace :global(aside a),
-.workspace :global(aside button) {
-  border-radius: 6px;
-}
 
 @media (max-width: 639px) {
   .structureRow {
@@ -220,12 +206,8 @@
 }
 
 .surface{min-width:0;border:1px solid var(--line);border-radius:14px;background:var(--card);padding:14px}
-.metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden}
-.metric{min-width:0;background:var(--card);padding:10px 14px}
-.metric p{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:12px}
-.metric svg,.utility svg{color:var(--fcp-link)}
-.metric b{display:block;margin-top:2px;font-size:19px;line-height:1.25;font-variant-numeric:tabular-nums}
-.metric small,.utility span{display:block;margin-top:2px;color:var(--muted);font-size:12px}
+.utility svg{color:var(--fcp-link)}
+.utility span{display:block;margin-top:2px;color:var(--muted);font-size:12px}
 .utility{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--card);border:1px solid var(--line);border-radius:9px;font-size:12px}
 .utility span{text-transform:none;overflow-wrap:anywhere}
 .identity{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:50%;overflow:hidden;background:var(--sel);color:var(--fcp-link);font-size:12px;font-weight:600}
@@ -246,7 +228,6 @@
 .homeMenu a,.homeMenu button{display:block;width:100%;padding:7px 9px;border-radius:6px;text-align:left;white-space:nowrap;font-size:13px}
 .notice{border:1px solid var(--line);background:var(--panel);color:var(--ois-status-warning);border-radius:9px;padding:8px 10px;font-size:13px}
 @media(max-width:639px){
-  .metrics{grid-template-columns:repeat(2,minmax(0,1fr))}
   .homeStatus{display:none}
   .homeStatus + svg{margin-left:auto}
 }
