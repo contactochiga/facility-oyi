@@ -19,3 +19,9 @@ assert.match(page,/category === "security".*filter\(\(t\) => isSecurityInboxThre
 assert.match(page,/securityOnly && securityThread/);
 assert.match(page,/!securityThread && \(!isJobThread/);
 console.log("PASS: incoming resident messages use Security category and never ordinary building thread; desk-only write UI and gated voice.");
+
+const shared={...inbound,shared_facility_thread:true};
+assert.equal(isSecurityInboxThread(shared),true);
+assert.equal(homeConversation([shared],estate,home,resident)?.id,thread);
+assert.match(page,/shared_facility_thread!==true/);
+console.log("PASS: shared owner Security conversation remains a Buildings conversation and normal facility voice entry.");

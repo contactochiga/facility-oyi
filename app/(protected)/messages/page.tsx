@@ -296,7 +296,7 @@ export default function FacilityMessagesPage() {
 
   const activeMaintenanceContext = activeThread ? verifiedMaintenanceInboxContext(activeThread) : null;
   const isJobThread = activeThread?.kind === "maintenance" || activeThread?.context?.kind === "maintenance";
-  const securityThread = activeThread?.category==="security";
+  const securityThread = activeThread?.category==="security" && activeThread?.shared_facility_thread!==true;
   const threadCanWrite = (canWrite || (securityOnly && securityThread) || (maintenanceOnly && Boolean(activeMaintenanceContext))) && (!isJobThread || Boolean(activeMaintenanceContext && !activeMaintenanceContext.historyOnly));
   const threadCanAttach = threadCanWrite && !isJobThread && !securityThread;
   const jobVoiceAllowed = process.env.NEXT_PUBLIC_OYI_MAINTENANCE_VOICE === "true" && Boolean(activeMaintenanceContext && !activeMaintenanceContext.historyOnly);
@@ -330,8 +330,8 @@ export default function FacilityMessagesPage() {
   const filteredThreads = useMemo(() => {
     const query = search.trim().toLowerCase();
     let rows = focusedThreads;
-    if (category === "residents") rows = rows.filter((t) => t.kind !== "maintenance" && !isSecurityInboxThread(t) && !isFacilityRole(t.peer?.role));
-    else if (category === "facility_team") rows = rows.filter((t) => t.kind !== "maintenance" && !isSecurityInboxThread(t) && isFacilityRole(t.peer?.role));
+    if (category === "residents") rows = rows.filter((t) => t.kind !== "maintenance" && (!isSecurityInboxThread(t) || t.shared_facility_thread===true) && !isFacilityRole(t.peer?.role));
+    else if (category === "facility_team") rows = rows.filter((t) => t.kind !== "maintenance" && (!isSecurityInboxThread(t) || t.shared_facility_thread===true) && isFacilityRole(t.peer?.role));
     else if (category === "maintenance") rows = rows.filter(isMaintenanceInboxThread);
     else if (category === "security") rows = rows.filter((t) => isSecurityInboxThread(t));
     if (query) rows = rows.filter((t) => nameOf(t.peer).toLowerCase().includes(query) || (t.last_message?.body || "").toLowerCase().includes(query) || (verifiedMaintenanceInboxContext(t)?.label || "").toLowerCase().includes(query));
@@ -469,8 +469,8 @@ export default function FacilityMessagesPage() {
             <FacilitySectionSlot><nav className="fm-lanes" aria-label="Message filters">
               {CATEGORIES.map((item) => {
                 const count = item.key === "all" ? focusedThreads.length
-                  : item.key === "residents" ? focusedThreads.filter((t) => t.kind !== "maintenance" && !isSecurityInboxThread(t) && !isFacilityRole(t.peer?.role)).length
-                  : item.key === "facility_team" ? focusedThreads.filter((t) => t.kind !== "maintenance" && !isSecurityInboxThread(t) && isFacilityRole(t.peer?.role)).length
+                  : item.key === "residents" ? focusedThreads.filter((t) => t.kind !== "maintenance" && (!isSecurityInboxThread(t) || t.shared_facility_thread===true) && !isFacilityRole(t.peer?.role)).length
+                  : item.key === "facility_team" ? focusedThreads.filter((t) => t.kind !== "maintenance" && (!isSecurityInboxThread(t) || t.shared_facility_thread===true) && isFacilityRole(t.peer?.role)).length
                   : item.key === "maintenance" ? focusedThreads.filter(isMaintenanceInboxThread).length
                   : focusedThreads.filter((t) => isSecurityInboxThread(t)).length;
                 return (
@@ -592,6 +592,7 @@ export default function FacilityMessagesPage() {
                           <div className={`max-w-[75%] rounded-xl px-3 py-2 text-[12.5px] leading-5 ${outgoing ? "bg-sky-700 text-white" : "bg-[var(--fm-panel)] text-[var(--fm-ink)]"}`}>
                             {mediaUrl && message.message_type === "image" ? <img src={mediaUrl} alt={message.metadata?.filename || "attachment"} className="mb-1.5 max-h-56 rounded-lg object-cover" /> : null}
                             {mediaUrl && message.message_type === "file" ? <a href={mediaUrl} target="_blank" rel="noreferrer" className="mb-1.5 flex items-center gap-2 rounded-lg border border-[var(--fm-line)] bg-[var(--fm-panel)] px-2.5 py-2 text-[11px] underline"><FileText className="h-3.5 w-3.5 shrink-0" />{message.metadata?.filename || "Attachment"}</a> : null}
+                            {message.metadata?.oyi_security_route==="visitor_security_v1" && !message.is_hidden ? <p className="mb-1 text-[10px] font-medium opacity-70">Security · Visitor access</p> : null}
                             {message.body ? <p className={message.is_hidden ? "italic text-[var(--fm-muted)]" : ""}>{message.is_hidden ? "Message hidden by moderation." : message.body}</p> : null}
                             <span className={`mt-1 block text-right text-[9.5px] ${outgoing ? "text-sky-100/70" : "text-[var(--fm-muted)]"}`}>{timeLabel(message.created_at)}</span>
                           </div>
