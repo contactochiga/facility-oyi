@@ -1,6 +1,6 @@
 "use client";
 
-import {readMaintenanceCard,readOperationalBlock,OyiOperationalBlock,actionResultView,OyiActionResult} from "oyi-interaction";
+import {readMaintenanceCard,readOperationalBlock,OyiOperationalBlock,actionResultView,OyiActionResult,OyiDetailLinkText} from "oyi-interaction";
 import ConversationMaintenanceCard from "./ConversationMaintenanceCard";
 import "oyi-interaction/styles.css";
 import { ChevronRight, Copy, ThumbsUp, Volume2 } from "lucide-react";
@@ -210,16 +210,22 @@ export default function FacilityConversationFeed({
       {!messages.length && emptyMessage.trim() ? <p className="rounded-[22px] border border-white/[0.07] bg-white/[0.03] p-4 text-sm text-zinc-500">{emptyMessage}</p> : null}
       {messages.map((message) => {
         const mine = message.role === "user";
+        const maintenanceCards = !mine && !message.pending && shouldRenderSupport(message.display_mode) ? (message.cards||[]).filter(card=>card.type==="maintenance_request") : [];
+        const exactMaintenance = maintenanceCards.length===1 ? readMaintenanceCard(maintenanceCards[0]) : null;
+        const inlineModuleActions = !mine && !message.pending && !exactMaintenance && !message.confirmations?.length ? (message.suggested_actions||[]).filter(action=>(action.action_type||action.type)==="navigation" && !action.target && typeof action.label==="string" && action.label.trim() && ["/maintenance","/security-access","/visitors","/utilities","/wallets","/community","/devices","/messages","/automation","/services","/occupancy","/estate-structure"].includes(action.route)) : [];
+        const moduleLinks = inlineModuleActions.length ? <>{inlineModuleActions.map((action,i)=><span key={action.route+":"+i}>{i?" · ":""}<button type="button" className="oyi-inline-detail-link" onClick={()=>onAction(action)}><OyiDetailLinkText>{action.label}</OyiDetailLinkText></button></span>)}</>:null;
+        const remainingCards = exactMaintenance ? (message.cards||[]).filter(card=>card!==maintenanceCards[0]) : message.cards;
+        const renderCaption = (link?:React.ReactNode) => <p className={`whitespace-pre-wrap break-words ${message.pending ? "animate-pulse text-zinc-400" : ""}`}>{message.content}{link||moduleLinks?<>{" "}{link||moduleLinks}</>:null}</p>;
         return (
           <div key={message.id} className={`flex ${mine ? "justify-end" : "justify-start"}`}>
             <div className={`${mine ? (compact ? "max-w-[88%] rounded-[5px] px-3 py-2 text-[12.5px] leading-[1.55] bg-sky-400/20 text-white" : "max-w-[88%] rounded-[24px] px-4 py-3 text-sm leading-6 bg-sky-400 text-slate-950") : "w-full min-w-0 text-sm leading-6 text-[var(--ink)]"} overflow-hidden`} style={!mine?{"--oyi-text":"var(--ink)","--oyi-text-muted":"var(--muted)","--oyi-border":"var(--line)","--oyi-border-strong":"var(--line)","--oyi-surface":"var(--card)","--oyi-surface-hover":"var(--sel)"} as React.CSSProperties:undefined}>
-              <p className={`whitespace-pre-wrap break-words ${message.pending ? "animate-pulse text-zinc-400" : ""}`}>{message.content}</p>
+              {exactMaintenance?<ConversationMaintenanceCard key={exactMaintenance.request_id} card={exactMaintenance} live={message.id===latestMessageId} renderCaption={renderCaption}/>:renderCaption()}
               {!mine && shouldRenderSupport(message.display_mode) ? (
                 <>
-                  <CardStack cards={message.cards} onAction={onAction} live={!message.pending&&message.id===latestMessageId} />
+                  <CardStack cards={remainingCards} onAction={onAction} live={!message.pending&&message.id===latestMessageId} />
                   <OperatingStatus execution={message.execution} />
                   <AccountabilityStrip execution={message.execution} />
-                  <SuggestedActions actions={message.suggested_actions} onAction={onAction} />
+                  <SuggestedActions actions={(message.suggested_actions||[]).filter(action=>!inlineModuleActions.includes(action))} onAction={onAction} />
                 </>
               ) : null}
               {!mine && !message.pending ? <ConfirmationPrompt message={message} current={message.id === activeConfirmationId} onDecision={onDecision} /> : null}

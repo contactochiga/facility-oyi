@@ -25,7 +25,7 @@
     "smoke:camera-runtime-canonicalization": "node scripts/camera-runtime-canonicalization-smoke.mjs",
     "verify:camera-core-distribution": "node scripts/verify-camera-core-distribution.mjs",
     "dev": "NEXT_BUILD_DIR=.next-dev next dev",
-    "build": "next build",
+    "build": "node scripts/verify-shared-operational-ui.mjs && next build && node scripts/verify-shared-operational-ui.mjs --bundle",
     "build:native-shell": "node scripts/build-native-shell.mjs",
     "start": "next start",
     "lint": "node scripts/lint-source.mjs",
