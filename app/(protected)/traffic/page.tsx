@@ -10,6 +10,7 @@ import { hasPermission } from "@/lib/oyiFoundation";
 import { useSessionStore } from "@/store/useSessionStore";
 import { useContextStore } from "@/store/useContextStore";
 import { visitorService, type VisitorItem } from "@/services/visitorService";
+import { visitorHomeLabel, visitorLifecycle } from "@/lib/visitorLifecycle";
 import { facilityService, type InfrastructureDevice, type InfrastructureOperations } from "@/services/facilityService";
 
 type Tab = "dashboard" | "visitors" | "access-points" | "gate-control" | "access-logs";
@@ -55,10 +56,10 @@ function Panel({ title, caption, children }: { title: string; caption: string; c
 
 function VisitorRows({ rows, homeLabels, onReview, empty }: { rows: VisitorItem[]; homeLabels: Map<string, string>; onReview: (visitor: VisitorItem) => void; empty: string }) {
   return rows.length ? <ul className="mt-2 divide-y divide-[var(--line)]">{rows.map(visitor => {
-    const state = statuses(visitor.status) || "Not recorded";
+    const state = visitorLifecycle(visitor);
     return <li key={visitor.id}><button type="button" className="flex min-h-12 w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-[var(--sel)]" onClick={() => onReview(visitor)}>
       <span className="min-w-0 flex-1"><strong className="block truncate font-medium text-[var(--ink)]">{visitor.visitor_name}</strong>
-      <small className="block truncate text-[var(--muted)]">{visitor.home_id ? homeLabels.get(visitor.home_id) || "Home assigned" : "No home recorded"} · Created {when(visitor.created_at)}</small></span>
+      <small className="block truncate text-[var(--muted)]">{visitorHomeLabel(visitor, homeLabels)} · Created {when(visitor.created_at)}</small></span>
       <OisStatusBadge status={statusTone(state)} label={state}/><ChevronRight size={15} aria-hidden="true" />
     </button></li>;
   })}</ul> : <p className="py-4 text-sm text-[var(--muted)]">{empty}</p>;
@@ -88,6 +89,8 @@ function TrafficWorkspace() {
   const estateId = token && user?.id && !switching && !scopeError && context?.surface === "facility" &&
     context.actor_id === user.id && context.estate_id === user.estate_id ? context.estate_id : null;
   const canManage = hasPermission(user, "visitors.manage");
+  const scopeKey = estateId && user?.id ? `${estateId}:${user.id}` : null;
+  const [loadedScope, setLoadedScope] = useState<string | null>(null);
   const canDevices = hasPermission(user, "devices.read");
   const [today, setToday] = useState<VisitorItem[] | null>(null);
   const [visitors, setVisitors] = useState<VisitorItem[] | null>(null);
@@ -98,7 +101,7 @@ function TrafficWorkspace() {
   const request = useRef(0);
 
   const load = useCallback(async () => {
-    if (!estateId) return;
+    if (!estateId || !scopeKey) return;
     const key = ++request.current;
     setLoading(true);
     const scoped = (rows: VisitorItem[]) => rows.every(row => row.estate_id === estateId) ? rows : null;
@@ -111,8 +114,9 @@ function TrafficWorkspace() {
     setToday(day.status === "fulfilled" && day.value ? scoped(day.value) : null);
     setVisitors(all.status === "fulfilled" && all.value ? scoped(all.value) : null);
     setInfra(assets.status === "fulfilled" && assets.value?.estate?.id === estateId ? assets.value : null);
+    setLoadedScope(scopeKey);
     setLoading(false);
-  }, [estateId, canManage, canDevices]);
+  }, [estateId, scopeKey, canManage, canDevices]);
 
   useEffect(() => {
     void load();
@@ -131,11 +135,14 @@ function TrafficWorkspace() {
     if (next !== tab) window.history.pushState({}, "", next === "dashboard" ? "/traffic" : `/traffic?view=${next}`);
   }
   function openVisitor(visitor: VisitorItem) { activateTab("visitors"); setFocusVisitorId(visitor.id); }
-  const homeLabels = useMemo(() => new Map((infra?.homes || []).map(home => [String(home.id), String(home.name || [home.block, home.unit].filter(Boolean).join(" / ") || "Home assigned")])), [infra]);
-  const accessPoints = infra?.sources.devices?.available === true && Array.isArray(infra.registry) ? infra.registry.filter(isAccessDevice) : null;
-  const recent = (visitors || []).slice().sort((a, b) => dateValue(b.created_at) - dateValue(a.created_at));
-  const active = visitors?.filter(item => statuses(item.status) === "entered").length ?? null;
-  const pending = visitors?.filter(item => statuses(item.status) === "pending" && (!item.expires_at || dateValue(item.expires_at) > Date.now())).length ?? null;
+  const scopedInfra = canDevices && loadedScope === scopeKey && infra?.estate?.id === estateId ? infra : null;
+  const scopedToday = canManage && loadedScope === scopeKey && today?.every(row => row.estate_id === estateId) ? today : null;
+  const scopedVisitors = canManage && loadedScope === scopeKey && visitors?.every(row => row.estate_id === estateId) ? visitors : null;
+  const homeLabels = useMemo(() => new Map((scopedInfra?.homes || []).filter(home => home.name || home.block || home.unit).map(home => [String(home.id), String(home.name || [home.block, home.unit].filter(Boolean).join(" / "))])), [scopedInfra]);
+  const accessPoints = scopedInfra?.sources.devices?.available === true && Array.isArray(scopedInfra.registry) ? scopedInfra.registry.filter(isAccessDevice) : null;
+  const recent = (scopedVisitors || []).slice().sort((a, b) => dateValue(b.created_at) - dateValue(a.created_at));
+  const active = scopedVisitors?.filter(item => visitorLifecycle(item) === "entered").length ?? null;
+  const pending = scopedVisitors?.filter(item => visitorLifecycle(item) === "pending").length ?? null;
   const visitorEmpty = loading ? "Checking visitor records…" : !canManage ? "Your role cannot view visitor records." : "Visitor records are unavailable.";
   const deviceEmpty = loading ? "Checking the Assets registry…" : !canDevices ? "Your role cannot view the Assets registry." : "The Assets registry is unavailable.";
 
@@ -146,18 +153,18 @@ function TrafficWorkspace() {
     {!estateId ? <p role="status">Waiting for verified Facility context.</p> : <>
       {tab === "dashboard" && <>
         <dl className="grid grid-cols-2 gap-2 rounded-xl border border-[var(--line)] bg-[var(--card)] p-3 sm:grid-cols-4">
-          {([["Passes created today", today?.length], ["Recorded inside", active], ["Awaiting approval", pending], ["Access points", accessPoints?.length]] as const).map(([label, value]) =>
+          {([["Passes created today", scopedToday?.length], ["Recorded inside", active], ["Awaiting approval", pending], ["Access points", accessPoints?.length]] as const).map(([label, value]) =>
             <div key={label} className="min-w-0 px-1 py-1"><dt className="text-xs text-[var(--muted)]">{label}</dt><dd className="mt-1 text-base font-semibold text-[var(--ink)]">{value ?? (loading ? "Checking…" : "Unavailable")}</dd></div>)}
         </dl>
         {canManage && <div className="flex flex-wrap gap-2"><button type="button" className="rounded-lg border border-[var(--line)] px-3 py-2 font-medium hover:bg-[var(--sel)]" onClick={() => { activateTab("visitors"); setVerifyOpen(true); }}>Verify visitor</button></div>}
         <Panel title="Live Access Overview" caption="Recent visitor passes. A pass or approval is not a gate event.">
-          <VisitorRows rows={recent.slice(0, 6)} homeLabels={homeLabels} onReview={openVisitor} empty={visitors ? "No visitor passes recorded." : visitorEmpty} />
+          <VisitorRows rows={recent.slice(0, 6)} homeLabels={homeLabels} onReview={openVisitor} empty={scopedVisitors ? "No visitor passes recorded." : visitorEmpty} />
         </Panel>
         <Panel title="Gate status" caption="Connectivity reported by registered gate hardware.">
           <DeviceRows rows={(accessPoints || []).filter(isGateController).slice(0, 5)} empty={accessPoints ? "No gate controllers registered." : deviceEmpty}/>
         </Panel>
       </>}
-      {tab === "visitors" && (canManage ? <AccessVisitorsView estateId={estateId} homeLabels={homeLabels} verifyOpen={verifyOpen} onVerifyOpenChange={setVerifyOpen} focusVisitorId={focusVisitorId} onChanged={() => void load()} /> : <p role="status">{visitorEmpty}</p>)}
+      {tab === "visitors" && (canManage ? <AccessVisitorsView key={scopeKey} estateId={estateId} homeLabels={homeLabels} verifyOpen={verifyOpen} onVerifyOpenChange={setVerifyOpen} focusVisitorId={focusVisitorId} onChanged={() => void load()} /> : <p role="status">{visitorEmpty}</p>)}
       {tab === "access-points" && <Panel title="Access Points" caption="Doors, readers, and other access hardware listed in Assets.">
         <DeviceRows rows={accessPoints || []} empty={accessPoints ? "No access points configured." : deviceEmpty} />
       </Panel>}
@@ -165,7 +172,7 @@ function TrafficWorkspace() {
         <DeviceRows rows={(accessPoints || []).filter(isGateController)} empty={accessPoints ? "No gate controllers registered." : deviceEmpty} />
       </Panel>}
       {tab === "access-logs" && <Panel title="Access Logs" caption="Up to 40 recent visitor records and their last recorded status. Not a hardware swipe or gate event log.">
-        <VisitorRows rows={recent.slice(0, 40)} homeLabels={homeLabels} onReview={openVisitor} empty={visitors ? "No access activity recorded." : visitorEmpty} />
+        <VisitorRows rows={recent.slice(0, 40)} homeLabels={homeLabels} onReview={openVisitor} empty={scopedVisitors ? "No access activity recorded." : visitorEmpty} />
       </Panel>}
     </>}
   </div>;

@@ -14,7 +14,7 @@ assert.match(page, /Not a hardware swipe or gate event log/);
 assert.match(page, /does not send remote gate commands/);
 assert.match(page, /visitorService\.listToday\(true\)/);
 assert.match(page, /row\.estate_id === estateId/);
-assert.match(page, /infra\?\.sources\.devices\?\.available === true/);
+assert.match(page, /scopedInfra\?\.sources\.devices\?\.available === true/);
 assert.match(page, /context\.actor_id === user\.id/);
 assert.doesNotMatch(page, /todayVisitors\.length.*Access events|online\|active\|healthy\|connected/);
 const securityRegistryLine = registry.split("\n").find((line) => line.includes('key: "security-access"')) || "";
@@ -46,7 +46,11 @@ const assistant = await readFile(new URL("../components/shell/FacilityAssistantS
 const shell = await readFile(new URL("../app/(protected)/oyi-home-preview/FacilityHomePreview.tsx", import.meta.url), "utf8");
 for (const pattern of [/SharedOyiComposer/, /controlsLayout="expanded"/, /needsVerifiedScope && !inlineReady/, /if \(dock\) openAssistant\(\)/]) assert.match(assistant, pattern);
 assert.match(visitors, /This does not record entry/);
-assert.match(visitors, /allowedTransitions\(selected\)/);
+assert.match(visitors, /allowedTransitions\(selected, verified, now\)/);
+assert.match(visitors, /hasExactVisitorScope\(candidate, estateId\)/);
+assert.match(visitors, /result.visitor, visitor, estateId/);
+assert.match(visitors, /Verify code for entry/);
+assert.match(visitors, /VisitorProgress/);
 assert.doesNotMatch(visitors, /loadOyiCoreExecutionHistory/);
 
 const drawer = await readFile(new URL("../components/ois/OisDrawer.tsx", import.meta.url), "utf8");
@@ -58,3 +62,5 @@ assert.match(visitors, /visitor-history-list/);
 assert.doesNotMatch(visitors, /OisListItem/);
 assert.match(visitors, /visitor-registry/);
 assert.match(shell, /showWorkspaceDock && <FacilityAssistantSheet dock/);
+
+await import("./visitor-lifecycle-state-smoke.mjs");

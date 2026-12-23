@@ -22,6 +22,7 @@ export type VisitorItem = {
 
   estate_id?: string;
   home_id?: string | null;
+  home?: { id: string; name?: string | null; block?: string | null; unit?: string | null } | null;
 
   created_at?: string | null;
   expires_at?: string | null;
@@ -52,14 +53,15 @@ function normalizeItem(x: any): VisitorItem {
   const access_code = String(x?.access_code || x?.code || "—");
 
   return {
-    id: String(x?.id),
+    id: typeof x?.id === "string" ? x.id : "",
     visitor_name,
     visitor_phone,
     purpose: x?.purpose ?? null,
     access_code,
     status: String(x?.status || "unknown"),
     estate_id: x?.estate_id,
-    home_id: x?.home_id ?? null,
+    home_id: typeof x?.home_id === "string" ? x.home_id : null,
+    home: x?.home?.id === x?.home_id && typeof x?.home?.id === "string" ? { id: x.home.id, name: x.home.name ?? null, block: x.home.block ?? null, unit: x.home.unit ?? null } : null,
     created_at: x?.created_at ?? null,
     expires_at: x?.expires_at ?? null,
     full_name: visitor_name,
@@ -107,7 +109,7 @@ export const visitorService = {
   async updateStatus(id: string, status: string) {
     try {
       const res = await API.patch(`/facility/visitors/${id}`, { status });
-      return res.data as { ok?: boolean; visitor?: any; error?: string };
+      return { ...res.data, visitor: res.data?.visitor ? normalizeItem(res.data.visitor) : undefined } as { ok?: boolean; visitor?: VisitorItem; error?: string };
     } catch (err: any) {
       return { error: pickError(err, "Failed to update visitor") };
     }
@@ -119,9 +121,9 @@ export const visitorService = {
   async timeline(id: string) {
     try {
       const res = await API.get(`/facility/visitors/${id}/timeline`);
-      return res.data as {
+      return { ...res.data, visitor: res.data?.visitor ? normalizeItem(res.data.visitor) : undefined } as {
         ok?: boolean;
-        visitor?: any;
+        visitor?: VisitorItem;
         timeline?: VisitorTimelineEvent[];
         error?: string;
       };
