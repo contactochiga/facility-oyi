@@ -68,6 +68,14 @@ export function middleware(req: NextRequest) {
     return response;
   }
 
+  // Legacy registry entry points redirect at the HTTP layer after auth.
+  // This avoids relying on a hydrated client to interpret a server redirect.
+  if (pathname === "/occupancy" || pathname === "/homes") {
+    const canonical = req.nextUrl.clone();
+    canonical.pathname = "/estate-structure";
+    if (pathname === "/occupancy") canonical.searchParams.set("panel", "occupancy");
+    return NextResponse.redirect(canonical);
+  }
   return NextResponse.next();
 }
 
