@@ -9,7 +9,7 @@ const id = i => `1463e353-67f6-4156-a648-${String(i).padStart(12,"0")}`;
 const actor = id(1), estate = id(2), other = id(3), direct = id(4), bad = id(5);
 const all = ["support.read","visitors.manage","services.read","community.read","cameras.view","estates.read","devices.read","wallets.read"];
 try {
-  for (const [width,theme,permissions] of [[1440,"light",all],[390,"dark",all],[390,"dark",["community.read"]]]) {
+  for (const [width,theme,permissions] of [[1440,"light",all],[390,"dark",all],[320,"light",all],[390,"dark",["community.read"]]]) {
     const usr = {id:actor, role:permissions === all ? "facility_manager" : "guest", estate_id:estate, permissions, exp:2000000000};
     const token = `fixture.${Buffer.from(JSON.stringify(usr)).toString("base64url")}.fixture`;
     const bc = await browser.newContext({viewport:{width,height:850},colorScheme:theme});
@@ -50,7 +50,7 @@ try {
     await p.getByRole("group",{name:"Conversation starters"}).waitFor();
     assert.equal(visited.filter(x=>x===`/oyi/threads/${direct}/messages`).length,0,"No saved conversation is fetched on entry");
     assert.equal(await p.getByText("Saved fixture transcript.",{exact:true}).count(),0);
-    if(width===390) await p.getByRole("button",{name:"Open menu",exact:true}).click();
+    if(width<1024) await p.getByRole("button",{name:"Open menu",exact:true}).click();
     await p.getByRole("button",{name:"Scoped discussion",exact:true}).click();
     await p.getByText("Saved fixture transcript.",{exact:true}).waitFor();
     await p.reload();
@@ -71,32 +71,48 @@ try {
         ["Show current maintenance requests", "Maintenance", "lucide-wrench"],
       ] : []),
     ];
-    if(width===390) await p.getByRole("button",{name:"Open menu",exact:true}).click();
-    const nav = p.locator(width===390?".fcp-drawer":".fcp-rail").getByRole("navigation",{name:"Facility workspaces"});
+    if(width<1024) await p.getByRole("button",{name:"Open menu",exact:true}).click();
+    const nav = p.locator(width<1024?".fcp-drawer":".fcp-rail").getByRole("navigation",{name:"Facility workspaces"});
     const primary = await nav.locator(":scope > a").evaluateAll(links=>links.map(link=>link.getAttribute("aria-label")));
     assert.deepEqual(primary, permissions === all
       ? ["Home","Buildings","Assets","Security & Access","Maintenance","Community"]
       : ["Home","Security & Access","Community"]);
     assert.equal(await nav.getByRole("link",{name:"Finance",exact:true}).count(),0);
     if (permissions === all) {
-      if (width === 390) await nav.locator("summary").click();
+      if (width < 1024) await nav.getByRole("button",{name:"More workspaces"}).press("Enter");
       else await nav.getByRole("button",{name:"More workspaces"}).click();
-      const overflow = width === 390 ? nav.locator("details") : nav.locator("#facility-more-panel");
+      const overflow = width < 1024 ? nav.locator("#facility-mobile-more-items") : nav.locator("#facility-more-panel");
       assert.equal(await overflow.getByRole("link",{name:"Finance",exact:true}).getAttribute("href"),"/wallets");
       assert.equal(await overflow.getByRole("link",{name:"Utilities",exact:true}).getAttribute("href"),"/services");
       assert.equal(await overflow.getByRole("link",{name:"Automation",exact:true}).getAttribute("href"),"/automation");
       assert.equal(await overflow.getByRole("link",{name:"Buildings",exact:true}).count(),0);
       assert.equal(await nav.getByRole("link",{name:"Buildings",exact:true}).getAttribute("href"),"/estate-structure");
-      if (width === 390) await nav.locator("summary").click();
+      if (width < 1024) {
+        const less = nav.getByRole("button",{name:"Show less"});
+        assert.equal(await less.getAttribute("aria-expanded"),"true");
+        assert.equal(await overflow.getByRole("link",{name:"Utilities",exact:true}).evaluate(link=>link===document.activeElement),true);
+        const primaryIconX = await nav.getByRole("link",{name:"Community",exact:true}).locator("svg").evaluate(icon=>icon.getBoundingClientRect().x);
+        for (const name of ["Utilities","Finance","Automation"]) {
+          const icon = overflow.getByRole("link",{name,exact:true}).locator("svg");
+          const iconX = await icon.evaluate(element=>element.getBoundingClientRect().x);
+          assert.ok(Math.abs(iconX-primaryIconX)<=1,"Overflow icons align with pinned icons");
+        }
+        assert.ok(await less.evaluate(button=>button.previousElementSibling?.id==="facility-mobile-more-items"),"Show less follows the revealed workspaces");
+        await less.press("Space");
+        assert.equal(await nav.getByRole("link",{name:"Finance",exact:true}).count(),0);
+        const more = nav.getByRole("button",{name:"More workspaces"});
+        assert.equal(await more.getAttribute("aria-expanded"),"false");
+        assert.equal(await more.evaluate(button=>button===document.activeElement),true);
+      }
       else await nav.getByRole("button",{name:"More workspaces"}).click();
     }
     for (const [prompt, domain, glyph] of rows) {
       const starterIcon=p.locator(".fcp-home-starters button").filter({hasText:prompt}).locator(".fcp-starter-icon svg");
-      const sidebarIcon=p.locator(width===390?".fcp-drawer":".fcp-rail").getByRole("link",{name:domain,exact:true}).locator("svg");
+      const sidebarIcon=p.locator(width<1024?".fcp-drawer":".fcp-rail").getByRole("link",{name:domain,exact:true}).locator("svg");
       assert.ok((await starterIcon.getAttribute("class")).split(" ").includes(glyph));
       assert.equal((await sidebarIcon.getAttribute("class")).split(" ").includes(glyph),true);
     }
-    if(width===390) await p.locator(".fcp-drawer").getByRole("button",{name:"Close menu",exact:true}).click();
+    if(width<1024) await p.locator(".fcp-drawer").getByRole("button",{name:"Close menu",exact:true}).click();
     const question=p.getByRole("textbox",{name:"Message Oyi"});
     await choices.first().click();
     assert.equal(sends,0,"Filling a suggestion cannot send it");

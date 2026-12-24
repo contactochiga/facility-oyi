@@ -56,3 +56,10 @@ assert.match(css, /\.fcp-rail \.fcp-account-menu\{bottom:4px/);
 const assistant = read("components/shell/FacilityAssistantSheet.tsx");
 assert.match(assistant, /const greetingName = facilityGreetingName\(user\?\.full_name, \[context\?\.estate\?\.name, \.\.\.\(context\?\.available_estates \?\? \[\]\)\.map\(estate => estate\.name\)\]\)/);
 assert.match(assistant, /inlineReady \? .*facilityGreeting\(\).*greetingName.*Oyi Facility Operations/);
+
+assert.match(chrome, /<MobileMore modules=\{moreWorkspaces\}/);
+assert.match(chrome, /className="fcp-mobile-more-items" ref=\{linksRef\} hidden=\{!expanded\}/);
+assert.match(chrome, /aria-expanded=\{expanded\} aria-controls="facility-mobile-more-items"/);
+assert.match(chrome, /<span>\{expanded \? "Show less" : "More"\}<\/span>/);
+assert.match(css, /\.fcp-mobile-more-items\[hidden\]\{display:none\}/);
+assert.match(css, /\.fcp-drawer \.fcp-domains a,\.fcp-mobile-more-toggle\{min-height:44px\}/);
