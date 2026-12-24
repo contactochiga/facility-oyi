@@ -9,7 +9,7 @@ const [actor,estate,building,home,resident,invite]=[1,2,3,4,5,6].map(id);
 const estateRecord={id:estate,name:"Fixture estate"};
 const usr={id:actor,role:"facility_manager",estate_id:estate,full_name:"Fixture Manager",permissions:["estates.read","homes.read","homes.write","staff.manage","community.read","devices.read","support.read"],exp:2000000000};
 const token=["{}",JSON.stringify(usr),"fixture"].map(x=>Buffer.from(x).toString("base64url")).join(".");
-const homeRec={id:home,estate_id:estate,building_id:building,name:"Fixture Flat",floor:"4",unit:"120",resident_id:resident,primary_resident_name:"Fixture Occupant",occupancy_status:"occupied",active_member_count:1,pending_invite_count:1,room_count:1,device_count:0,service_bindings:{}};
+const homeRec={id:home,estate_id:estate,building_id:building,name:"Fixture Flat",floor:"4",unit:"120",resident_id:resident,primary_resident_id:resident,primary_resident_name:"Fixture Occupant",occupancy_status:"occupied",active_member_count:1,pending_invite_count:1,room_count:1,device_count:0,service_bindings:{}};
 const member={id:id(8),status:"active",role:"owner",users:{id:resident,full_name:"Fixture Occupant",email:"fixture@example.invalid"}};
 const invitation={id:invite,home_id:home,status:"pending",lifecycle_status:"pending",delivery_status:"sent",email:"invite@example.invalid",role:"resident"};
 try{for(const width of [320,390,1440]){
@@ -51,12 +51,25 @@ try{for(const width of [320,390,1440]){
   await detail.getByRole("button",{name:"Manage Access"}).click();
   const access=page.getByRole("dialog",{name:"Fixture Flat access",exact:true});await access.getByText("Fixture Occupant",{exact:true}).waitFor();
   await access.getByText("Resident invitations",{exact:true}).waitFor();
+  await access.getByRole("link",{name:"Manage household permissions"}).click();
+  await page.waitForURL("**/homes/"+home+"/users?*");
+  await page.getByRole("heading",{name:"Household access",exact:true,level:1}).waitFor();
+  await page.getByText("Fixture Occupant",{exact:true}).waitFor();
+  assert.equal(await page.getByRole("button",{name:"Edit access",exact:true}).count(),0,"owners are protected");
+  assert.equal(await page.getByRole("button",{name:"Suspend",exact:true}).count(),0,"owners cannot be suspended here");
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  await page.getByRole("button",{name:"Invite resident",exact:true}).click();
+  await page.getByText("Access begins when the resident accepts the invitation.",{exact:true}).waitFor();
+  await page.getByRole("button",{name:"Close",exact:true}).last().click();
+  await page.screenshot({path:`/tmp/oyi-household-access-${width}.png`});
   await page.screenshot({path:`/tmp/oyi-registry-access-${width}.png`});
   await page.goto(app+"/occupancy");try{await page.waitForURL(/estate-structure\?panel=occupancy/);}catch(e){console.log("occupancy redirect",page.url(),errors,(await page.locator("body").innerText()).slice(0,500));throw e;}
   await page.locator("[data-occupancy-list]").getByText("Fixture Flat",{exact:true}).waitFor();
   await page.goto(app+"/estate-structure");
   await registry.getByRole("button",{name:"Add Home / Unit"}).click();
   const editor=page.locator("[data-home-editor]");await editor.waitFor();assert.equal(await editor.getByRole("button",{name:"Create Home"}).isDisabled(),true);
+  assert.equal(await editor.getByText("Assigned resident",{exact:true}).count(),0);
+  await editor.getByText("After registration, invite residents from Manage Access. Access begins when they accept.",{exact:true}).waitFor();
   await editor.getByRole("button",{name:"Close editor"}).click();
   assert.ok(requests.every(r=>r.method==="GET"),"fixture was read-only");assert.deepEqual(errors,[]);
   console.log(`Registry landing, unit details, access/occupancy and registration form passed ${width}px`);
