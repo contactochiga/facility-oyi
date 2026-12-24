@@ -837,7 +837,7 @@ export const facilityService = {
     lat?: number;
     lng?: number;
     service_bindings?: Record<string, any>;
-  }): Promise<{ message: string; home: any }> {
+  }): Promise<{ message: string; home: any; service_setup_warning?: string }> {
     const res = await API.post("/facility/homes", payload);
     return res.data;
   },
@@ -859,7 +859,7 @@ export const facilityService = {
       lng?: number;
       service_bindings?: Record<string, any>;
     }
-  ): Promise<{ message: string; home: any }> {
+  ): Promise<{ message: string; home: any; service_setup_warning?: string }> {
     const res = await API.patch(`/facility/homes/${homeId}`, payload);
     return res.data;
   },
