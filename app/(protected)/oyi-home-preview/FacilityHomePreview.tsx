@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { FacilityShellProvider } from "@/components/shell/FacilityShellContext";
 import { hasFacilityAssistantDock } from "@/lib/facilityAssistantRoutes";
 import ShellTopbar from "@/components/shell/ShellTopbar";
@@ -9,6 +9,7 @@ import { WorkflowDetailDrawerHost } from "@/components/modules/WorkflowDetailDra
 import { InfrastructureDetailDrawerHost } from "@/components/modules/InfrastructureDetailDrawer";
 import { cleanupFacilityPushRegistration } from "@/services/pushRegistrationService";
 import { useFacilityAssistantStore } from "@/store/useFacilityAssistantStore";
+import { OyiSpatialWorkspace, defineOyiSurfaceAdapter, normalizeOyiNavigation, type OyiSpatialModel, type OyiWorkspaceAction } from "oyi-interaction";
 import "oyi-interaction/styles.css";
 import "./preview.css";
 import Link from "next/link";
@@ -31,14 +32,43 @@ type Workspace = string;
 type Appearance = "system" | "light" | "dark";
 const appearanceKey = "oyi-facility-appearance";
 
-export default function FacilityHomePreview({ workspace, children }: { workspace?: Workspace; children?: ReactNode } = {}) {
+// A selected building and model must come from a verified host loader, not
+// a role toggle, query parameter or simulation. Existing production callers
+// do not supply a model and preserve the full conversation workspace.
+export type FacilitySpatialSession = { actorId: string; model: OyiSpatialModel; selectedBuildingId: string; canvas: ReactNode; plan: ReactNode; header: ReactNode; activeKey?: string; onNavigate: (action: OyiWorkspaceAction) => void };
+export default function FacilityHomePreview({ workspace, children, spatialSession }: { workspace?: Workspace; children?: ReactNode; spatialSession?: FacilitySpatialSession } = {}) {
   const { context, error, switching } = useContextStore();
   const { user, token } = useSessionStore();
   const estate = !switching && !error && user?.id && context?.actor_id === user.id && context.surface === "facility" &&
     context.estate_id && context.estate_id === user.estate_id ? context : null;
   const scope = estate && token ? JSON.stringify([user?.id, estate.estate_id, estate.home_id, token]) : null;
   const modules = visibleModules(user, FACILITY_MODULES);
-  return <Preview key={scope ?? "no-scope"} context={estate} modules={modules} workspace={workspace}>{children}</Preview>;
+  const router = useRouter();
+  const [spatialChat,setSpatialChat] = useState(false);
+  useEffect(() => { setSpatialChat(false); }, [scope, spatialSession?.model.modelId]);
+  // One inline conversation element. The shared spatial shell renders either
+  // the normal home or the spatial panel, never both assistant instances.
+  const inlineAssistant = <FacilityAssistantSheet inline />;
+  const conversationOnly = <Preview key={scope ?? "no-scope"} context={estate} modules={modules} workspace={workspace} inlineAssistant={inlineAssistant}>{children}</Preview>;
+  const spatial = !workspace && estate && token && spatialSession && spatialSession.actorId === user?.id && spatialSession.model.estateId === estate.estate_id &&
+    spatialSession.model.buildingId === spatialSession.selectedBuildingId ? spatialSession : null;
+  if (!spatial) return conversationOnly;
+  const adapter = defineOyiSurfaceAdapter({
+    surface:"facility",
+    context:()=>({scopeKind:"building",scopeLabel:estate?.estate?.name || null,estateId:estate?.estate_id || null,homeId:null,buildingId:spatial.selectedBuildingId}),
+    navigation:()=>normalizeOyiNavigation(modules.map(({key,label,href})=>({key,label,href}))),
+    starterSeeds:()=>[], operationalObject:()=>null,
+    historyPolicy:{source:"backend_threads",localFallback:"none",maxThreads:24},
+    uiHints:{voiceEntry:true},
+  });
+  return <div style={{ height:"var(--oyi-viewport-height, 100dvh)" }}><OyiSpatialWorkspace adapter={adapter} model={spatial.model}
+    conversationOnly={conversationOnly} spatialCanvas={spatial.canvas} header={spatial.header}
+    activeKey={spatial.activeKey} panelKind={spatialChat?"conversation":"plan"}
+    onNavigate={action=>action.kind==="module"?router.push(action.module.href):spatial.onNavigate(action)}
+    contextPanel={<div className="p-3">
+      <div hidden={spatialChat}>{spatial.plan}<button type="button" className="w-full rounded-xl border border-white/10 p-3 text-left" onClick={()=>setSpatialChat(true)}>Ask Oyi</button></div>
+      <div hidden={!spatialChat}><button type="button" className="w-full rounded-xl border border-white/10 p-3 text-left" onClick={()=>setSpatialChat(false)}>‹ Building plan</button>{inlineAssistant}</div>
+    </div>} /></div>;
 }
 
 function DesktopMore({ modules, active }: { modules: typeof FACILITY_MODULES; active?: string }) {
@@ -84,11 +114,12 @@ function DesktopMore({ modules, active }: { modules: typeof FACILITY_MODULES; ac
   </>;
 }
 
-function Preview({ context, modules, workspace, children }: {
+function Preview({ context, modules, workspace, children, inlineAssistant }: {
   context: ReturnType<typeof useContextStore.getState>["context"];
   modules: typeof FACILITY_MODULES;
   workspace?: Workspace;
   children?: ReactNode;
+  inlineAssistant: ReactNode;
 }) {
   const pathname = usePathname();
 
@@ -254,7 +285,7 @@ function Preview({ context, modules, workspace, children }: {
       {workspace ? <FacilityShellProvider openMenu={() => setNavOpen(true)}>
         <main className="fcp-workspace-content">{securityChild && securityBack(true)}<FacilitySectionTarget.Provider value={{ host: sectionHost, mobile, closeMenu: () => setNavOpen(false) }}>{children}</FacilitySectionTarget.Provider></main>
         {showWorkspaceDock && <FacilityAssistantSheet dock />}
-      </FacilityShellProvider> : context ? <FacilityAssistantSheet inline /> : <div className="fcp-intro" role="status"><p>Facility chat requires verified facility context.</p><button type="button" className="fcp-context-recheck" disabled={rechecking} onClick={() => void useContextStore.getState().refresh()}>Recheck facility access</button></div>}
+      </FacilityShellProvider> : context ? inlineAssistant : <div className="fcp-intro" role="status"><p>Facility chat requires verified facility context.</p><button type="button" className="fcp-context-recheck" disabled={rechecking} onClick={() => void useContextStore.getState().refresh()}>Recheck facility access</button></div>}
     </div>
     {!workspace && context && <><WorkflowDetailDrawerHost /><InfrastructureDetailDrawerHost /></>}
     {navOpen && <div className="fcp-drawer-wrap"><button className="fcp-backdrop" aria-label="Close menu" onClick={() => setNavOpen(false)}/><aside ref={drawerRef} className="fcp-drawer" role="dialog" aria-modal="true" aria-label="Facility navigation" onKeyDown={(event) => {
