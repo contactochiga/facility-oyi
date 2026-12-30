@@ -46,7 +46,10 @@ export default function FacilityHomePreview({ workspace, children, spatialSessio
   const router = useRouter();
   const [spatialChat,setSpatialChat] = useState(false);
   useEffect(() => { setSpatialChat(false); }, [scope, spatialSession?.model.modelId]);
-  const conversationOnly = <Preview key={scope ?? "no-scope"} context={estate} modules={modules} workspace={workspace}>{children}</Preview>;
+  // One inline conversation element. The shared spatial shell renders either
+  // the normal home or the spatial panel, never both assistant instances.
+  const inlineAssistant = <FacilityAssistantSheet inline />;
+  const conversationOnly = <Preview key={scope ?? "no-scope"} context={estate} modules={modules} workspace={workspace} inlineAssistant={inlineAssistant}>{children}</Preview>;
   const spatial = !workspace && estate && token && spatialSession && spatialSession.actorId === user?.id && spatialSession.model.estateId === estate.estate_id &&
     spatialSession.model.buildingId === spatialSession.selectedBuildingId ? spatialSession : null;
   if (!spatial) return conversationOnly;
@@ -64,7 +67,7 @@ export default function FacilityHomePreview({ workspace, children, spatialSessio
     onNavigate={action=>action.kind==="module"?router.push(action.module.href):spatial.onNavigate(action)}
     contextPanel={<div className="p-3">
       <div hidden={spatialChat}>{spatial.plan}<button type="button" className="w-full rounded-xl border border-white/10 p-3 text-left" onClick={()=>setSpatialChat(true)}>Ask Oyi</button></div>
-      <div hidden={!spatialChat}><button type="button" className="w-full rounded-xl border border-white/10 p-3 text-left" onClick={()=>setSpatialChat(false)}>‹ Building plan</button><FacilityAssistantSheet inline /></div>
+      <div hidden={!spatialChat}><button type="button" className="w-full rounded-xl border border-white/10 p-3 text-left" onClick={()=>setSpatialChat(false)}>‹ Building plan</button>{inlineAssistant}</div>
     </div>} /></div>;
 }
 
@@ -111,11 +114,12 @@ function DesktopMore({ modules, active }: { modules: typeof FACILITY_MODULES; ac
   </>;
 }
 
-function Preview({ context, modules, workspace, children }: {
+function Preview({ context, modules, workspace, children, inlineAssistant }: {
   context: ReturnType<typeof useContextStore.getState>["context"];
   modules: typeof FACILITY_MODULES;
   workspace?: Workspace;
   children?: ReactNode;
+  inlineAssistant: ReactNode;
 }) {
   const pathname = usePathname();
 
@@ -281,7 +285,7 @@ function Preview({ context, modules, workspace, children }: {
       {workspace ? <FacilityShellProvider openMenu={() => setNavOpen(true)}>
         <main className="fcp-workspace-content">{securityChild && securityBack(true)}<FacilitySectionTarget.Provider value={{ host: sectionHost, mobile, closeMenu: () => setNavOpen(false) }}>{children}</FacilitySectionTarget.Provider></main>
         {showWorkspaceDock && <FacilityAssistantSheet dock />}
-      </FacilityShellProvider> : context ? <FacilityAssistantSheet inline /> : <div className="fcp-intro" role="status"><p>Facility chat requires verified facility context.</p><button type="button" className="fcp-context-recheck" disabled={rechecking} onClick={() => void useContextStore.getState().refresh()}>Recheck facility access</button></div>}
+      </FacilityShellProvider> : context ? inlineAssistant : <div className="fcp-intro" role="status"><p>Facility chat requires verified facility context.</p><button type="button" className="fcp-context-recheck" disabled={rechecking} onClick={() => void useContextStore.getState().refresh()}>Recheck facility access</button></div>}
     </div>
     {!workspace && context && <><WorkflowDetailDrawerHost /><InfrastructureDetailDrawerHost /></>}
     {navOpen && <div className="fcp-drawer-wrap"><button className="fcp-backdrop" aria-label="Close menu" onClick={() => setNavOpen(false)}/><aside ref={drawerRef} className="fcp-drawer" role="dialog" aria-modal="true" aria-label="Facility navigation" onKeyDown={(event) => {
